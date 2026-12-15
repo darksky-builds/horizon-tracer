@@ -199,8 +199,16 @@ function skyTurn(withNights) {
     ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 7); ctx.fill();
     ctx.font = '12px -apple-system, system-ui, sans-serif'; ctx.fillStyle = css('--dim');
     ctx.fillText('Polaris', cx + 8, cy + 4);
-    ctx.fillText('Big Dipper', dp[3][0] + 6, dp[3][1] - 8);
-    ctx.fillText('Cassiopeia', cp[2][0] + 6, cp[2][1] - 8);
+    function tag(txt, pts) {
+      /* put the name just outside the group, away from Polaris, and keep it inside the picture */
+      var mx = 0, my = 0; pts.forEach(function (p) { mx += p[0]; my += p[1]; }); mx /= pts.length; my /= pts.length;
+      var dx = mx - cx, dy = my - cy, d = Math.sqrt(dx * dx + dy * dy) || 1, far = 0;
+      pts.forEach(function (p) { var q = ((p[0] - cx) * dx + (p[1] - cy) * dy) / d; if (q > far) far = q; });
+      var w = ctx.measureText(txt).width, x = cx + dx / d * (far + 16) - w / 2, y = cy + dy / d * (far + 16) + 4;
+      ctx.fillText(txt, Math.max(4, Math.min(W - w - 4, x)), Math.max(30, Math.min(H - 24, y)));
+    }
+    tag('Big Dipper', dp);
+    tag('Cassiopeia', cp);
     ctx.fillText('Up', cx - 8, 14); ctx.fillText('Horizon side', cx - 34, H - 6);
     var when = clock(t) + (nights ? ', ' + nights + (nights === 1 ? ' night' : ' nights') + ' later' : hrs ? ', ' + hrs + (hrs === 1 ? ' hour' : ' hours') + ' from now' : ', now');
     var turned = hrs * 15.04 + nights * 0.986;
@@ -385,7 +393,7 @@ function quizView(main) {
       opts.appendChild(h('button', { type: 'button', text: KIND_NAME[k], onclick: function () {
         var bs = opts.querySelectorAll('button'); for (var j = 0; j < bs.length; j++) { bs[j].disabled = true; if (kinds[j] === t.kind) bs[j].className = 'right'; }
         if (k !== t.kind) this.className = 'wrong'; else score++;
-        fb.appendChild(h('p', { style: 'margin:12px 0 0', text: (k === t.kind ? 'Right. ' : 'Not quite. ') + 'That’s ' + X.tName(t.id) + ', a ' + KIND_NAME[t.kind].toLowerCase() + '.' }));
+        fb.appendChild(h('p', { style: 'margin:12px 0 0', text: (k === t.kind ? 'Right. ' : 'Not quite. ') + 'That’s ' + X.tName(t.id) + ', ' + (/^[aeiou]/i.test(KIND_NAME[t.kind]) ? 'an ' : 'a ') + KIND_NAME[t.kind].toLowerCase() + '.' }));
         var row = [h('button', { type: 'button', class: 'pri', text: r + 1 < ROUNDS ? 'Next picture' : 'See score', onclick: function () { r++; next(); } })];
         if (X.kindLesson[t.kind]) row.push(h('button', { type: 'button', text: 'Learn this kind', onclick: function () { X.go('lesson', X.kindLesson[t.kind]); } }));
         fb.appendChild(h('div', { class: 'btns' }, row));
