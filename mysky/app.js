@@ -793,7 +793,7 @@
     return 1 - smooth(rad * 0.97, rad * 1.06, ang);
   }
   /* the list of your targets, rebuilt only when it changes rather than every frame */
-  function objList() { if (R.olv !== R.ver || !R.ol) { R.ol = objList(); R.olv = R.ver; } return R.ol; }
+  function objList() { if (R.olv !== R.ver || !R.ol) { R.ol = Object.values(R.objs); R.olv = R.ver; } return R.ol; }
   function screenOf(p) { PJ.copy(p).applyMatrix4(R.camera.matrixWorldInverse); if (PJ.z >= 0) return null; PJ.applyMatrix4(R.camera.projectionMatrix); /* far targets behind you used to get a label on screen */ return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
   function frame(now) {
     requestAnimationFrame(frame);
