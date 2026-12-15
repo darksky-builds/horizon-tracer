@@ -571,6 +571,19 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .pfpic img{width:64px;height:64px;border-radius:6px;object-fit:cover;flex:none}
 .pfpic figcaption{font-size:14px;color:var(--dim)}
 :root.red .pfpic img{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.7)}
+/* Point to find, locked view */
+.pfpic button{margin-left:auto;flex:none;min-height:44px;padding:8px 12px;white-space:nowrap}
+.pflock{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.pflock[hidden]{display:none}
+.pflockbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(12px,env(safe-area-inset-top)) 0 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.pflockbar span{font-size:14px;color:var(--dim);font-weight:650}
+.pflockbar button{min-height:48px;padding:10px 22px;font-size:17px}
+.pflockbody{max-width:640px;margin:0 auto;padding-top:12px}
+.pflockbody img.big{display:block;width:100%;max-width:520px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin:0 auto 12px}
+.pflockbody h2{margin:4px 0 0}
+.pflockpos{font-size:16px;background:var(--panel2);border-radius:8px;padding:10px 12px}
+:root.red .pflockbody img.big{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.7)}
+.pfpic{flex-wrap:wrap}.pfpic figcaption{flex:1;min-width:140px}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -944,13 +957,17 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   </div>
   <div class="pfcue" aria-hidden="true"><span id="pfLR"></span><span id="pfUD"></span></div>
   <p id="pfMsg" class="pfmsg" role="status" aria-live="polite"></p>
-  <figure id="pfPic" class="pfpic" hidden><img alt="" width="64" height="64"><figcaption></figcaption></figure>
+  <figure id="pfPic" class="pfpic" hidden><img alt="" width="64" height="64"><figcaption></figcaption><button id="pfLockBtn" type="button" class="pri">Lock and read</button></figure>
   <button id="pfStart" type="button" class="pri big" hidden>Start</button>
   <dl class="pfnums"><div><dt>Target</dt><dd id="pfTgt">…</dd></div><div><dt>Phone points</dt><dd id="pfMe">…</dd></div></dl>
-  <p class="fine">Hold the phone upright like you're taking a photo of the target. The dot is the target, the small ring is where your phone points. Move the phone until the dot sits in the ring. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
+  <p class="fine">Hold the phone upright like you're taking a photo of the target. The dot is the target, the small ring is where your phone points. Move the phone until the dot sits in the ring. Hold it there and the screen locks on the target's info, so you can lower the phone and read. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
 </div>
 <div id="nvDim" class="nvdim" hidden></div>
-<div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button></div>
+<div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button>  <div id="pfLock" class="pflock" role="region" aria-label="Locked target info" hidden>
+    <div class="pflockbar"><span>Locked. Lower the phone and read.</span><button id="pfUnlock" type="button" class="pri">Unlock</button></div>
+    <div id="pfLockBody" class="pflockbody"></div>
+  </div>
+</div>
 <div id="g360" class="g3" role="dialog" aria-modal="true" aria-labelledby="g3H" hidden>
   <video id="g3V" playsinline muted autoplay></video>
   <div class="g3top"><h2 id="g3H">Guided 360</h2><b id="g3N"></b><button id="g3Close" type="button">Cancel</button></div>
@@ -3680,7 +3697,7 @@ function offTick() { /* after the page redraws: the ready count, with the pictur
    and the local declination turns magnetic into true north. */
 const PF = (() => {
   const R = D2R, w180 = a => wrap360(a + 180) - 180;
-  const P = { roll: 0, lt: 0, pic: null, on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
+  const P = { locked: false, hitSince: 0, roll: 0, lt: 0, pic: null, on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
   function camHeading(a, b, g) {
     const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
     return wrap360(Math.atan2(-cA * sG - sA * sB * cG, -sA * sG + cA * sB * cG) / R);
@@ -3746,7 +3763,7 @@ const PF = (() => {
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
   function close() {
-    P.on = false; $('#pf').hidden = true; if (P.raf) cancelAnimationFrame(P.raf); P.raf = 0;
+    if (P.locked) unlock(); P.on = false; $('#pf').hidden = true; if (P.raf) cancelAnimationFrame(P.raf); P.raf = 0;
     try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null;
   }
   function say(m, bad) { const e = $('#pfMsg'); e.textContent = m; e.className = 'pfmsg' + (bad ? ' bad' : ''); }
@@ -3754,7 +3771,7 @@ const PF = (() => {
     P.raf = 0; if ($('#pf').hidden) return;
     const r = P.id && rowById(P.id);
     if (r) { const t0 = where(r.tg, Date.now()); $('#pfTgt').textContent = Math.round(t0.az) + '° ' + dirName(t0.az) + ', ' + Math.round(t0.alt) + '° up'; }
-    if (r && P.on && P.mag != null) {
+    if (r && P.on && P.mag != null && !P.locked) {
       const t = where(r.tg, Date.now()), az = wrap360(P.mag + decl()), al = P.alt;
       const dAz = w180(t.az - az), dAl = t.alt - al, cosA = Math.cos(clamp((t.alt + al) / 2, -80, 80) * R), off = Math.hypot(dAz * cosA, dAl);
       $('#pfTgt').textContent = Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up';
@@ -3783,9 +3800,11 @@ const PF = (() => {
       cue($('#pfLR'), dAz, 'Turn', '←', '→'); cue($('#pfUD'), dAl, 'Tilt', '↓', '↑');
       if (hit && !P.hit && navigator.vibrate) navigator.vibrate(60);
       const pic = $('#pfPic');
-      if (hit && P.pic !== r.tg.id) { P.pic = r.tg.id; const im = pic.querySelector('img'); im.onerror = () => { pic.hidden = true; }; im.onload = () => { pic.hidden = !P.hit; }; im.src = picUrl(r.tg, 200); pic.querySelector('figcaption').textContent = tName(r.tg) + ' is right there. This is how it looks in a long exposure.'; }
+      if (hit && P.pic !== r.tg.id) { P.pic = r.tg.id; const im = pic.querySelector('img'); im.onerror = () => { pic.hidden = true; }; im.onload = () => { pic.hidden = !P.hit; }; im.src = picUrl(r.tg, 200); pic.querySelector('figcaption').textContent = tName(r.tg) + ' is right there. Hold steady and it locks so you can lower the phone and read about it.'; }
       else if (hit && P.pic === r.tg.id && pic.querySelector('img').complete && pic.querySelector('img').naturalWidth) pic.hidden = false;
       if (!hit) pic.hidden = true;
+      /* hold on target for a moment and the info locks by itself, so lowering the phone doesn't lose it */
+      if (hit) { if (!P.hitSince) P.hitSince = now; else if (now - P.hitSince > 1500 && P.autoOk !== r.tg.id) { P.autoOk = r.tg.id; lock(r, t); } } else { P.hitSince = 0; if (off > 10) P.autoOk = null; }
       P.hit = hit;
       let m;
       if (t.alt < 0) m = tName(r.tg) + ' is below the horizon right now.';
@@ -3804,13 +3823,35 @@ const PF = (() => {
     }
     P.raf = requestAnimationFrame(tick);
   }
+  /* the locked view: picture, where it was, what it is. It stays put however the phone moves */
+  const AWAKE = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMrbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHNbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABeG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAThzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAK/+EAFmdCwArZHsBEAAADAAQAAAMACDxImSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAApAAAAKQAAAABhzdHRzAAAAAAAAAAEAAAACAABAAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAACAAAAAQAAABxzdHN6AAAAAAAAAAAAAAACAAAChgAAAAoAAAAUc3RjbwAAAAAAAAABAAADWwAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAKYbWRhdAAAAnAGBf//bNxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAOZYiEBb///w9FAAFPf4AAAAAGQZo4CvqA';
+  async function awake(on) {
+    if (!on) { try { if (P.lock2) P.lock2.release(); } catch (e) {} P.lock2 = null; const v = P.vid; if (v) { v.pause(); } return; }
+    try { if (navigator.wakeLock) { P.lock2 = await navigator.wakeLock.request('screen'); return; } } catch (e) {}
+    /* older iPhones and iPads have no Wake Lock, but a silent looping video keeps the screen on */
+    if (!P.vid) { const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.loop = true; v.src = AWAKE; v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(v); P.vid = v; }
+    try { await P.vid.play(); } catch (e) {}
+  }
+  function lock(r, t) {
+    r = r || (P.id && rowById(P.id)); if (!r) return;
+    t = t || where(r.tg, Date.now());
+    P.locked = true; const nm = esc(tName(r.tg)), tm = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.hidden=true"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' +
+      '<p class="pflockpos">At ' + tm + ' it was at ' + Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up. The sky turns about 15° an hour, so unlock to point again later.</p><p>' + whenText(r) + '</p>' +
+      aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') + '<p class="fine">' + PIC_CREDIT + '</p>';
+    if (!ABOUT) loadAbout().then(j => { const b = $('#pfAbout'); if (!b || !P.locked) return; b.outerHTML = j ? aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') : '<p class="muted">The description needs a signal the first time. After that it works offline.</p>'; });
+    $('#pfLock').hidden = false; $('#pfLock').scrollTop = 0; $('#pfUnlock').focus({ preventScroll: true }); awake(true);
+  }
+  function unlock() { P.locked = false; P.hitSince = 0; $('#pfLock').hidden = true; $('#pfLockBody').innerHTML = ''; awake(false); P.vx = P.vy = P.vo = null; }
   function bind() {
+    $('#pfLockBtn').onclick = () => { P.autoOk = P.id; lock(); };
+    $('#pfUnlock').onclick = unlock;
     $('#pfStart').onclick = start;
     $('#pfClose').onclick = close;
-    $('#pfSel').onchange = e => { P.id = e.target.value || null; P.hit = false; P.vo = null; P.pic = null; $('#pfPic').hidden = true; };
+    $('#pfSel').onchange = e => { if (P.locked) unlock(); P.autoOk = null; P.id = e.target.value || null; P.hit = false; P.vo = null; P.pic = null; $('#pfPic').hidden = true; };
     $('#pf').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('click', e => { const b = e.target.closest('[data-point]'); if (b) { e.preventDefault(); open(b.dataset.point || null); } });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else if (P.on) { P.k = null; P.hist = []; go(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else { if (P.on) { P.k = null; P.hist = []; go(); } if (P.locked) awake(true); } });
   }
   return { bind, open, close };
 })();
