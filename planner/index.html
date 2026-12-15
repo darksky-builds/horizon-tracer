@@ -429,6 +429,49 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
 }
 .nshort{display:none}
 @media (max-width:699px){.nfull{display:none}.nshort{display:inline}#spotName{font-size:15px}}
+/* point to find */
+.pf{position:fixed;inset:0;z-index:13;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow-y:auto}
+.pfhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pfhead h2{margin:0}
+#pfSel{width:100%}
+.pfstage{flex:1;display:flex;align-items:center;justify-content:center;min-height:240px}
+.pfring{position:relative;width:min(72vw,300px);height:min(72vw,300px);border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;transition:border-color .2s,box-shadow .2s}
+.pfring.hit{border-color:var(--go);box-shadow:0 0 0 6px rgba(95,207,134,.18)}
+.pfring .pfx,.pfring .pfy{position:absolute;background:var(--line)}
+.pfring .pfx{left:0;right:0;top:50%;height:1px}.pfring .pfy{top:0;bottom:0;left:50%;width:1px}
+.pfring::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;border:2px solid var(--dim)}
+.pfdot{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+.pfring.hit .pfdot{background:var(--go);box-shadow:0 0 14px var(--go)}
+.pfarr{width:110px;height:110px;fill:var(--acc);transition:transform .08s linear}
+.pfmsg{font-size:20px;font-weight:650;text-align:center;min-height:2.6em;margin:0}
+.pfmsg.bad{color:var(--warn)}
+button.big{min-height:52px;font-size:18px}
+.pfnums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.pfnums div{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.pfnums dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.pfnums dd{margin:2px 0 0;font:600 15px var(--mono)}
+/* GO banner */
+.gobanner{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--go);border-radius:10px}
+.gorow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gorow .vword{font-size:15px;padding:2px 8px}
+.gorow span:nth-child(2){flex:1 1 180px}
+.gorow button{min-height:34px;padding:4px 12px}
+/* on this phone card */
+.phonex{margin-top:18px}
+.phonex h3{margin-top:0}
+.chk{display:flex;align-items:center;gap:10px;cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--acc)}
+.chk.big{font-weight:700;font-size:17px;margin-top:12px}
+.gospots{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px 4px}
+.phonex .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.phonex .row .fine{flex:1 1 100%;margin:2px 0 0}
+.field.inl{display:flex;align-items:center;gap:8px;margin:0}
+/* night lock */
+.nvdim{position:fixed;inset:0;background:#000;pointer-events:none;z-index:30}
+.nvbar{position:fixed;z-index:31;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 64px);display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:13px;font-weight:700;color:var(--dim)}
+.nvbar button{min-height:34px;padding:4px 12px;font-size:13px;border-radius:18px;background-image:linear-gradient(var(--acc),var(--acc));background-repeat:no-repeat;background-size:0 100%;transition:background-size 0s}
+.nvbar button.holding{background-size:100% 100%;transition:background-size 1.2s linear;color:var(--accInk)}
+@media (max-width:699px){.skybar > button{font-size:14px;padding-left:6px;padding-right:6px}}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -460,6 +503,7 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
 <main id="main">
 
 <section id="pPlan" role="tabpanel" aria-labelledby="tPlan">
+  <div id="goBanner" class="gobanner" hidden></div>
   <div class="verdict" id="verdict">
     <div class="vtop"><span class="lbl" id="vWhere"></span><span class="lbl" id="vTz"></span></div>
     <div class="vline"><b id="vWord" class="vword off" hidden></b><div><h1 id="sumTitle">Loading the sky…</h1><p id="vWhy" class="vwhy" hidden></p></div></div>
@@ -471,7 +515,7 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
       <div class="wxbar"><p class="fine" id="wxSrc"></p><button id="wxRef" type="button" class="tight">Refresh</button></div>
     </div>
     <p id="wxMsg" class="fine" hidden></p>
-    <div class="quick"><button id="offBtn" type="button" class="offbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>Offline checklist</span><em id="offCount"></em></button><button id="findBtn2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Find a target</span></button></div>
+    <div class="quick"><button id="offBtn" type="button" class="offbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>Offline checklist</span><em id="offCount"></em></button><button id="findBtn2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Find a target</span></button><button type="button" data-point=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Point to find</span></button><button id="nvGo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Night lock</span></button></div>
   </div>
   <div class="plangrid">
   <div class="sect" id="nightCard">
@@ -541,6 +585,7 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
     <label>Show path of <select id="skySel"></select></label>
     <button id="aimBtn" type="button" class="pri">Look at it</button>
     <button id="skyFind" type="button">Find a target</button>
+    <button type="button" data-point="">Point to find</button>
   </div>
   <p id="skyInfo" class="skyinfo"></p>
 </section>
@@ -647,6 +692,16 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
       <div id="trOut" hidden><p class="muted">Saving files isn't available here, so copy this text into a file ending in .csv.</p><textarea id="trText" readonly></textarea></div>
       <p id="trMsg" class="msg" role="status"></p>
     </details>
+    <div class="card phonex" id="phoneX">
+      <h3>On this phone</h3>
+      <label class="chk big"><input type="checkbox" id="goOn"> GO night alerts</label>
+      <p class="muted">Checks your watched spots for the next 3 nights each time you open the app, and every 30 minutes while it's open. A GO night shows at the top of Tonight.</p>
+      <div id="goSpots" class="gospots" hidden></div>
+      <div id="goNoteRow" class="row" hidden><button id="goNote" type="button">Also show a notification</button><button id="goCheck" type="button">Check now</button><p id="goNoteMsg" class="fine"></p><p id="goLast" class="fine"></p></div>
+      <label class="chk big"><input type="checkbox" id="nvAuto"> Night lock at dusk</label>
+      <p class="muted">Turns on red light and a dimmer screen once the sun is 6° down, and holds it until you press and hold Unlock. For the darkest screen, also turn your brightness all the way down.</p>
+      <div class="row"><label class="field inl">Dimmer<select id="nvLvl"><option value="0.25">A little</option><option value="0.45">More</option><option value="0.65">Most</option></select></label><button id="nvGo2" type="button">Lock now</button></div>
+    </div>
   </div>
 
   <div id="wiz" hidden>
@@ -755,6 +810,19 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
   </div>
 </div>
 <button id="offResume" type="button" class="resume" hidden>Back to the checklist</button>
+<div id="pf" class="pf" role="dialog" aria-modal="true" aria-labelledby="pfH" hidden>
+  <div class="pfhead"><h2 id="pfH">Point to find</h2><button id="pfClose" type="button">Close</button></div>
+  <select id="pfSel" aria-label="Target to find"></select>
+  <div class="pfstage">
+    <div id="pfRing" class="pfring"><i class="pfx"></i><i class="pfy"></i><b id="pfDot" class="pfdot" hidden></b><svg id="pfArr" class="pfarr" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L33 24 L23 21 L23 37 L17 37 L17 21 L7 24 Z"/></svg></div>
+  </div>
+  <p id="pfMsg" class="pfmsg" role="status" aria-live="polite"></p>
+  <button id="pfStart" type="button" class="pri big" hidden>Start</button>
+  <dl class="pfnums"><div><dt>Target</dt><dd id="pfTgt">…</dd></div><div><dt>Phone points</dt><dd id="pfMe">…</dd></div></dl>
+  <p class="fine">Hold the phone upright like you're taking a photo of the target. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
+</div>
+<div id="nvDim" class="nvdim" hidden></div>
+<div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button></div>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script src="../vendor/three.min.js"></script>
@@ -2128,7 +2196,7 @@ function renderAll() {
   getNight(); if (S.k < 0) S.k = defaultK();
   { const nm = S.spot.name, sh = nm.split(',')[0].trim(); $('#spotName').innerHTML = esc(nm) === esc(sh) ? esc(nm) : '<span class="nfull">' + esc(nm) + '</span><span class="nshort">' + esc(sh) + '</span>'; $('#spotBtn').title = nm; }
   renderDate();
-  renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky(); offTick();
+  renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky(); offTick(); GOW.renderCard();
 }
 function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pickClose').focus(); } else $('#spotBtn').focus(); }
 
@@ -2293,7 +2361,7 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore();
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite();
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
@@ -2902,7 +2970,7 @@ function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
   closeSheets();
   const nm = esc(tName(r.tg));
-  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
+  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
   $('#pic').hidden = false; drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
 /* full screen picture: pinch or double tap to zoom, drag to look around, and a switch to see it the way the Seestar frames it */
@@ -3104,7 +3172,7 @@ const WX = (() => {
     window.addEventListener('online', () => { if (S.spot) render(); });
     prune(false);
   }
-  return { render, bind, flag, key, H: null };
+  return { render, bind, flag, key, keyOf, get, put, fetchFor, hour, H: null };
 })();
 /* ---------- the merged app: four tabs, backups, offline ---------- */
 function setTab(t) {
@@ -3363,6 +3431,249 @@ function offTick() { /* after the page redraws: the ready count, with the pictur
   renderOffBtn(); clearTimeout(offTick.h);
   offTick.h = setTimeout(() => { if (S.spot && 'caches' in window && !OFF.busy) picsSaved().then(p => { OFF.pics = p.need > 0 && p.have >= p.need; renderOffBtn(); }).catch(() => {}); }, 900);
 }
+/* ---------- phone extras: Point to find, GO night alerts, Night lock ---------- */
+
+/* Point to find. Hold the phone up like you're taking a photo, and the arrow walks you onto the target.
+   Same sensor math as the tracer: the gyro carries the heading at any tilt, the compass anchors it near level,
+   and the local declination turns magnetic into true north. */
+const PF = (() => {
+  const R = D2R, w180 = a => wrap360(a + 180) - 180;
+  const P = { on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
+  function camHeading(a, b, g) {
+    const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
+    return wrap360(Math.atan2(-cA * sG - sA * sB * cG, -sA * sG + cA * sB * cG) / R);
+  }
+  function onOrient(e) {
+    if (!P.on || e.beta == null || e.gamma == null) return;
+    const alt = Math.asin(clamp(-Math.cos(e.beta * R) * Math.cos(e.gamma * R), -1, 1)) / R;
+    let mag = null;
+    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
+      P.ios = true; P.acc = e.webkitCompassAccuracy;
+      const gy = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
+      if (gy != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gy); P.k = P.k == null ? k : wrap360(P.k + 0.15 * w180(k - P.k)); }
+      mag = gy != null && P.k != null ? wrap360(gy + P.k) : e.webkitCompassHeading;
+    } else if (e.absolute && e.alpha != null) mag = camHeading(e.alpha, e.beta, e.gamma);
+    if (mag == null) return;
+    const t = performance.now(); P.hist.push({ t, mag, alt }); while (P.hist.length && t - P.hist[0].t > 350) P.hist.shift();
+    let sx = 0, sy = 0, sa = 0; P.hist.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
+    P.mag = wrap360(Math.atan2(sx, sy) / R); P.alt = sa / P.hist.length; P.gam = e.gamma;
+  }
+  const decl = () => S.spot && WMM.valid() ? WMM.decl(S.spot.lat, S.spot.lon) : 0;
+  function where(tg, ms) {
+    const yrs = (ms - Date.UTC(2000, 0, 1, 12)) / 3.15576e10, pr = C.precess(tg.ra, tg.dec, yrs);
+    return C.altAz(pr[0], pr[1], S.spot.lat, S.spot.lon, C.jd(ms));
+  }
+  function choices() { /* tonight's plan first, the one up now or next on top, then whatever the Sky tab shows */
+    const now = Date.now(), p = planNow().slice().sort((a, b) => a.a - b.a), out = [];
+    const cur = p.find(x => x.a <= now && x.b > now) || p.find(x => x.a > now);
+    if (cur) out.push({ id: cur.id, why: cur.a <= now ? 'In your plan now' : 'Next in your plan, ' + fT(cur.a) });
+    p.forEach(x => { if (!out.some(o => o.id === x.id)) out.push({ id: x.id, why: 'In your plan, ' + fT(x.a) }); });
+    if (S.sel && !out.some(o => o.id === S.sel)) out.push({ id: S.sel, why: 'Picked on the Sky tab' });
+    return out.filter(o => rowById(o.id));
+  }
+  function fillSel(pick) {
+    const ch = choices(), sel = $('#pfSel');
+    if (pick && !ch.some(o => o.id === pick) && rowById(pick)) ch.unshift({ id: pick, why: 'Picked' });
+    sel.innerHTML = ch.map(o => { const t = rowById(o.id).tg; return '<option value="' + esc(o.id) + '">' + esc(tName(t) + (t.id !== tName(t) ? ' (' + t.id + ')' : '') + ', ' + o.why.toLowerCase()) + '</option>'; }).join('') || '<option value="">Nothing picked yet</option>';
+    P.id = pick && rowById(pick) ? pick : ch.length ? ch[0].id : null;
+    if (P.id) sel.value = P.id;
+  }
+  function open(id) {
+    if (!S.spot) return;
+    closeSheets(); fillSel(id || null);
+    $('#pf').hidden = false; $('#pfClose').focus({ preventScroll: true });
+    if (!P.id) { say('Pick a target first. Build a plan, or pick one on the Sky tab or in Find a target.'); return; }
+    if (P.started) go(); else { $('#pfStart').hidden = false; say('Tap Start, then allow motion access if your phone asks.'); }
+  }
+  async function start() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { say('Motion access was turned down. Close the app fully and open it again to be asked again.', true); return; }
+      }
+    } catch (e) { say('Your browser blocked motion access. Open the app from its home screen icon or in Safari and try again.', true); return; }
+    if (!P.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); P.started = true; }
+    $('#pfStart').hidden = true; go();
+    setTimeout(() => { if (P.on && P.mag == null) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
+  }
+  async function go() {
+    P.on = true; P.k = null; P.hist = []; P.hit = false;
+    try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    if (!P.raf) P.raf = requestAnimationFrame(tick);
+  }
+  function close() {
+    P.on = false; $('#pf').hidden = true; if (P.raf) cancelAnimationFrame(P.raf); P.raf = 0;
+    try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null;
+  }
+  function say(m, bad) { const e = $('#pfMsg'); e.textContent = m; e.className = 'pfmsg' + (bad ? ' bad' : ''); }
+  function tick() {
+    P.raf = 0; if (!P.on) return;
+    const r = P.id && rowById(P.id);
+    if (r && P.mag != null) {
+      const t = where(r.tg, Date.now()), az = wrap360(P.mag + decl()), al = P.alt;
+      const dAz = w180(t.az - az), dAl = t.alt - al, cosA = Math.cos(clamp((t.alt + al) / 2, -80, 80) * R), off = Math.hypot(dAz * cosA, dAl);
+      $('#pfTgt').textContent = Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up';
+      $('#pfMe').textContent = Math.round(az) + '° ' + dirName(az) + ', ' + Math.round(al) + '° up';
+      const hit = off < 3, near = off < 30, px = 4.2;
+      const dot = $('#pfDot'), arr = $('#pfArr'), ring = $('#pfRing');
+      dot.hidden = !near; arr.hidden = near;
+      if (near) dot.style.transform = 'translate(' + (dAz * cosA * px).toFixed(1) + 'px,' + (-dAl * px).toFixed(1) + 'px)';
+      else arr.style.transform = 'rotate(' + (Math.atan2(dAz * cosA, dAl) / R).toFixed(1) + 'deg)';
+      ring.classList.toggle('hit', hit);
+      if (hit && !P.hit && navigator.vibrate) navigator.vibrate(60);
+      P.hit = hit;
+      let m;
+      if (t.alt < 0) m = tName(r.tg) + ' is below the horizon right now.';
+      else if (hit) m = 'On target. ' + tName(r.tg) + ' is right behind the center.';
+      else {
+        const lr = Math.abs(dAz) < 2 ? '' : 'Turn ' + (dAz > 0 ? 'right ' : 'left ') + Math.round(Math.abs(dAz)) + '°';
+        const ud = Math.abs(dAl) < 2 ? '' : 'tilt ' + (dAl > 0 ? 'up ' : 'down ') + Math.round(Math.abs(dAl)) + '°';
+        m = (lr && ud ? lr + ', then ' + ud : lr || (ud ? ud[0].toUpperCase() + ud.slice(1) : '')) + '.';
+      }
+      if (t.alt >= 0 && t.alt < maskAt(t.az)) m += ' Your skyline blocks it from this spot right now.';
+      if (Math.abs(P.gam) > 35) m = 'Hold the phone upright, in portrait, like you are taking a photo.';
+      else if (P.ios && (P.acc == null || P.acc < 0)) m = 'Compass needs calibrating. Move the phone in a figure eight.';
+      else if (P.ios && P.acc > 15) m += ' The compass may be off by ' + Math.round(P.acc) + '°. Step away from cars and metal.';
+      if (al > 75) m = 'Near straight up the compass gets unreliable. Use the height and go slow.';
+      say(m);
+    }
+    P.raf = requestAnimationFrame(tick);
+  }
+  function bind() {
+    $('#pfStart').onclick = start;
+    $('#pfClose').onclick = close;
+    $('#pfSel').onchange = e => { P.id = e.target.value || null; P.hit = false; };
+    $('#pf').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-point]'); if (b) { e.preventDefault(); open(b.dataset.point || null); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else if (P.on) { P.k = null; P.hist = []; go(); } });
+  }
+  return { bind, open, close };
+})();
+
+/* GO night alerts. A phone only wakes a web app in the background when a server pushes to it, and this app has no server.
+   So the watch runs whenever the app is open: on open, when it comes back to the front, and every 30 minutes while open. */
+const GOW = (() => {
+  const CHECK = 30 * 60000, FRESH = 3 * 3600000;
+  const cfg = () => Object.assign({ on: false, ids: [], note: false }, store.get('goWatch', {}));
+  const setCfg = c => store.set('goWatch', c);
+  const watched = () => { const c = cfg(); return c.on ? SPOTS.filter(s => c.ids.indexOf(s.id) >= 0 && s.lat != null) : []; };
+  let busy = false, timer = 0;
+  async function forecast(s) {
+    const k = WX.keyOf(s); let d = WX.get(k);
+    if ((!d || Date.now() - d.t > FRESH) && navigator.onLine !== false) { try { d = await WX.fetchFor(s); WX.put(k, d); } catch (e) {} }
+    if (!d) return null;
+    d.ix = new Map(d.f.time.map((x, i) => [x, i])); d.aix = d.a && d.a.time ? new Map(d.a.time.map((x, i) => [x, i])) : null;
+    return d;
+  }
+  function judge(s, d, ymd) { /* the same rule as the verdict on the Tonight tab */
+    const [Y, M, D] = ymd.split('-').map(Number), t0 = localToUtc(Y, M, D, 16, 0, s.tz), H = [];
+    for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t0 + 16 * 3600000; t += 3600000) {
+      const sun = C.sunAlt(C.jd(t), s.lat, s.lon); if (sun > -12) continue;
+      const h = WX.hour(d, t); if (h) H.push({ t, h, sun });
+    }
+    let dk = H.filter(x => x.sun <= -18); if (!dk.length) dk = H;
+    if (dk.length < 2 || dk[dk.length - 1].t < Date.now()) return null;
+    let best = [], cur = []; dk.forEach(x => { if (x.h.v === 'go') { cur.push(x); if (cur.length > best.length) best = cur.slice(); } else cur = []; });
+    const go = dk.filter(x => x.h.v === 'go');
+    if (!(best.length >= 2 || go.length >= dk.length / 2)) return null;
+    const a = best.length ? best[0].t : go[0].t, b = best.length ? best[best.length - 1].t + 3600000 : go[go.length - 1].t + 3600000;
+    return { a, b };
+  }
+  async function check(manual) {
+    if (busy) return; const list = watched(); if (!list.length) { render([]); if (manual) toast('Turn on GO alerts and pick at least one spot.'); return; }
+    busy = true; const hits = [], seen = store.get('goSeen', {}), fresh = [];
+    for (const s of list) {
+      const d = await forecast(s); if (!d) continue;
+      const tn = nightDateIn(s.tz);
+      for (let i = 0; i < 3; i++) {
+        const ymd = addDays(tn, i), g = judge(s, d, ymd); if (!g) continue;
+        const key = s.id + '|' + ymd, hit = { s, ymd, i, a: g.a, b: g.b, key };
+        hits.push(hit); if (!seen[key]) { seen[key] = Date.now(); fresh.push(hit); }
+      }
+    }
+    Object.keys(seen).forEach(k => { if (Date.now() - seen[k] > 5 * 86400000) delete seen[k]; });
+    store.set('goSeen', seen); store.set('goLast', Date.now()); busy = false;
+    render(hits);
+    if (fresh.length) notify(fresh); else if (manual) toast(hits.length ? 'No change since the last check.' : 'No GO nights in the next 3 at your watched spots.');
+  }
+  const nightWordFor = h => h.i === 0 ? 'tonight' : h.i === 1 ? 'tomorrow night' : fmtDate(h.ymd);
+  const line = h => 'GO ' + nightWordFor(h) + ' at ' + h.s.name + ', clear ' + fmtT(h.a, h.s.tz) + ' to ' + fmtT(h.b, h.s.tz);
+  async function notify(list) {
+    toast(line(list[0]) + (list.length > 1 ? ', and ' + (list.length - 1) + ' more.' : '.'));
+    if (!cfg().note || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try { const r = await navigator.serviceWorker.ready; list.slice(0, 3).forEach(h => r.showNotification('Sky Planner', { body: line(h) + '.', tag: h.key, icon: r.scope + 'icons/planner-192.png' })); } catch (e) {}
+  }
+  function render(hits) {
+    const b = $('#goBanner'); if (!b) return;
+    if (!hits || !hits.length) { b.hidden = true; b.innerHTML = ''; return; }
+    b.hidden = false;
+    b.innerHTML = hits.slice(0, 3).map(h => '<div class="gorow"><span class="vword go">GO</span><span>' + esc(nightWordFor(h)[0].toUpperCase() + nightWordFor(h).slice(1) + ' at ' + h.s.name + ', clear ' + fmtT(h.a, h.s.tz) + ' to ' + fmtT(h.b, h.s.tz)) + '</span>' + (S.spot && S.spot.id === h.s.id && S.date === h.ymd ? '' : '<button type="button" data-goto="' + esc(h.s.id + '|' + h.ymd) + '">Show it</button>') + '</div>').join('');
+  }
+  function renderCard() {
+    const c = cfg(), box = $('#goSpots'); if (!box) return;
+    $('#goOn').checked = c.on; box.hidden = !c.on; $('#goNoteRow').hidden = !c.on;
+    const mine = SPOTS.filter(s => s.lat != null);
+    box.innerHTML = mine.map(s => '<label class="chk"><input type="checkbox" data-gw="' + esc(s.id) + '"' + (c.ids.indexOf(s.id) >= 0 ? ' checked' : '') + '> ' + esc(s.name) + '</label>').join('') || '<p class="muted">Add a spot first.</p>';
+    const canNote = typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
+    const st = $('#goNoteMsg'), btn = $('#goNote');
+    if (!canNote) { btn.hidden = true; st.textContent = 'This device can\'t show notifications from a web app. On iPhone it works from the home screen icon. Alerts still show inside the app.'; }
+    else if (Notification.permission === 'granted') { btn.hidden = true; st.textContent = 'Phone notifications are on for when the app finds a new GO night.'; }
+    else if (Notification.permission === 'denied') { btn.hidden = true; st.textContent = 'Notifications were turned down. You can allow them in Settings, under Notifications.'; }
+    else { btn.hidden = false; st.textContent = 'On iPhone this works from the home screen icon.'; }
+    const last = store.get('goLast', 0); $('#goLast').textContent = last ? 'Last checked ' + new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(last)) + '.' : '';
+  }
+  function bind() {
+    $('#goOn').onchange = e => { const c = cfg(); c.on = e.target.checked; if (c.on && !c.ids.length && S.spot) c.ids = [S.spot.id]; setCfg(c); renderCard(); check(false); };
+    $('#goSpots').addEventListener('change', e => { const x = e.target.closest('[data-gw]'); if (!x) return; const c = cfg(), id = x.dataset.gw; c.ids = c.ids.filter(v => v !== id); if (x.checked) c.ids.push(id); setCfg(c); check(false); });
+    $('#goNote').onclick = async () => { try { const p = await Notification.requestPermission(); const c = cfg(); c.note = p === 'granted'; setCfg(c); } catch (e) {} renderCard(); };
+    $('#goCheck').onclick = () => check(true).then(renderCard);
+    document.addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (!b) return; const [id, ymd] = b.dataset.goto.split('|'); useSpot(id); setDate(ymd); setTab('plan'); scrollTo(0, 0); check(false); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - store.get('goLast', 0) > 10 * 60000) check(false).then(renderCard); });
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden) check(false).then(renderCard); }, CHECK);
+    setTimeout(() => { renderCard(); check(false).then(renderCard); }, 1500);
+  }
+  return { bind, check, renderCard };
+})();
+
+/* Night lock. Red light plus a dimmer layer, held on until you press and hold to unlock.
+   It can switch itself on once the sun is 6° down, when the sky starts getting dark. */
+const NV = (() => {
+  const cfg = () => Object.assign({ auto: false, dim: 0.45 }, store.get('nv', {}));
+  let on = false, hold = 0;
+  const tonight = () => S.spot ? nightDateIn(S.spot.tz) : '';
+  function setRed(v) { document.documentElement.classList.toggle('red', v); $('#redBtn').setAttribute('aria-pressed', v); store.set('red', v); renderAll(); renderSpots(); }
+  function lock(why) {
+    if (on) return; on = true; store.set('nvOn', true);
+    if (!isRed()) setRed(true);
+    $('#nvDim').style.opacity = cfg().dim; $('#nvDim').hidden = false; $('#nvBar').hidden = false;
+    if (why) toast(why);
+  }
+  function unlock() { on = false; store.set('nvOn', false); store.set('nvSkip', tonight()); $('#nvDim').hidden = true; $('#nvBar').hidden = true; toast('Night lock is off. Red light stays on until you turn it off.'); }
+  function dusk() {
+    if (on || !cfg().auto || !S.spot || store.get('nvSkip', '') === tonight()) return;
+    const sun = C.sunAlt(C.jd(Date.now()), S.spot.lat, S.spot.lon);
+    if (sun < -6) lock('Night lock is on because it\'s getting dark. Press and hold Unlock to turn it off.');
+  }
+  function renderCard() { const c = cfg(); $('#nvAuto').checked = c.auto; $('#nvLvl').value = String(c.dim); }
+  function bind() {
+    $('#nvGo').onclick = () => lock('Night lock is on. Press and hold Unlock to turn it off.');
+    $('#nvGo2').onclick = () => lock('Night lock is on. Press and hold Unlock to turn it off.');
+    $('#nvAuto').onchange = e => { const c = cfg(); c.auto = e.target.checked; store.set('nv', c); if (c.auto) { store.set('nvSkip', ''); dusk(); } };
+    $('#nvLvl').onchange = e => { const c = cfg(); c.dim = +e.target.value; store.set('nv', c); if (on) $('#nvDim').style.opacity = c.dim; };
+    const btn = $('#nvUn'), stop = () => { clearTimeout(hold); btn.classList.remove('holding'); };
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('holding'); hold = setTimeout(() => { stop(); unlock(); }, 1200); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stop));
+    btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); unlock(); } });
+    /* the red light button can't switch red off while the lock is on */
+    const orig = $('#redBtn').onclick; $('#redBtn').onclick = e => { if (on) { toast('Night lock is on. Press and hold Unlock first.'); return; } if (orig) orig.call($('#redBtn'), e); };
+    renderCard();
+    if (store.get('nvOn', false)) lock();
+    setInterval(dusk, 60000); setTimeout(dusk, 2000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) dusk(); });
+  }
+  return { bind, lock, renderCard };
+})();
+function bindNite() { PF.bind(); GOW.bind(); NV.bind(); }
 boot();
 
 </script>
