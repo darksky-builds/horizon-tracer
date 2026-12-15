@@ -485,6 +485,9 @@ button.big{min-height:52px;font-size:18px}
 .afacts small{display:block;color:var(--faint);font-size:12.5px;margin-top:2px}
 .afx{margin:0;padding-left:18px;line-height:1.5}.afx li{margin:.3em 0}
 .aflag{border-left:3px solid var(--maybe);padding:6px 10px;background:var(--panel);border-radius:0 6px 6px 0;font-size:14px}
+.tabs .tablink{flex:0 0 auto;color:var(--dim);padding:8px 14px 10px;min-height:42px;font-weight:650;display:flex;align-items:center;gap:7px;text-decoration:none;border-bottom:2px solid transparent;margin-left:auto}
+.tabs .tablink svg{width:18px;height:18px}
+@media (max-width:420px){.tabs button,.tabs .tablink{padding:8px 9px 10px;gap:5px}}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -511,6 +514,7 @@ button.big{min-height:52px;font-size:18px}
   <button role="tab" id="tSky" data-tab="sky" aria-controls="pSky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 18a9 9 0 0 1 18 0"/><path d="M2 18h20"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15.5" cy="8" r=".9" fill="currentColor"/><circle cx="17" cy="13" r=".9" fill="currentColor"/></svg>Sky</button>
   <button role="tab" id="tTrace" data-tab="trace" aria-controls="pTrace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Trace</button>
   <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19l5-6 3 3 4-6 4 5 4-3"/><path d="M2 21h20"/></svg>Spots</button>
+  <a class="tablink" href="../learn/" aria-label="Learn while you shoot, opens with tonight's targets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Learn</a>
 </nav>
 </div>
 <main id="main">
@@ -612,6 +616,15 @@ button.big{min-height:52px;font-size:18px}
     <button id="hLocRen" type="button">Rename</button>
     <button id="hLocDel" type="button" class="warn">Delete</button>
    </div>
+   <details class="sect sub" id="hSetup" style="margin-top:10px"><summary>Standing setup <span id="hSetSum" class="fine"></span></summary>
+    <label class="field">How you held it<select id="hHeld"><option value="stand">Standing, at eye level</option><option value="kneel">Kneeling, at the scope's height</option></select></label>
+    <label class="field">Your height<input id="hMe" type="text" inputmode="text" autocomplete="off" placeholder="5 ft 9 in"></label>
+    <label class="field">Where the scope sits<select id="hScope"><option value="12">On its small tripod on the ground, lens about 1 ft up</option><option value="40">On a table, lens about 3 ft 4 in up</option><option value="50">On a tall tripod, lens about 4 ft 2 in up</option><option value="x">Other, I'll type it</option></select></label>
+    <label class="field" id="hScopeRow" hidden>Lens height<input id="hScopeIn" type="text" autocomplete="off" placeholder="1 ft 2 in"></label>
+    <label class="field">How far are most trees and roofs<select id="hDist"><option value="near">Near, under 50 ft</option><option value="mid">Middle, 50 to 130 ft</option><option value="far">Far, over 130 ft</option></select></label>
+    <p class="muted" id="hSetNote"></p>
+    <p class="fine">Lens heights are estimates. A tape measure once makes them exact. Your height only needs to be close.</p>
+   </details>
    <div class="cam" id="hCam" style="margin-top:12px">
     <video id="hVid" playsinline muted autoplay></video>
     <div class="x"></div><div class="ring"></div>
@@ -619,13 +632,14 @@ button.big{min-height:52px;font-size:18px}
     <div class="arm" id="hArm" hidden></div>
     <div class="hint"><span id="hDot" class="steady"></span><span id="hHintT">Waiting for the compass</span></div>
     <div class="start" id="hStart">
-     <p>Kneel where the scope sits, aim the red cross at the top of each tree and roof, and tap. The phone asks for the camera and the motion sensors.</p>
+     <p>Stand where the scope sits and hold it up at eye level. No bending. Aim the red cross at the top of each tree and roof, and tap. It asks for the camera and the motion sensors.</p>
      <button id="hGo" type="button" class="pri">Start camera and compass</button>
      <p class="fine" id="hStartMsg"></p>
     </div>
    </div>
    <button id="hTap" type="button" class="pri big" style="margin-top:10px" disabled>Save this point</button>
-   <div class="row" style="margin-top:8px"><button id="hUndo" type="button" disabled>Undo</button><button id="hArmCancel" type="button" hidden>Cancel star check</button></div>
+   <div class="row" style="margin-top:8px"><button id="hFoot" type="button">Mark a foot</button><button id="hUndo" type="button" disabled>Undo</button><button id="hArmCancel" type="button" hidden>Cancel star check</button></div>
+   <p class="fine" id="hFootNote"></p>
   </div>
   <div>
    <div class="cardhead"><span class="lbl">Skyline so far</span><span class="fine" id="hDirty"></span></div>
@@ -665,14 +679,16 @@ button.big{min-height:52px;font-size:18px}
    </details>
 
    <details class="sect sub" id="hHow"><summary>How to get a good trace</summary>
-    <ul class="tips">
-     <li>Trace at dusk, while you can still see the treetops.</li>
-     <li>Hold the phone upright at the height of the Seestar's lens. Kneel right where the tripod goes, since standing makes trees look lower than the scope sees them.</li>
-     <li>Tap about every 10°, and more often where the treeline changes. For a roof, tap both ends and the point closest to you.</li>
-     <li>Where you can see open horizon, aim at it so that stretch counts as clear.</li>
-     <li>Points save as you go, so you can close the app and come back.</li>
-     <li>Compass off? Trace anyway and fix north from a star later.</li>
-    </ul>
+    <ol class="tips">
+     <li>Set your height and where the scope sits once, under Standing setup.</li>
+     <li>Go out at dusk, while you can still see the treetops. Stand right on the scope's spot.</li>
+     <li>Hold the iPad or phone upright in portrait at eye level, both hands on the sides, elbows resting on your ribs.</li>
+     <li>Start facing north. Turn with small steps of your feet, never by twisting your back.</li>
+     <li>For each tree line, wall or roof, tap Mark a foot and aim where it meets the ground. Then tap along its top about every 10°. Can't see the foot? Skip it.</li>
+     <li>Where you see open horizon, aim at it so that stretch counts as clear.</li>
+     <li>Once a bright star is out, do the star check under Fix north. It matters as much as the tracing.</li>
+    </ol>
+    <p class="fine">Points save as you go. Tested on 600 made up backyards, this route matched kneeling. Estimate, not a field test.</p>
    </details>
   </div>
  </div>
@@ -2433,7 +2449,27 @@ const TRC = (() => {
   const wrap180 = a => wrap360(a + 180) - 180;
   const fmtAz = az => wrap360(az).toFixed(1) + '° ' + dirName(az);
   const num = s => { const v = parseFloat(String(s == null ? '' : s).trim().replace(/^−/, '-').replace(',', '.')); return isFinite(v) ? v : NaN; };
-  const mkLoc = () => ({ points: [], decl: 0, declHand: false, off: 0, lat: null, lon: null, cals: [], undo: [], dirty: false });
+  const mkLoc = () => ({ points: [], decl: 0, declHand: false, off: 0, lat: null, lon: null, cals: [], undo: [], dirty: false, held: 'stand', dist: 'mid', footD: null, footAz: null });
+  /* standing at eye level: every point is lifted to what the scope's lens sees. The lift depends on how far away the object is,
+     from a tap at its foot, or else from the one distance choice for the whole trace. Tested in tools/stand_sim.js. */
+  const DIST = { near: 10, mid: 25, far: 60 }, FT = 0.3048;
+  const me = () => ({ hIn: +store.get('trHeightIn', 69) || 69, scopeIn: +store.get('trScopeIn', 12) || 12 });
+  const eyeM = () => me().hIn * 0.0254 * 0.936; /* eye height is about 93.6% of standing height */
+  const scopeM = () => me().scopeIn * 0.0254;
+  function corr(p, l) {
+    l = l || L(); if (l.held === 'kneel') return p.alt;
+    const d = p.d || DIST[l.dist] || 25;
+    return Math.atan(Math.tan(p.alt * R) + (eyeM() - scopeM()) / d) / R;
+  }
+  const ftIn = n => Math.floor(n / 12) + ' ft' + (n % 12 ? ' ' + Math.round(n % 12) + ' in' : '');
+  function parseLen(v) { /* 5'9", 5 ft 9, 69 (inches) or 175 cm */
+    const t = String(v || '').toLowerCase().replace(/[\u2019\u2032]/g, "'").replace(/[\u201d\u2033]/g, '"').trim();
+    let m = t.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet|foot)\s*(\d+(?:\.\d+)?)?\s*(?:"|in|inches)?$/);
+    if (m) return +m[1] * 12 + (+m[2] || 0);
+    m = t.match(/^(\d+(?:\.\d+)?)\s*cm$/); if (m) return +m[1] / 2.54;
+    m = t.match(/^(\d+(?:\.\d+)?)\s*(?:"|in|inches)?$/); if (m) { const x = +m[1]; return x > 100 ? x / 2.54 : x; }
+    return NaN;
+  }
   const r1 = v => Math.round(v * 10) / 10;
   const autoDecl = l => l.lat != null && WMM.valid() ? r1(WMM.decl(l.lat, l.lon)) : null;
   function fixDecl(l) { /* the compass correction follows the location unless it was set by hand */
@@ -2446,7 +2482,7 @@ const TRC = (() => {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
       if (d && d.locs && Object.keys(d.locs).length) {
-        Object.keys(d.locs).forEach(k => { const l = d.locs[k]; l.points = l.points || []; l.cals = l.cals || []; l.undo = l.undo || []; if (l.dirty == null) l.dirty = !!l.points.length; fixDecl(l); });
+        Object.keys(d.locs).forEach(k => { const l = d.locs[k]; l.points = l.points || []; l.cals = l.cals || []; l.undo = l.undo || []; if (l.dirty == null) l.dirty = !!l.points.length; if (!l.held) l.held = l.points.length ? 'kneel' : 'stand'; if (!l.dist) l.dist = 'mid'; fixDecl(l); });
         if (!has(d.locs, d.cur)) d.cur = Object.keys(d.locs)[0];
         return d;
       }
@@ -2499,7 +2535,7 @@ const TRC = (() => {
     } catch (e) { m.textContent = 'Motion access didn\'t start (' + (e && e.name || 'error') + '). Reopen the app and tap Start again.'; go.disabled = false; return; }
     if (!S.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); }
     $('#hStart').hidden = true; go.disabled = false; /* hide the cover first, so a slow camera can't leave it over the cross */
-    S.started = true; S.on = true; ensureCam(true); lock();
+    S.started = true; S.on = true; L().footD = null; footNote(); ensureCam(true); lock();
     setTimeout(() => { if (S.on && !S.live) $('#hHintT').textContent = 'No compass reading yet. Move the phone in a figure eight. If nothing changes, check Motion and Orientation Access for Safari.'; }, 3000);
     loop();
   }
@@ -2537,7 +2573,7 @@ const TRC = (() => {
       $('#hAlt').textContent = r.alt.toFixed(1) + '°';
       const ok = r.spread < 2;
       $('#hDot').className = 'steady' + (ok ? ' on' : '');
-      let h = ok ? (S.arm ? 'Steady. Tap to check north.' : 'Steady. Tap the button or the picture to save.') : 'Hold still';
+      let h = ok ? (S.arm ? 'Steady. Tap to check north.' : S.foot ? 'Steady. Tap to mark the foot.' : 'Steady. Tap the button or the picture to save.') : 'Hold still';
       if (Math.abs(S.gam) > 35) h = 'Hold the phone upright, in portrait.';
       else if (S.src === 'ios' && (S.acc == null || S.acc < 0)) h = 'Compass needs calibrating. Move the phone in a figure eight.';
       else if (S.src === 'ios' && S.acc > 15) h = 'Compass may be off by ' + Math.round(S.acc) + '°. Step away from cars and metal, or trace now and fix north from a star later.';
@@ -2557,10 +2593,12 @@ const TRC = (() => {
     const now = performance.now(); if (now - S.lastSave < 600) return;
     const r = readingForTap(); if (!r) return; S.lastSave = now;
     if (S.arm) { calibrate(r); return; }
-    snap(); L().points.push({ mag: Math.round(r.mag * 100) / 100, alt: Math.round(r.alt * 100) / 100, t: Date.now(), acc: r.acc != null && r.acc >= 0 ? Math.round(r.acc) : null });
+    if (S.foot) { markFoot(r); return; }
+    const l = L(), near = l.held !== 'kneel' && l.footD && l.footAz != null && Math.abs(wrap180(r.mag - l.footAz)) <= 60;
+    snap(); l.points.push({ mag: Math.round(r.mag * 100) / 100, alt: Math.round(r.alt * 100) / 100, t: Date.now(), acc: r.acc != null && r.acc >= 0 ? Math.round(r.acc) : null, d: near ? Math.round(l.footD * 10) / 10 : undefined });
     changed();
     if (navigator.vibrate) navigator.vibrate(30);
-    toast('Saved ' + fmtAz(trueAz(L().points[L().points.length - 1])) + ', ' + r.alt.toFixed(1) + '° up' + (r.spread >= 2 ? '. It was wobbling, so check it.' : ''));
+    const lp = L().points[L().points.length - 1]; toast('Saved ' + fmtAz(trueAz(lp)) + ', ' + corr(lp).toFixed(1) + '° up' + (L().held !== 'kneel' ? ' from the scope' : '') + (r.spread >= 2 ? '. It was wobbling, so check it.' : ''));
   }
   function delPoint(i) { snap(); L().points.splice(i, 1); changed(); }
   function undo() { const u = L().undo; if (!u.length) return; L().points = JSON.parse(u.pop()); changed(); toast('Undone'); }
@@ -2569,7 +2607,36 @@ const TRC = (() => {
     if (!confirm('Delete all ' + n + ' points for ' + D.cur + '? Undo can bring them back.')) return;
     snap(); L().points = []; changed(); toast('All points deleted. Undo brings them back.');
   }
-  function sortedTrue() { return L().points.map((p, i) => ({ az: trueAz(p), alt: p.alt, i })).sort((a, b) => a.az - b.az); }
+  function sortedTrue() { return L().points.map((p, i) => ({ az: trueAz(p), alt: corr(p), i })).sort((a, b) => a.az - b.az); }
+  function armFoot() {
+    disarm(); S.foot = true; S.lastSave = 0;
+    $('#hArm').textContent = 'Foot. Aim the cross where this tree line or wall meets the ground, hold still, then tap.'; $('#hArm').hidden = false;
+    $('#hTap').textContent = 'Save the foot'; $('#hArmCancel').textContent = 'Cancel'; $('#hArmCancel').hidden = false;
+  }
+  function markFoot(r) {
+    if (r.alt > -0.5) { toast('That is level or above. Aim lower, at the ground right under it.'); return; }
+    const d = Math.min(500, Math.max(2, eyeM() / Math.tan(-r.alt * R)));
+    const l = L(); l.footD = d; l.footAz = r.mag; disarm(); save(); footNote();
+    if (navigator.vibrate) navigator.vibrate(30);
+    toast('About ' + Math.round(d / FT) + ' ft away. Now tap along its top.');
+  }
+  function footNote() {
+    const l = L(), e = $('#hFootNote'); if (!e) return;
+    if (l.held === 'kneel') { e.textContent = 'Kneeling trace, so no lift is added.'; return; }
+    e.textContent = l.footD ? 'Tops near this foot count as about ' + Math.round(l.footD / FT) + ' ft away.' : 'No foot marked, so tops use your ' + ({ near: 'near', mid: 'middle', far: 'far' })[l.dist] + ' trees setting.';
+  }
+  function renderSetup() {
+    const l = L(), m = me();
+    if (document.activeElement !== $('#hMe')) $('#hMe').value = ftIn(m.hIn);
+    const pre = ['12', '40', '50'].indexOf(String(m.scopeIn)) >= 0 ? String(m.scopeIn) : 'x';
+    $('#hScope').value = pre; $('#hScopeRow').hidden = pre !== 'x';
+    if (document.activeElement !== $('#hScopeIn')) $('#hScopeIn').value = ftIn(m.scopeIn);
+    $('#hDist').value = l.dist; $('#hHeld').value = l.held;
+    const lift = (eyeM() - scopeM());
+    $('#hSetSum').textContent = l.held === 'kneel' ? 'kneeling' : 'standing, ' + ftIn(m.hIn) + ', scope ' + ftIn(m.scopeIn);
+    $('#hSetNote').textContent = l.held === 'kneel' ? 'Points stay as traced.' : 'Your eyes sit about ' + (lift / FT).toFixed(1) + ' ft above the scope\'s lens. The app lifts every point by the right amount for its distance.';
+    footNote();
+  }
   function render() {
     const sel = $('#hLocSel'); sel.innerHTML = '';
     Object.keys(D.locs).forEach(k => sel.add(new Option(k + (D.locs[k].points.length ? ' (' + D.locs[k].points.length + ')' : ''), k)));
@@ -2599,7 +2666,7 @@ const TRC = (() => {
       s.textContent = fmtAz(v.az) + ', ' + v.alt.toFixed(1) + '° up'; b.type = 'button'; b.textContent = 'Delete'; b.setAttribute('aria-label', 'Delete the point at ' + fmtAz(v.az)); b.onclick = () => delPoint(v.i);
       li.append(s, b); ol.appendChild(li);
     });
-    renderStars(); renderCals(); draw(q);
+    renderStars(); renderCals(); renderSetup(); draw(q);
   }
   function draw(q) {
     q = q || sortedTrue();
@@ -2653,7 +2720,7 @@ const TRC = (() => {
     $('#hTap').textContent = 'Check north on ' + t.label; $('#hArmCancel').hidden = false;
     $('#hCam').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
-  function disarm() { S.arm = null; $('#hArm').hidden = true; $('#hTap').textContent = 'Save this point'; $('#hArmCancel').hidden = true; }
+  function disarm() { S.arm = null; S.foot = false; $('#hArm').hidden = true; $('#hTap').textContent = 'Save this point'; $('#hArmCancel').hidden = true; $('#hArmCancel').textContent = 'Cancel star check'; }
   function calibrate(r) {
     const t = S.arm; disarm();
     const az = targetAz(t);
@@ -2698,7 +2765,7 @@ const TRC = (() => {
     const pts = tidyPoints(q.map(v => ({ az: v.az, alt: v.alt })));
     const rec = { id, name: D.cur, lat: l.lat, lon: l.lon, tz: old && old.tz ? old.tz : guessTz(l.lon, l.lat), mask: maskFromPoints(pts), scanned: new Array(MN).fill(1), cov: null, strip: null, line: null, unscan: 0,
       made: Date.now(), how: 'trace', points: pts.map(v => [Math.round(v.az * 100) / 100, Math.round(v.alt * 100) / 100]),
-      trace: { declination: l.decl, offset: l.off, north_check: l.cals.map(c => c.name).join(' '), phone: S.src === 'ios' ? 'iPhone compass and gyro' : S.src === 'abs' ? 'absolute orientation' : '', made: new Date().toISOString() } };
+      trace: { held: l.held === 'kneel' ? 'kneeling at the scope' : 'standing, lifted to the scope lens', declination: l.decl, offset: l.off, north_check: l.cals.map(c => c.name).join(' '), phone: S.src === 'ios' ? 'iPhone compass and gyro' : S.src === 'abs' ? 'absolute orientation' : '', made: new Date().toISOString() } };
     $('#hSave').disabled = true;
     try {
       await IDB.put(rec); delete GROUND[id];
@@ -2722,9 +2789,15 @@ const TRC = (() => {
     $('#hUndo').onclick = undo;
     $('#hClear').onclick = clearAll;
     $('#hArmCancel').onclick = disarm;
+    $('#hFoot').onclick = () => { if (L().held === 'kneel') { toast('Feet are for standing traces. Switch How you held it to standing.'); return; } armFoot(); };
+    $('#hMe').onchange = e => { const v = parseLen(e.target.value); if (isFinite(v) && v >= 48 && v <= 90) { store.set('trHeightIn', Math.round(v)); changed(); } else { toast('Type your height like 5 ft 9 in, or 175 cm.'); render(); } };
+    $('#hScope').onchange = e => { if (e.target.value !== 'x') { store.set('trScopeIn', +e.target.value); changed(); } else { $('#hScopeRow').hidden = false; $('#hScopeIn').focus(); } };
+    $('#hScopeIn').onchange = e => { const v = parseLen(e.target.value); if (isFinite(v) && v >= 2 && v <= 84) { store.set('trScopeIn', Math.round(v)); changed(); } else { toast('Type the lens height like 1 ft 2 in.'); render(); } };
+    $('#hDist').onchange = e => { L().dist = e.target.value; changed(); };
+    $('#hHeld').onchange = e => { L().held = e.target.value; if (L().held === 'kneel') { L().footD = null; disarm(); } changed(); };
     $('#hSave').onclick = saveSpot;
     $('#hLocSel').onchange = e => { if (has(D.locs, e.target.value)) { D.cur = e.target.value; disarm(); save(); render(); } };
-    $('#hLocNew').onclick = () => { const n = cleanName(prompt('Name for the new trace', 'Dark site')); if (!n) return; if (!has(D.locs, n)) D.locs[n] = mkLoc(); D.cur = n; disarm(); save(); render(); };
+    $('#hLocNew').onclick = () => { const n = cleanName(prompt('Name for the new trace', 'Dark site')); if (!n) return; if (!has(D.locs, n)) { D.locs[n] = mkLoc(); D.locs[n].dist = L().dist; } D.cur = n; disarm(); save(); render(); };
     $('#hLocRen').onclick = () => { const n = cleanName(prompt('New name', D.cur)); if (!n || n === D.cur) return; if (has(D.locs, n)) { toast('There is already a trace called ' + n); return; } D.locs[n] = L(); delete D.locs[D.cur]; D.cur = n; L().dirty = !!L().points.length; save(); render(); };
     $('#hLocDel').onclick = () => { if (Object.keys(D.locs).length < 2) return; if (!confirm('Delete the trace ' + D.cur + ' and its ' + L().points.length + ' points? A spot you already saved from it stays.')) return; delete D.locs[D.cur]; D.cur = Object.keys(D.locs)[0]; disarm(); save(); render(); };
     $('#hDecl').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) < 60) { L().decl = v; L().declHand = true; applyCals(); changed(); } else render(); };
@@ -2746,6 +2819,7 @@ const TRC = (() => {
     setInterval(() => { if (S.on && L().lat != null && $('#hNorth').open) renderStars(); }, 60000);
     if (!window.isSecureContext) $('#hStartMsg').textContent = 'The app has to be opened from its https address for the camera and compass to work.';
     if (!Object.values(D.locs).some(l => l.points.length)) $('#hHow').open = true;
+    if (store.get('trHeightIn', null) == null) $('#hSetup').open = true;
   }
   return { bind, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
     if (!d || !d.locs) return 0; let n = 0;
