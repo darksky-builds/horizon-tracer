@@ -158,6 +158,8 @@
   const HOLES = { 0: [1], 4: [0, 1], 6: [1], 8: [2], 9: [1], e: [1], R: [1] };
   function printed(tok, ls) {
     const ch = tok.replace(/[^A-Za-z0-9]/g, '').split('');
+    /* the name is printed in the largest letters, so a run of the smaller date and time digits can't stand in for it */
+    const hs = [].concat.apply([], ls.map(l => l[5].map(b => b[3] - b[1] + 1))).sort((a, b) => b - a), cap = hs[1] || hs[0] || 0;
     for (const l of ls) {
       const cs = l[5], hgt = l[3] - l[1] + 1;
       for (let i = 0; i + ch.length <= cs.length; i++) {
@@ -167,7 +169,7 @@
         let ok = true;
         for (let k = 0; k < ch.length && ok; k++) {
           const b = cs[i + k], want = HOLES[ch[k]] || [0], asp = (b[2] - b[0] + 1) / (b[3] - b[1] + 1);
-          if (want.indexOf(b[4]) < 0) ok = false;
+          if (want.indexOf(b[4]) < 0 || b[3] - b[1] + 1 < cap * 0.85) ok = false;
           else if (ch[k] === '1' && asp > 0.75) ok = false;
           else if (/[2-9MNGCS]/.test(ch[k]) && asp < 0.3) ok = false;
         }
