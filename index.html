@@ -468,10 +468,13 @@ button.big{min-height:52px;font-size:18px}
 .field.inl{display:flex;align-items:center;gap:8px;margin:0}
 /* night lock */
 .nvdim{position:fixed;inset:0;background:#000;pointer-events:none;z-index:30}
-.nvbar{position:fixed;z-index:31;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 64px);display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:13px;font-weight:700;color:var(--dim)}
+.nvbar{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:calc(var(--tabH) + 12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:13px;font-weight:700;color:var(--dim)}
 .nvbar button{min-height:34px;padding:4px 12px;font-size:13px;border-radius:18px;background-image:linear-gradient(var(--acc),var(--acc));background-repeat:no-repeat;background-size:0 100%;transition:background-size 0s}
 .nvbar button.holding{background-size:100% 100%;transition:background-size 1.2s linear;color:var(--accInk)}
 @media (max-width:699px){.skybar > button{font-size:14px;padding-left:6px;padding-right:6px}}
+
+:root.nvlock .toast{bottom:calc(var(--tabH) + 68px + env(safe-area-inset-bottom))}
+:root.nvlock body{padding-bottom:calc(var(--tabH) + 60px + env(safe-area-inset-bottom))}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -3647,19 +3650,19 @@ const NV = (() => {
   function lock(why) {
     if (on) return; on = true; store.set('nvOn', true);
     if (!isRed()) setRed(true);
-    $('#nvDim').style.opacity = cfg().dim; $('#nvDim').hidden = false; $('#nvBar').hidden = false;
+    $('#nvDim').style.opacity = cfg().dim; $('#nvDim').hidden = false; $('#nvBar').hidden = false; document.documentElement.classList.add('nvlock');
     if (why) toast(why);
   }
-  function unlock() { on = false; store.set('nvOn', false); store.set('nvSkip', tonight()); $('#nvDim').hidden = true; $('#nvBar').hidden = true; toast('Night lock is off. Red light stays on until you turn it off.'); }
+  function unlock() { on = false; store.set('nvOn', false); store.set('nvSkip', tonight()); $('#nvDim').hidden = true; $('#nvBar').hidden = true; document.documentElement.classList.remove('nvlock'); toast('Night lock is off. Red light stays on until you turn it off.'); }
   function dusk() {
     if (on || !cfg().auto || !S.spot || store.get('nvSkip', '') === tonight()) return;
     const sun = C.sunAlt(C.jd(Date.now()), S.spot.lat, S.spot.lon);
-    if (sun < -6) lock('Night lock is on because it\'s getting dark. Press and hold Unlock to turn it off.');
+    if (sun < -6) lock('Night lock is on because it\'s getting dark. Press and hold the unlock button at the bottom to turn it off.');
   }
   function renderCard() { const c = cfg(); $('#nvAuto').checked = c.auto; $('#nvLvl').value = String(c.dim); }
   function bind() {
-    $('#nvGo').onclick = () => lock('Night lock is on. Press and hold Unlock to turn it off.');
-    $('#nvGo2').onclick = () => lock('Night lock is on. Press and hold Unlock to turn it off.');
+    $('#nvGo').onclick = () => lock('Night lock is on. Press and hold the unlock button at the bottom to turn it off.');
+    $('#nvGo2').onclick = () => lock('Night lock is on. Press and hold the unlock button at the bottom to turn it off.');
     $('#nvAuto').onchange = e => { const c = cfg(); c.auto = e.target.checked; store.set('nv', c); if (c.auto) { store.set('nvSkip', ''); dusk(); } };
     $('#nvLvl').onchange = e => { const c = cfg(); c.dim = +e.target.value; store.set('nv', c); if (on) $('#nvDim').style.opacity = c.dim; };
     const btn = $('#nvUn'), stop = () => { clearTimeout(hold); btn.classList.remove('holding'); };
@@ -3667,7 +3670,7 @@ const NV = (() => {
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stop));
     btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); unlock(); } });
     /* the red light button can't switch red off while the lock is on */
-    const orig = $('#redBtn').onclick; $('#redBtn').onclick = e => { if (on) { toast('Night lock is on. Press and hold Unlock first.'); return; } if (orig) orig.call($('#redBtn'), e); };
+    const orig = $('#redBtn').onclick; $('#redBtn').onclick = e => { if (on) { toast('Night lock is on. Press and hold the unlock button first.'); return; } if (orig) orig.call($('#redBtn'), e); };
     renderCard();
     if (store.get('nvOn', false)) lock();
     setInterval(dusk, 60000); setTimeout(dusk, 2000);
