@@ -4170,7 +4170,8 @@ const PF = (() => {
   const mix3 = (p, q, k) => nrm([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]);
   const angle3 = (p, q) => Math.acos(clamp(dot3(p, q), -1, 1)) / R;
   function sense(now) {
-    if (RAW.n === F.n) return !!F.f;
+    if (!RAW.n) return false; /* nothing from the sensors yet */
+    if (RAW.n === F.n) return !!F.f && P.k != null;
     const x = axes(RAW.a, RAW.b, RAW.g), dt = Math.min(100, Math.max(1, now - F.lt)); F.lt = now; F.n = RAW.n;
     if (!F.f) { F.f = F.pr = x.f; F.u = x.u; F.w = 0; }
     else {
@@ -4234,7 +4235,7 @@ const PF = (() => {
     setTimeout(() => { if (P.on && !F.f) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
   }
   async function go() {
-    P.on = true; P.k = null; P.hit = false; P.vo = null; P.t0 = performance.now(); F.f = null; F.n = -1; E.rr = 0;
+    P.on = true; P.k = null; P.hit = false; P.vo = null; P.t0 = performance.now(); F.f = null; F.n = -1; RAW.n = 0; E.rr = 0;
     try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
