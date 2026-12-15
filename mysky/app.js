@@ -87,9 +87,10 @@
       t.isM = /^M\d+$/.test(t.id); t.mnum = t.isM ? +t.id.slice(1) : 999;
       BY[t.key] = t;
     });
-    /* common names also find a target, but ids win */
-    CAT.forEach(t => { if (t.nkey && !BY[t.nkey]) BY[t.nkey] = t; });
+    /* common names also find a target, but ids win. A few well known second names are searchable too */
+    CAT.forEach(t => { if (t.nkey && !BY[t.nkey]) BY[t.nkey] = t; t.also = ALSO[t.key] || []; t.akey = t.also.map(norm).join('|'); t.also.forEach(a => { if (!BY[norm(a)]) BY[norm(a)] = t; }); });
   }
+  const ALSO = { NGC6960: ["Witch's Broom"], NGC6992: ['Network Nebula'], M45: ['Seven Sisters'], M17: ['Swan Nebula'], M16: ['Pillars of Creation'], M42: ['Great Orion Nebula'], M44: ['Praesepe'], M27: ['Apple Core Nebula'] };
   const label = t => t.name && norm(t.name) !== t.key ? t.name : t.id;
   function findTarget(s) {
     if (!s) return null;
@@ -982,14 +983,14 @@
     const draw = q => {
       const k = norm(q);
       let L = CAT.slice().sort((a, b) => (a.isM ? 0 : 1) - (b.isM ? 0 : 1) || a.mnum - b.mnum || a.id.localeCompare(b.id, 'en', { numeric: true }));
-      if (k) L = L.filter(t => t.key.indexOf(k) >= 0 || t.nkey.indexOf(k) >= 0);
+      if (k) L = L.filter(t => t.key.indexOf(k) >= 0 || t.nkey.indexOf(k) >= 0 || t.akey.indexOf(k) >= 0);
       let out = '';
       if (g && !k) out += row(g, true);
       out += L.slice(0, 80).map(t => row(t, false)).join('');
       if (!out) out = '<p class="muted">Nothing matches. Try the catalog number, like NGC 7000.</p>';
       $('plist').innerHTML = out;
     };
-    const row = (t, best) => `<button type="button" class="prow ${best ? 'best' : ''}" data-pick="${esc(t.id)}"><i style="background:var(${KIND[t.kind].css})"></i><span><b>${esc(label(t))}</b><span>${esc(t.id !== label(t) ? t.id : KIND[t.kind].name)}${best ? ', best guess from the file name' : ''}</span></span></button>`;
+    const row = (t, best) => `<button type="button" class="prow ${best ? 'best' : ''}" data-pick="${esc(t.id)}"><i style="background:var(${KIND[t.kind].css})"></i><span><b>${esc(label(t))}</b><span>${esc(t.id !== label(t) ? t.id : KIND[t.kind].name)}${t.also.length ? ', also called ' + esc(t.also.join(', ')) : ''}${best ? ', best guess from the file name' : ''}</span></span></button>`;
     $('pq').addEventListener('input', e => draw(e.target.value)); draw('');
   }
 
@@ -1039,7 +1040,7 @@
       h += '<span class="lbl">Matched by their stars, please check</span>';
       look.forEach(p => {
         const o = PICS.find(x => x.id === p.like), t = BY[norm(p.tid)];
-        h += `<div class="mrow"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${p.id}">Right</button><button type="button" data-match="${p.id}">Change</button></div>`;
+        h += `<div class="mrow lk"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${p.id}">Right</button><button type="button" data-match="${p.id}">Change</button></div>`;
       });
     }
     h += '<div class="acts"><button type="button" data-act="skipmatch">Done for now</button></div>';
