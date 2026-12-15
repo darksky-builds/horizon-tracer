@@ -2711,10 +2711,13 @@ const LOOK = (() => {
     const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
     const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
     const code = g('otype'), [kind, type] = typeOf(code);
-    const names = [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent));
+    const names = [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent).replace(/^SH 2-/i, 'Sh 2-'));
     const nick = names.find(n => /^NAME /.test(n)), pretty = nick ? nick.replace(/^NAME /, '') : '';
     const main = tidy(g('oname'));
-    const cat = names.map(tidy).find(n => /^(M|NGC|IC|Sh 2-|vdB|Abell|Arp|LBN|LDN|UGC|Cr|Mel|B) ?\d/.test(n)) || main;
+    const key = n => idOf(n).toLowerCase().replace(/\s+/g, ''), wantKey = key(want);
+    const pick = re => names.find(n => re.test(n));
+    const cat = names.find(n => key(n) === wantKey) || pick(/^M \d/) || pick(/^NGC \d/) || pick(/^IC \d/) || pick(/^Sh 2-\d/)
+      || pick(/^(vdB|Abell|Arp|Cr|Mel|B|UGC) ?\d/) || pick(/^(LBN|LDN) \d+$/) || main;
     let mag = null; [...res.getElementsByTagName('mag')].forEach(m => { if (mag == null && m.getAttribute('band') === 'V') { const v = parseFloat((m.getElementsByTagName('v')[0] || {}).textContent); if (isFinite(v)) mag = v; } });
     const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced |C )/.test(n)).map(n => n.replace(/^NAME /, '')).filter(n => n !== pretty && idOf(n) !== idOf(cat)).slice(0, 6);
     const asked = tidy(q), askedIsName = !/\d/.test(asked);
