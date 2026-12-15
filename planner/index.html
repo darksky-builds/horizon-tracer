@@ -2660,14 +2660,11 @@ const ASK = (() => {
   };
 })();
 /* ---------- look up any target the app doesn't list ----------
-   Names go to the CDS name service in Strasbourg, which answers from SIMBAD, the database professional astronomers use.
-   It returns the exact position, the object type, the brightness when known, and its other names.
+   Names go to SIMBAD, the database professional astronomers use (its Harvard copy, with Strasbourg as the backup).
+   It returns the exact position, the object type, brightness, size and published distances when known, and its other names.
    A target found this way is saved on this device and joins the list like any other, so it works offline after. */
 const LOOK = (() => {
-  /* SIMBAD first, asked at Strasbourg and at its Harvard copy at the same time, whichever answers first.
-     NED and VizieR only if SIMBAD doesn't know the name. */
-  const URL0 = ['https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/S?', 'https://vizier.cfa.harvard.edu/viz-bin/nph-sesame/-oxpI/S?'],
-    URL1 = ['https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/~NV?', 'https://vizier.cfa.harvard.edu/viz-bin/nph-sesame/-oxpI/~NV?'];
+  const SIM = 'https://simbad.harvard.edu/simbad/'; /* SIMBAD's copy at Harvard, which lets web apps read it directly */
   /* SIMBAD's short type codes in plain words, with the closest kind the planner already knows how to advise on */
   const GAL = /^(G|GiG|GiC|GiP|BiC|Sy1|Sy2|SyG|SBG|LIN|AGN|EmG|H2G|bCG|LSB|rG|IG|PaG|LeG|HzG|QSO|BLL|Bla|Q\?|G\?)$/;
   const OT = {
@@ -2703,45 +2700,75 @@ const LOOK = (() => {
     return C.TARGETS.find(x => x !== tg && ([x.id, x.name || '', ...String(x.same || '').split(',')].some(n => n.trim() && mine.has(k(n)))
       || C.sepDeg(x.ra, x.dec, tg.ra, tg.dec) < 0.02));
   }
+  /* fetch text, giving up after ms */
+  async function timed(url, ms) {
+    const c = new AbortController(), to = setTimeout(() => c.abort(), ms);
+    try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.text(); }
+    finally { clearTimeout(to); }
+  }
+  const tap = async (q, ms) => { const j = JSON.parse(await timed(SIM + 'sim-tap/sync?request=doQuery&lang=adql&format=json&query=' + encodeURIComponent(q), ms || 10000)); return j.data || []; };
+  const toLy = (d, u) => { u = tidy(u).toLowerCase(); const k = u === 'pc' ? 1 : u === 'kpc' ? 1e3 : u === 'mpc' ? 1e6 : 0; return k && d > 0 ? d * k * 3.26156 : null; };
+
+  /* 1. SIMBAD's own name lookup (it understands sh2-240, m42, ngc7000 and the like), then its database for the full record */
+  async function simbad(want) {
+    let txt; try { txt = await timed(SIM + 'sim-id?Ident=' + encodeURIComponent(want) + '&output.format=ASCII', 12000); } catch (e) { return { fail: true }; }
+    const oid = (txt.match(/OID=@(\d+)/) || [])[1];
+    if (!oid) return /SIMBAD/.test(txt) ? { none: true } : { fail: true };
+    const [b, ids, fl, ds] = await Promise.all([
+      tap('SELECT b.main_id, b.ra, b.dec, b.otype, b.galdim_majaxis, b.galdim_minaxis, o.description FROM basic AS b LEFT JOIN otypedef AS o ON o.otype = b.otype WHERE b.oid = ' + oid).catch(() => null),
+      tap('SELECT id FROM ident WHERE oidref = ' + oid).catch(() => null),
+      tap("SELECT filter, flux FROM flux WHERE oidref = " + oid + " AND filter IN ('V', 'B')").catch(() => null),
+      tap('SELECT dist, unit FROM mesDistance WHERE oidref = ' + oid).catch(() => null)]);
+    if (!b || !b[0] || !isFinite(b[0][1]) || !isFinite(b[0][2])) return { fail: true };
+    const [main, ra, dec, code, maj, min, desc] = b[0];
+    const v = (fl || []).find(r => r[0] === 'V'), bb = (fl || []).find(r => r[0] === 'B');
+    const dist = (ds || []).map(r => toLy(r[0], r[1])).filter(x => x).sort((x, y) => x - y);
+    return { hit: { main: tidy(main), ra, dec, code: tidy(code), desc: tidy(desc), maj: maj > 0 ? maj : null, min: min > 0 ? min : null,
+      names: (ids || []).map(r => tidy(r[0])), mag: v ? v[1] : bb ? bb[1] : null, band: v ? 'V' : bb ? 'B' : '', dist, full: !!(ids && fl && ds), src: 'SIMBAD' } };
+  }
+  /* 2. if that copy of SIMBAD doesn't answer, the CDS name service in Strasbourg (SIMBAD), and NED or VizieR for names SIMBAD doesn't know */
+  async function sesame(want, path, ms) {
+    let txt; try { txt = await timed('https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/' + path + '?' + encodeURIComponent(want), ms); } catch (e) { return { fail: true }; }
+    const x = new DOMParser().parseFromString(txt, 'text/xml'); if (!x.getElementsByTagName('Sesame')[0]) return { fail: true };
+    const res = [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]); if (!res) return { none: true };
+    const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
+    let mag = null; [...res.getElementsByTagName('mag')].forEach(m => { if (mag == null && m.getAttribute('band') === 'V') { const v = parseFloat((m.getElementsByTagName('v')[0] || {}).textContent); if (isFinite(v)) mag = v; } });
+    const nm = res.getAttribute('name') || '';
+    return { hit: { main: tidy(g('oname')), ra: parseFloat(g('jradeg')), dec: parseFloat(g('jdedeg')), code: g('otype'), desc: '', maj: null, min: null,
+      names: [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent)), mag, band: mag == null ? '' : 'V', dist: [], full: false,
+      src: /NED/i.test(nm) ? 'NED' : /VizieR/i.test(nm) ? 'VizieR' : 'SIMBAD' } };
+  }
   async function find(q) {
     const want = ask(q); if (!want) return { err: 'Type a name or number first.' };
     if (navigator.onLine === false) return { err: 'Looking up a new target needs signal. Targets you already found still work.' };
     /* each answer is found, not known, or no answer; a slow server must never read as "not known" */
-    const get = async (bases, ms) => {
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms); let none = false;
-      const one = async base => { const r = await fetch(base + encodeURIComponent(want), { signal: ctl.signal }); if (!r.ok) throw new Error(r.status);
-        const x = new DOMParser().parseFromString(await r.text(), 'text/xml'); if (!x.getElementsByTagName('Sesame')[0]) throw new Error('bad');
-        const hit = [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]);
-        if (!hit) { none = true; throw new Error('none'); } return hit; };
-      try { return { res: await Promise.any(bases.map(one)) }; }
-      catch (e) { return none ? { none: true } : { fail: true }; }
-      finally { clearTimeout(to); ctl.abort(); }
-    };
-    const slow = { err: 'The star database is slow right now and didn\'t answer in time. Try again in a minute, it often answers faster the second time.' };
-    let a = await get(URL0, 20000), res = a.res;
-    if (a.fail) return slow; /* SIMBAD didn't answer; asking slower databases would only add waiting */
-    if (!res) { const b = await get(URL1, 15000); res = b.res; if (!res && b.fail) return slow; }
-    if (!res) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
-    const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
-    const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
-    const code = g('otype'); let [kind, type] = typeOf(code);
-    const names = [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent).replace(/^SH 2-/i, 'Sh 2-'));
+    let a = await simbad(want);
+    if (a.fail) a = await sesame(want, 'S', 12000);
+    if (a.none) { const b = await sesame(want, '~NV', 12000); if (b.hit || b.none) a = b; }
+    if (a.fail) return { err: 'The star database is slow right now and didn\'t answer in time. Try again in a minute, it often answers faster the second time.' };
+    if (a.none) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
+    const h = a.hit;
+    if (!isFinite(h.ra) || !isFinite(h.dec)) return { err: 'The star database found it but gave no position.' };
+    let [kind, type] = typeOf(h.code);
+    const names = h.names.map(n => n.replace(/^SH 2-/i, 'Sh 2-'));
     /* SIMBAD can list several nicknames, some in short capitals like NORTH AMER NEB; take the longest written one */
     const nicks = names.filter(n => /^NAME /.test(n)).map(n => n.replace(/^NAME /, '')).filter(n => /[a-z]/.test(n)).sort((x, y) => y.length - x.length);
     const pretty = nicks[0] || '';
     /* SIMBAD sometimes files a famous nebula under the star cluster inside it (NGC 7000 is one). When its own name says nebula, plan it as a nebula and say so */
-    if (kind === 'cluster' && nicks.some(n => /nebula/i.test(n))) { kind = 'emission'; type = 'Nebula. SIMBAD files it under the star cluster inside it'; }
-    const main = tidy(g('oname'));
+    let note = '';
+    if (kind === 'cluster' && nicks.some(n => /nebula/i.test(n))) { kind = 'emission'; type = 'Nebula'; note = 'SIMBAD files it under the star cluster inside it, so the app plans it as a nebula.'; }
     const key = n => idOf(n).toLowerCase().replace(/\s+/g, ''), wantKey = key(want);
     const pick = re => names.find(n => re.test(n));
     const cat = names.find(n => key(n) === wantKey) || pick(/^M \d/) || pick(/^NGC \d/) || pick(/^IC \d/) || pick(/^Sh 2-\d/)
-      || pick(/^(vdB|Abell|Arp|Cr|Mel|B|UGC) ?\d/) || pick(/^(LBN|LDN) \d+$/) || main;
-    let mag = null; [...res.getElementsByTagName('mag')].forEach(m => { if (mag == null && m.getAttribute('band') === 'V') { const v = parseFloat((m.getElementsByTagName('v')[0] || {}).textContent); if (isFinite(v)) mag = v; } });
-    const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced )/.test(n) && !/^(LBN|LDN) \d+\./.test(n))
-      .map(n => n.replace(/^NAME /, '')).filter(n => /[a-z]/.test(n) || !/^[A-Z ]+$/.test(n)).filter(n => n !== pretty && idOf(n) !== idOf(cat)).slice(0, 6);
+      || pick(/^(vdB|Abell|Arp|Cr|Mel|B|UGC) ?\d/) || pick(/^(LBN|LDN) \d+$/) || h.main.replace(/^SH 2-/i, 'Sh 2-');
+    const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced |Collinder |Melotte |Barnard |Caldwell )/.test(n) && !/^(LBN|LDN) \d+\./.test(n))
+      .map(n => n.replace(/^NAME /, '')).filter(n => /[a-z]/.test(n) || !/^[A-Z ]+$/.test(n)).filter(n => n !== pretty && idOf(n) !== idOf(cat))
+      .filter((n, i, arr) => arr.indexOf(n) === i).slice(0, 8);
     const asked = tidy(q), askedIsName = !/\d/.test(asked);
-    const tg = { id: idOf(cat), name: pretty || (askedIsName ? asked.replace(/\b\w/g, c => c.toUpperCase()) : idOf(cat)), kind, type, ra: +ra.toFixed(5), dec: +dec.toFixed(5),
-      mag: mag == null ? undefined : mag, same: also.join(', ') + (askedIsName ? ', ' + asked : ''), added: true, code, also, found: new Date().toISOString().slice(0, 10), src: (/NED/i.test(res.getAttribute('name') || '') ? 'NED' : /VizieR/i.test(res.getAttribute('name') || '') ? 'VizieR' : 'SIMBAD') + ' via the CDS name service' };
+    const tg = { id: idOf(cat), name: pretty || (askedIsName ? asked.replace(/\b\w/g, c => c.toUpperCase()) : idOf(cat)), kind, type, ra: +(+h.ra).toFixed(5), dec: +(+h.dec).toFixed(5),
+      mag: h.mag == null ? undefined : +(+h.mag).toFixed(2), band: h.band || undefined, maj: h.maj || undefined, min: h.min || h.maj || undefined,
+      dist: h.dist.length ? h.dist.map(x => Math.round(x)) : undefined, desc: h.desc || undefined, note: note || undefined,
+      same: also.join(', ') + (askedIsName ? ', ' + asked : ''), added: true, code: h.code, also, found: new Date().toISOString().slice(0, 10), src: h.src, full: h.full };
     return { tg };
   }
   function add(tg) {
@@ -2758,17 +2785,30 @@ const LOOK = (() => {
   function hms(deg, h) { let v = h ? deg / 15 : Math.abs(deg); const a = Math.floor(v), b = Math.round((v - a) * 60); return h ? a + 'h ' + String(b).padStart(2, '0') + 'm' : (deg < 0 ? '−' : '+') + a + '° ' + String(b).padStart(2, '0') + '′'; }
   function card(tg) {
     const fact = (h, v, i) => '<div class="afact"><span>' + h + '</span><b>' + esc(v) + '</b>' + (i ? '<i>' + esc(i) + '</i>' : '') + '</div>';
-    const f = [fact('What it is', tg.type)];
-    f.push(fact('How bright', tg.mag != null ? 'Magnitude ' + tg.mag.toFixed(1) : 'Not listed', tg.mag != null ? 'Lower numbers are brighter. Faint nebulas are often not given one.' : 'Many nebulas have no single brightness, because their light is spread out.'));
-    if (tg.maj) f.push(fact('How big', Math.round(tg.maj) + ' arcminutes across'));
+    const ly = x => x < 1000 ? Math.round(x / 10) * 10 : Number(x.toPrecision(2));
+    const n = x => ly(x).toLocaleString('en-US');
+    const f = [fact('What it is', tg.type, [tg.note, tg.desc && tg.desc.toLowerCase() !== String(tg.type).toLowerCase() ? 'SIMBAD lists it as ' + tg.desc + '.' : ''].filter(Boolean).join(' '))];
+    f.push(fact('How bright', tg.mag != null ? 'Magnitude ' + tg.mag.toFixed(1) + (tg.band === 'B' ? ' in blue light' : '') : 'Not listed',
+      tg.mag != null ? 'Lower numbers are brighter. Your eye alone reaches about 6 under dark skies.' : 'Many nebulas have no single brightness, because their light is spread out.'));
+    if (tg.maj) { const moons = tg.maj / 31; f.push(fact('How big', Math.round(tg.maj) + (tg.min && Math.round(tg.min) !== Math.round(tg.maj) ? ' by ' + Math.round(tg.min) : '') + ' arcminutes',
+      moons >= 0.3 ? 'About ' + (moons >= 2 ? Math.round(moons) + ' times' : moons >= 0.9 ? 'as wide as' : Math.round(moons * 10) / 10 + ' times') + ' the full Moon' + (moons >= 0.9 && moons < 2 ? '' : ' across') + '.' : 'Small next to the full Moon, which is about 31 arcminutes.')); }
+    if (tg.dist && tg.dist.length) {
+      const d = tg.dist, med = d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2, lo = d[0], hi = d[d.length - 1];
+      f.push(fact('How far', 'About ' + n(med) + ' light years', d.length === 1 ? 'From one published measurement.' : hi / lo <= 1.3 ? d.length + ' published measurements agree closely.' : d.length + ' published measurements range from ' + n(lo) + ' to ' + n(hi) + ' light years, so treat it as rough.'));
+    }
     f.push(fact('Where in the sky', hms(tg.ra, true) + ', ' + hms(tg.dec, false), 'Its fixed address on the sky, the way a map grid gives a place.'));
     if (tg.also && tg.also.length) f.push(fact('Also called', tg.also.join(', ')));
+    const gone = ['who found it', 'how old it is'].concat(tg.dist && tg.dist.length ? [] : ['how far it is']).concat(tg.maj ? [] : ['how big it is']);
+    const what = ['position', 'type'].concat(tg.maj ? ['size'] : [], tg.mag != null ? ['brightness'] : [], tg.dist && tg.dist.length ? ['published distances'] : [], ['other names']);
+    const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+    const where = tg.src === 'SIMBAD' ? 'SIMBAD, the database run by CDS in Strasbourg, read from its Harvard copy' : tg.src === 'NED' ? 'NED, the NASA galaxy database, through the CDS name service' : tg.src === 'VizieR' ? 'VizieR, the CDS catalog library' : 'SIMBAD, through the CDS name service in Strasbourg';
     return '<div class="about" id="aboutBox"><p class="alead">' + esc(tName(tg)) + ' is one you looked up. The app has no write-up for it yet, so these are the measured facts.</p>' +
       '<div class="afacts2">' + f.join('') + '</div>' +
-      '<p class="fine">How far, how old and who found it aren\'t in this lookup, so they are left out rather than guessed.</p>' +
-      '<details class="asrc"><summary>Sources and picture credit</summary><ul><li>Position, type, brightness and other names from ' + esc((tg.src || 'SIMBAD').replace(/ via.*/, '')) + ', through the CDS name service (Strasbourg or its Harvard copy), looked up ' + esc(tg.found || '') + (tg.code ? ' (type code ' + esc(tg.code) + ')' : '') + '.</li><li>' + esc(PIC_CREDIT) + '</li></ul></details>' +
+      '<p class="fine">' + esc(list(gone).replace(/^./, c => c.toUpperCase())) + ' aren\'t in this lookup, so they are left out rather than guessed.</p>' +
+      '<details class="asrc"><summary>Sources and picture credit</summary><ul><li>' + esc(list(what).replace(/^./, c => c.toUpperCase())) + ' from ' + esc(where) + ', looked up ' + esc(tg.found || '') + (tg.code ? ' (type code ' + esc(tg.code) + ')' : '') + '.</li><li>' + esc(PIC_CREDIT) + '</li></ul></details>' +
       '<button type="button" class="lookrm" data-unadd="' + esc(tg.id) + '">Remove from my targets</button></div>';
   }
+
   document.addEventListener('click', async e => {
     const rm = e.target.closest && e.target.closest('[data-unadd]');
     if (rm) { const id = rm.dataset.unadd; if (!await ASK.yes('Remove ' + id + ' from your targets?', { note: 'You can look it up again any time.', yes: 'Remove', danger: true })) return; remove(id); closeSheets(); renderAll(); toast(id + ' removed'); }
@@ -3782,7 +3822,7 @@ function renderFind() {
     (q.trim().length >= 2 ? '<li class="lookli"><button type="button" data-look="' + esc(q.trim()) + '"' + (rows.length ? '' : ' class="pri"') + '><span class="t"><b>' + (rows.length ? 'Not the one? ' : '') + 'Look up \u201c' + esc(q.trim()) + '\u201d</b><span>Searches SIMBAD, the database astronomers use, and adds it here</span></span></button></li>' : '');
 }
 async function lookUp(b) {
-  const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q + ', this can take up to 30 seconds';
+  const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q + ', this can take up to 20 seconds';
   const r = await LOOK.find(q); b.disabled = false; lab.textContent = was;
   if (r.err) { $('#srchNote').textContent = r.err; return; }
   const got = LOOK.add(r.tg), id = got.id; renderAll(); openPic(id);
