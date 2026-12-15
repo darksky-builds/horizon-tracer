@@ -48,6 +48,8 @@ main{max-width:560px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-lef
 .row>*{flex:1 1 140px}
 .seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
 .seg button{flex:1;border:0;border-radius:0;min-height:42px}
+.seg.shape{margin:12px 0 0}.seg.shape button{min-height:46px;font-size:15px}
+.check{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 0;min-height:40px}.check input{width:22px;height:22px;accent-color:var(--acc,#f2a93b)}
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
 .swatches button{width:44px;height:44px;padding:0;border-radius:50%;border:2px solid var(--line2)}
 .swatches button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 3px var(--bg) inset}
@@ -143,6 +145,8 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
   <section id="s2" hidden>
     <div class="screen" id="screen"><canvas class="out" id="out"></canvas><button class="playov" id="play" aria-label="Watch a preview"><span>&#9654;</span></button><div class="ov" id="ov" hidden>Loading the sky</div></div>
     <p class="fine center" id="how"></p>
+    <div class="seg shape" role="group" aria-label="Shape"><button id="fmtV" aria-pressed="true">iPhone, for TikTok</button><button id="fmtH" aria-pressed="false">Wide, for YouTube</button></div>
+    <label class="check"><input type="checkbox" id="musicOn" checked> Space music</label>
     <button class="big" id="make" disabled>Make my video</button>
 
     <div class="head2" style="margin-top:24px"><h2 id="countH">Your pictures</h2><label class="linkbtn">Add more<input type="file" id="files2" accept="image/*" multiple></label></div>
@@ -154,7 +158,6 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
         <div class="field"><span class="lbl">Where</span><select id="spot" aria-label="Where"></select></div>
         <div class="field"><span class="lbl">Night of</span><input type="date" id="date" aria-label="Night of"><p class="fine" id="planNote" hidden></p></div>
         <div class="field"><span class="lbl">Title</span><input type="text" id="title" placeholder="A night at your spot" aria-label="Title"></div>
-        <div class="field"><span class="lbl">Shape</span><div class="seg" role="group" aria-label="Shape"><button id="fmtV" aria-pressed="true">Tall</button><button id="fmtH" aria-pressed="false">Wide</button></div></div>
         <div class="field"><span class="lbl">Pace</span><div class="seg" role="group" aria-label="Pace"><button id="paceN" aria-pressed="true">Normal</button><button id="paceS" aria-pressed="false">Slower</button></div></div>
         <div class="field"><span class="lbl">Your jacket</span><div class="swatches" id="coats"></div></div>
       </div>
@@ -171,7 +174,8 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
     </div>
     <div class="done" id="done" hidden>
       <h2 class="center" style="margin-bottom:6px">Your video is ready</h2>
-      <video id="vid" controls playsinline></video>
+      <video id="vid" controls playsinline preload="metadata"></video>
+      <div id="vidAlt" class="card center" hidden><p>This device made the file but won't play it here. Save it and it plays in Photos, or watch the film here.</p><button id="vidPlay">Watch it here</button></div>
       <button class="big" id="save" style="margin-top:14px">Save video</button>
       <p class="fine center" id="doneMsg"></p>
       <p class="center"><button class="linkbtn" id="edit">Change something</button></p>
@@ -186,7 +190,7 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
 </section>
 <script src="../vendor/three.min.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
-<script src="sky.js?v=14"></script>
-<script src="reel.js?v=14"></script>
+<script src="sky.js?v=15"></script>
+<script src="reel.js?v=15"></script>
 </body>
 </html>

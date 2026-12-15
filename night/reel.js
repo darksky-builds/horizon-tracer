@@ -39,7 +39,7 @@
 
   /* ---------- data ---------- */
   let CAT = [], BYKEY = {}, STARS = null, SPOTS = [], ABOUT = {};
-  const P = { spot: null, date: '', photos: [], fmt: store.get('fmt', 'v'), pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), title: '', dateTouched: false };
+  const P = { spot: null, date: '', photos: [], fmt: store.get('fmt', 'v'), pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), music: store.get('music', true), title: '', dateTouched: false };
 
   async function getJ(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
   function idbSpots() {
@@ -59,11 +59,55 @@
   function aboutOf(tg) {
     const a = ABOUT[norm(tg.id)] || {}, pick = (...ks) => { for (const k of ks) { const v = a[k] != null ? a[k] : tg[k]; if (typeof v === 'string' && v.trim()) return v.trim(); } return ''; };
     return {
-      what: pick('short', 'what', 'summary', 'desc', 'description', 'about'),
-      found: pick('found', 'discovered', 'discovery', 'history'),
+      what: pick('l', 'short', 'what', 'summary', 'desc', 'description', 'about'),
+      found: pick('f', 'found', 'discovered', 'discovery', 'history'),
       fact: pick('fact', 'cool', 'interesting', 'note'),
-      dist: pick('distance', 'dist')
+      dist: pick('d', 'distance', 'dist'),
+      size: pick('s'), mass: pick('m'),
+      facts: Array.isArray(a.x) ? a.x.filter(v => typeof v === 'string' && v.trim()) : []
     };
+  }
+  /* facts for the ride in. Numbers come from the app's own target notes (about.json, each with its source).
+     The comparisons are plain arithmetic on those numbers. */
+  const LY_KM = 9.4607e12, MPH65_KM_YR = 104.607 * 8766, UNIVERSE_YR = 13.8e9;
+  function lyOf(str) {
+    const m = /([\d.,]+)\s*(thousand|million|billion)?\s*light/i.exec(str || ''); if (!m) return 0;
+    return +m[1].replace(/,/g, '') * ({ thousand: 1e3, million: 1e6, billion: 1e9 }[String(m[2] || '').toLowerCase()] || 1);
+  }
+  function big(n) {
+    const r = (v, w) => { const x = v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10; return `${x.toLocaleString('en-US')} ${w}`; };
+    if (n >= 1e12) return r(n / 1e12, 'trillion'); if (n >= 1e9) return r(n / 1e9, 'billion'); if (n >= 1e6) return r(n / 1e6, 'million');
+    return Math.round(n).toLocaleString('en-US');
+  }
+  function round2(n) { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1)); return Math.round(n / p) * p; }
+  function capF(t) { t = String(t || '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : t; }
+  function lightLeft(ly, yr) {
+    if (ly < 100) return `about ${Math.round(ly)} years ago`;
+    if (ly < 3500) { const y = yr - ly; if (y > 0) { const c = Math.floor(y / 100) * 100; return c >= 1000 ? `in the ${c}s` : c > 0 ? `in the ${c}s AD` : 'in the first century AD'; } return `around ${Math.max(100, Math.round(-y / 100) * 100)} BC`; }
+    if (ly < 300000) {
+      const a = `about ${round2(ly).toLocaleString('en-US')} years ago`;
+      if (ly >= 11700 && ly <= 115000) return a + ', during the last Ice Age';
+      if (ly >= 5500 && ly < 11700) return a + ', before anyone on Earth had invented writing';
+      return a;
+    }
+    return `about ${big(round2(ly))} years ago${ly >= 350000 ? ', before our own species existed' : ''}`;
+  }
+  function factsOf(tg, ph) {
+    const ab = aboutOf(tg), out = [], ly = lyOf(ab.dist);
+    if (ly) {
+      const yrs = ly * LY_KM / MPH65_KM_YR, r = yrs / UNIVERSE_YR;
+      const cmp = r >= 2 ? `, about ${round2(r).toLocaleString('en-US')} times the age of the universe` : r >= 0.75 ? ', about as long as the universe has existed' : '';
+      out.push({ k: 'How far', t: `${capF(ab.dist)} away. Driving there at 65 mph would take about ${big(round2(yrs))} years${cmp}.` });
+      const yr = new Date(ph.t).getUTCFullYear();
+      out.push({ k: 'Time travel', t: `The light in your picture left it ${lightLeft(ly, yr)}. You caught it the night it finally arrived.` });
+    }
+    const sz = lyOf(ab.size);
+    if (ab.size && sz >= 1) out.push({ k: 'How big', t: `It is ${ab.size}. Even light needs ${big(sz)} years to cross it.${ab.mass ? ` It weighs ${ab.mass}.` : ''}` });
+    else { const sl = sizeLine(tg); if (sl) out.push({ k: 'How big', t: capF(sl) }); }
+    const fx = ab.facts.length ? ab.facts : ab.fact ? [ab.fact] : [];
+    if (fx[0]) out.push({ k: 'Did you know', t: fx[0] });
+    if (!out.length && tg.mag != null) out.push({ k: 'How bright', t: tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 7.5 ? `Magnitude ${tg.mag}, a binocular target.` : `Magnitude ${tg.mag}, too faint for the eye. Your camera saw it.` });
+    return out;
   }
 
   /* ---------- reading pictures ---------- */
@@ -112,9 +156,34 @@
     if (!img) { URL.revokeObjectURL(url); return null; }
     const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.max(2, Math.round(img.naturalWidth * sc)); c.height = Math.max(2, Math.round(img.naturalHeight * sc));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    /* cut the Seestar stamp off the bottom, then keep a sharper copy of the middle for the fly in */
+    const cut = stampCut(c), keep = Math.max(2, Math.round(c.height * (1 - cut)));
+    const o = document.createElement('canvas'); o.width = c.width; o.height = keep; o.getContext('2d').drawImage(c, 0, 0);
+    let core = null;
+    if (sc < 1) {
+      const nw = img.naturalWidth, nh = img.naturalHeight * (1 - cut), sw = nw * 0.5, sh = nh * 0.5, k2 = Math.min(1, 1600 / Math.max(sw, sh));
+      const cc = document.createElement('canvas'); cc.width = Math.round(sw * k2); cc.height = Math.round(sh * k2);
+      cc.getContext('2d').drawImage(img, nw * 0.25, nh * 0.25, sw, sh, 0, 0, cc.width, cc.height); core = cc;
+    }
+    URL.revokeObjectURL(url);
     const ex = buf ? readExif(buf) : {}, nm = parseName(file.name);
-    return { key: Math.random().toString(36).slice(2), fname: file.name, cv: c, w: c.width, h: c.height, ex, nm, mod: file.lastModified || Date.now(), tid: null, t: null, how: '', note: '' };
+    return { key: Math.random().toString(36).slice(2), fname: file.name, cv: o, core, cut, w: o.width, h: o.height, ex, nm, mod: file.lastModified || Date.now(), tid: null, t: null, how: '', note: '' };
+  }
+  /* The Seestar app prints its stamp along the bottom edge. Look for a band of sharp bright text near the bottom
+     and cut just above it. If none shows up, still trim a thin strip so a faint stamp can't slip through. */
+  function stampCut(c) {
+    const sw = Math.min(480, c.width), sh = Math.max(8, Math.round(c.height * sw / c.width));
+    const t = document.createElement('canvas'); t.width = sw; t.height = sh;
+    const x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, sw, sh);
+    let d; try { d = x.getImageData(0, 0, sw, sh).data; } catch (e) { return 0.06; }
+    const L = new Float32Array(sw * sh); for (let i = 0; i < sw * sh; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+    const score = y => { let n = 0; for (let k = 1; k < sw - 1; k++) { const i = y * sw + k, v = L[i]; if (v > 150 && (v - L[i - 1] > 50 || v - L[i + 1] > 50)) n++; } return n; };
+    const mid = []; for (let y = Math.round(sh * 0.3); y < Math.round(sh * 0.75); y += 2) mid.push(score(y)); mid.sort((a, b) => a - b);
+    const thr = Math.max(8, (mid[Math.floor(mid.length / 2)] || 0) * 3 + 6);
+    let top = -1, hits = 0; for (let y = sh - 1; y >= Math.round(sh * 0.84); y--) if (score(y) > thr) { hits++; top = y; }
+    const f = hits >= 3 ? (sh - top) / sh + 0.015 : 0.06;
+    return clamp(f, 0.05, 0.18);
   }
   function photoTime(ph) {
     const tz = P.spot.tz, s = ph.nm.stamp;
@@ -313,12 +382,17 @@
   let TL = null;
   function buildTimeline() {
     const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && typeof x.ph.t === 'number' && isFinite(x.ph.t));
-    const k = P.pace, segs = [], intro = 6.5 * k, seg = 8 * k, outro = 6.5 * k;
+    const k = P.pace, segs = [], intro = 6.5 * k, outro = 6.5 * k;
     let t = intro;
-    items.forEach(x => { segs.push({ a: t, b: t + seg, x }); t += seg; });
+    /* each target, in units that the pace stretches: wide look 0 to 1.8, zoom 1.8 to 3.4, ride in with facts, arrive, cut */
+    items.forEach(x => {
+      let c = 3.9; const chips = factsOf(x.tg, x.ph).map(f => { const d = clamp(1.5 + f.t.split(/\s+/).length * 0.2, 2.8, 4.9), o = Object.assign({ a: c, b: c + d }, f); c += d; return o; });
+      const jEnd = c + 0.3, aEnd = jEnd + 3.8, len = aEnd + 0.5;
+      segs.push({ a: t, b: t + len * k, x, chips, jEnd, aEnd, len }); t += len * k;
+    });
     const t0 = items.length ? items[0].ph.t : nightStart(P.date, P.spot.tz) + 10 * 3600000;
     const tl = items.length ? items[items.length - 1].ph.t : t0;
-    TL = { items, segs, intro, seg, outro, dur: t + outro, k, start: t0 - 70 * 60000, end: tl + 40 * 60000 };
+    TL = { items, segs, intro, outro, dur: t + outro, k, start: t0 - 70 * 60000, end: tl + 40 * 60000 };
     TL.frames = {};
     return TL;
   }
@@ -369,9 +443,9 @@
       st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 0.7 * k, 0.8 * k, 0.8 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
       st.lines = 0.12 * clamp(u * 2, 0, 1);
     } else if (t < TL.dur - TL.outro) {
-      const si = Math.min(segs.length - 1, Math.floor((t - TL.intro) / TL.seg)), sg = segs[si], x = sg.x, u = (t - sg.a) / k;
+      let si = 0; while (si < segs.length - 1 && t >= segs[si].b) si++;
+      const sg = segs[si], x = sg.x, u = (t - sg.a) / k;
       const prev = si > 0 ? segs[si - 1].x : null, tPh = x.ph.t;
-      /* phases in seconds at normal pace: wide 0 to 1.8, zoom 1.8 to 4.3, hold 4.3 to 7.4, out 7.4 to 8 */
       const prevMs = prev ? prev.ph.t : tPh;
       ms = u < 1.4 ? lerp(prevMs, tPh, ease(u / 1.4)) : tPh;
       const f = frameAt(ms), d = dirOf(f, x.tg), dNow = dirOf(frameAt(tPh), x.tg), pl = R.planes[x.i] || { wDeg: SEESTAR.w, hDeg: SEESTAR.h };
@@ -384,16 +458,15 @@
         st.marks.push({ d, a: win(u, 0.45, 1.8, 0.35, 0.15), tg: x.tg, big: true });
       } else {
         const c = shotClose(f, dNow, pl, asp), up0 = { pos: c.pos, q: lookQ(c.pos, dNow, UP), fov: asp < 1 ? 64 : 48 };
-        const z = ease((u - 1.8) / 2.5);
-        shot = blend(up0, c, z, ease((u - 1.8) / 2.0));
-        if (u > 4.3) shot.fov *= 1 - 0.035 * clamp((u - 4.3) / 3.1, 0, 1);
-        if (u > 7.4) { const o = ease((u - 7.4) / 0.6); shot.fov = Math.exp(lerp(Math.log(shot.fov), Math.log(shot.fov * 3.2), o)); }
-        st.photoA[x.i] = win(u, 3.5, 7.75, 0.9, 0.35);
-        st.lines = 0.12 * (1 - clamp((u - 1.8) / 1.2, 0, 1)) + 0.06 * clamp((u - 7.4) / 0.6, 0, 1);
-        st.card = { x, a: win(u, 4.4, 7.45, 0.45, 0.35), u };
-        st.marks.push({ d, a: win(u, 1.8, 3.0, 0.05, 0.5), tg: x.tg, big: false });
+        shot = blend(up0, c, ease((u - 1.8) / 1.6), ease((u - 1.8) / 1.4));
+        st.photoA[x.i] = clamp((u - 2.2) / 0.9, 0, 1);
+        st.lines = 0.12 * (1 - clamp((u - 1.8) / 1.2, 0, 1));
+        st.marks.push({ d, a: win(u, 1.8, 2.8, 0.05, 0.5), tg: x.tg, big: false });
+        /* the ride in: the picture takes over the screen and we fly toward its middle */
+        if (u > 3.0) st.ride = { x, sg, u, a: clamp((u - 3.0) / 0.45, 0, 1) };
+        if (u > sg.jEnd) st.card = { x, a: win(u, sg.jEnd + 0.15, sg.aEnd, 0.45, 0.35), u };
       }
-      st.black = Math.max(si > 0 ? 1 - clamp(u / 0.28, 0, 1) : 0, clamp((u - 7.72) / 0.28, 0, 1));
+      st.black = Math.max(si > 0 ? 1 - clamp(u / 0.28, 0, 1) : 0, clamp((u - (sg.len - 0.3)) / 0.3, 0, 1));
     } else {
       const u = (t - (TL.dur - TL.outro)) / k, last = segs[segs.length - 1].x;
       ms = lerp(last.ph.t, TL.end, ease(u / 6.5));
@@ -450,9 +523,82 @@
     const cam = R.cam; cam.aspect = asp; cam.fov = st.shot.fov; cam.position.copy(st.shot.pos); cam.quaternion.copy(st.shot.q); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const px = Math.max(1, Math.min(W, H) / 560); R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
     R.starMat.uniforms.uZoom.value = 1 + 0.5 * clamp((20 - st.shot.fov) / 15, 0, 1);
-    R.renderer.render(R.scene, cam);
-    ctx.drawImage(R.gl, 0, 0, W, H);
+    if (st.ride && st.ride.a >= 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+    else { R.renderer.render(R.scene, cam); ctx.drawImage(R.gl, 0, 0, W, H); }
+    if (st.ride) drawRide(ctx, W, H, st);
     overlay(ctx, W, H, st);
+  }
+
+  /* ---------- the ride in toward a target ---------- */
+  const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function countLeft(v) { return v >= 1e6 ? `${(Math.round(v / 1e5) / 10).toLocaleString('en-US')} MILLION` : Math.round(v).toLocaleString('en-US'); }
+  function drawRide(ctx, W, H, st) {
+    const r = st.ride, ph = r.x.ph, sg = r.sg, u = r.u, U = Math.min(W, H) / 1080, port = W < H;
+    const pw = ph.w, phh = ph.h, sC = Math.min(W / pw, H / phh), sV = Math.max(W / pw, H / phh);
+    const j0 = 3.0, j1 = sg.jEnd, q = ease((u - j0) / (j1 - j0));
+    let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
+    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.6 * ease((u - sg.aEnd) / 0.5));
+    const cx = pw / 2 + Math.sin(u * 0.37) * pw * 0.012 * q, cy = phh / 2 + Math.cos(u * 0.29) * phh * 0.012 * q;
+    ctx.save(); ctx.globalAlpha = r.a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2, core = ph.core;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    if (core && sx >= pw * 0.25 && sy >= phh * 0.25 && sx + vw <= pw * 0.75 && sy + vh <= phh * 0.75) {
+      const kx = core.width / (pw * 0.5), ky = core.height / (phh * 0.5);
+      ctx.drawImage(core, (sx - pw * 0.25) * kx, (sy - phh * 0.25) * ky, vw * kx, vh * ky, 0, 0, W, H);
+    } else {
+      /* draw only the part of the picture that is on screen, so no browser has to clip the source */
+      const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(pw, sx + vw), by = Math.min(phh, sy + vh);
+      if (bx > ax && by > ay) ctx.drawImage(ph.cv, ax, ay, bx - ax, by - ay, (ax - sx) * sc, (ay - sy) * sc, (bx - ax) * sc, (by - ay) * sc);
+    }
+    /* darker edges so the words read */
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    /* light streaks flying past */
+    const I = clamp((u - 3.3) / 0.8, 0, 1) * clamp((j1 - u) / 0.9, 0, 1);
+    if (I > 0) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      const mx = W / 2, my = H / 2, Rm = Math.hypot(W, H) * 0.62, tt = u * 0.9;
+      for (let i = 0; i < 150; i++) {
+        const h1 = hash(i * 3 + 1), h2 = hash(i * 3 + 2), h3 = hash(i * 3 + 3), ang = h1 * Math.PI * 2;
+        const r0 = (h2 + tt * (0.25 + 0.5 * h3)) % 1, rr = r0 * r0, r1 = 30 * U + rr * Rm, len = (6 + 280 * rr) * U * I;
+        ctx.strokeStyle = `rgba(${(200 + 55 * h3) | 0},${(215 + 40 * h1) | 0},255,${(I * clamp(r0 * 1.6, 0, 1) * 0.7).toFixed(3)})`;
+        ctx.lineWidth = (1 + 2.4 * rr) * U;
+        ctx.beginPath(); ctx.moveTo(mx + Math.cos(ang) * r1, my + Math.sin(ang) * r1); ctx.lineTo(mx + Math.cos(ang) * (r1 + len), my + Math.sin(ang) * (r1 + len)); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    /* flash on arrival */
+    const fl = win(u, j1 - 0.12, j1 + 0.5, 0.12, 0.38); if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${(0.3 * fl).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+    /* cockpit readout */
+    const hud = win(u, 3.5, j1 + 0.25, 0.4, 0.35) * r.a;
+    if (hud > 0) {
+      ctx.save(); ctx.globalAlpha = hud; ctx.strokeStyle = 'rgba(242,169,59,0.7)'; ctx.lineWidth = 3 * U;
+      const ix = 44 * U, iy = (port ? 170 : 44) * U, bl = 60 * U, by2 = H - (port ? 330 : 44) * U, rx = W - (port ? 44 : 44) * U;
+      [[ix, iy, 1, 1], [rx, iy, -1, 1], [ix, by2, 1, -1], [rx, by2, -1, -1]].forEach(([x0, y0, sx2, sy2]) => { ctx.beginPath(); ctx.moveTo(x0, y0 + bl * sy2); ctx.lineTo(x0, y0); ctx.lineTo(x0 + bl * sx2, y0); ctx.stroke(); });
+      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.textAlign = 'center';
+      const ty = (port ? 250 : 110) * U, ly = lyOf(aboutOf(r.x.tg).dist);
+      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText('EN ROUTE TO', W / 2, ty);
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; ctx.fillText(nameOf(r.x.tg), W / 2, ty + 58 * U);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(26 * U)}px ${FONT}`;
+      ctx.fillText(q > 0.97 ? 'ARRIVING' : ly ? `${countLeft(ly * (1 - q))} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
+      ctx.restore();
+    }
+    /* one fact at a time */
+    const n = sg.chips.length;
+    sg.chips.forEach((c, i) => {
+      const a = win(u, c.a, c.b, 0.35, 0.3) * r.a; if (a <= 0) return;
+      const pad = 40 * U, cw = port ? W - 56 * U - 150 * U : Math.min(W * 0.46, 860 * U), x0 = port ? 56 * U : 64 * U;
+      ctx.save(); ctx.font = `600 ${Math.round(42 * U)}px ${FONT}`;
+      const lines = wrap(ctx, c.t, cw - 2 * pad).slice(0, 7), h = pad * 2 + 34 * U + lines.length * 54 * U;
+      const y0 = (port ? H * 0.52 : H - h - 70 * U) + (1 - easeOut(a)) * 30 * U;
+      ctx.globalAlpha = a; rr(ctx, x0, y0, cw, h, 26 * U); ctx.fillStyle = 'rgba(9,11,15,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1.5 * U; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText(c.k.toUpperCase(), x0 + pad, y0 + pad + 18 * U);
+      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillText(`${i + 1} OF ${n}`, x0 + cw - pad, y0 + pad + 18 * U);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.round(42 * U)}px ${FONT}`;
+      lines.forEach((l, j) => ctx.fillText(l, x0 + pad, y0 + pad + 34 * U + (j + 1) * 54 * U - 12 * U));
+      ctx.restore();
+    });
   }
 
   /* ---------- 2D titles and cards ---------- */
@@ -480,9 +626,7 @@
   function cardText(x) {
     const tg = x.tg, ab = aboutOf(tg), body = [];
     if (ab.what) body.push(ab.what);
-    if (ab.dist && !/light|ly|parsec/i.test(ab.what)) body.push(ab.dist);
-    if (ab.found) body.push(ab.found);
-    if (ab.fact) body.push(ab.fact);
+    if (ab.found) body.push(/^(first|discovered|found|seen|known)/i.test(ab.found) ? capF(ab.found) : `First spotted by ${ab.found}`);
     if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 7.5 ? `Magnitude ${tg.mag}, a binocular target.` : `Magnitude ${tg.mag}, too faint for the eye, a camera target.`); }
     const ph = x.ph, meta = [];
     if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; meta.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`, sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min of light` : `${Math.max(1, Math.round(sec / 60))} min of light`); }
@@ -515,8 +659,8 @@
     });
     /* clock */
     if (st.clock > 0 && TL.segs.length) {
-      ctx.save(); ctx.globalAlpha = st.clock * (1 - st.outro); shadow(true);
-      const x = 56 * u, y = (port ? 150 : 84) * u;
+      ctx.save(); ctx.globalAlpha = st.clock * (1 - st.outro) * (1 - (st.ride ? st.ride.a : 0)); shadow(true);
+      const x = 56 * u, y = (port ? 230 : 84) * u;
       ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = `600 ${Math.round(40 * u)}px ${FONT}`; ctx.fillText(fmtTime(st.ms, P.spot.tz), x, y);
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `500 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(short(P.spot.name).toUpperCase(), x, y + 32 * u);
       ctx.restore();
@@ -535,14 +679,14 @@
     }
     /* card for the target in view */
     if (st.card && st.card.a > 0) {
-      const c = cardText(st.card.x), a = st.card.a, pad = 44 * u, cw = port ? W - 2 * 56 * u : Math.min(W * 0.42, 820 * u);
+      const c = cardText(st.card.x), a = st.card.a, pad = 44 * u, cw = port ? W - 56 * u - 150 * u : Math.min(W * 0.42, 820 * u);
       ctx.save(); ctx.globalAlpha = a;
       ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; const body = c.body ? wrap(ctx, c.body, cw - 2 * pad) : [];
       const bodyLines = body.slice(0, port ? 6 : 5); if (body.length > bodyLines.length) bodyLines[bodyLines.length - 1] = bodyLines[bodyLines.length - 1].replace(/[\s,.;]*\S*$/, '') + '…';
       ctx.font = `italic 500 ${Math.round(27 * u)}px ${FONT}`; const note = c.note ? wrap(ctx, c.note, cw - 2 * pad).slice(0, 3) : [];
       ctx.font = `700 ${Math.round(60 * u)}px ${FONT}`; const tl = wrap(ctx, c.title, cw - 2 * pad).slice(0, 2);
       const h = pad + 30 * u + tl.length * 66 * u + 10 * u + bodyLines.length * 40 * u + (note.length ? 16 * u + note.length * 38 * u : 0) + 22 * u + 30 * u + pad * 0.8;
-      const x = port ? 56 * u : W - cw - 64 * u, y = (port ? H - h - 150 * u : H - h - 64 * u) + (1 - easeOut(a)) * 40 * u;
+      const x = port ? 56 * u : W - cw - 64 * u, y = (port ? H * 0.5 : H - h - 64 * u) + (1 - easeOut(a)) * 40 * u;
       rr(ctx, x, y, cw, h, 28 * u); ctx.fillStyle = 'rgba(9,11,15,0.74)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
       let yy = y + pad + 18 * u;
       ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(c.kick, x + pad, yy); yy += 16 * u;
@@ -561,12 +705,81 @@
       ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(fmtDay(P.date), W / 2, cy + 46 * u);
       const bits = [`${n} target${n > 1 ? 's' : ''}`]; if (light) bits.push(`${hm(light)} of light collected`); else if (span > 0) bits.push(`${hm(span / 1000)} under the sky`);
       ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.fillText(bits.join('  ·  ').toUpperCase(), W / 2, cy + 94 * u);
-      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText('Made with Sky Planner', W / 2, H - (port ? 120 : 50) * u);
+      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText('Made with Sky Planner', W / 2, port ? cy + 140 * u : H - 50 * u);
       ctx.restore();
     }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }
   function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); if (m === 60) return `${h + 1} h`; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
+
+
+  /* ---------- music ----------
+     Written fresh on the device for each video: slow chords, a low hum, soft bells and a rush of air on each fly in.
+     Nothing is sampled or copied, so the soundtrack is yours to post anywhere. */
+  const SR = 48000;
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function musicKey() { return [P.spot && P.spot.id, P.date, TL.dur.toFixed(2), TL.segs.map(s => s.a.toFixed(2) + ':' + s.jEnd.toFixed(2)).join(',')].join('|'); }
+  async function makeMusic() {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return null;
+    const dur = TL.dur + 0.3, ac = new OAC(2, Math.ceil(dur * SR), SR);
+    let seed = 7; String(P.date + (P.spot ? P.spot.id : '')).split('').forEach(ch => { seed = Math.imul(seed ^ ch.charCodeAt(0), 2654435761); });
+    const R0 = rng(seed);
+    const out = ac.createGain(), comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
+    out.gain.setValueAtTime(0, 0); out.gain.linearRampToValueAtTime(0.85, 2.5); out.gain.setValueAtTime(0.85, Math.max(2.6, dur - 3.2)); out.gain.linearRampToValueAtTime(0, dur - 0.2);
+    /* a big soft room */
+    const rv = ac.createConvolver(), ir = ac.createBuffer(2, Math.round(SR * 4.5), SR);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (R0() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); }
+    rv.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55; rv.connect(wet); wet.connect(out);
+    const dry = ac.createGain(); dry.gain.value = 0.6; dry.connect(out);
+    const echo = ac.createDelay(2), fb = ac.createGain(); echo.delayTime.value = 0.42; fb.gain.value = 0.38; echo.connect(fb); fb.connect(echo); echo.connect(rv);
+    const roots = [50, 45, 52, 48], root = roots[Math.floor(R0() * roots.length)];
+    const prog = [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], CH = 6.4;
+    const env = (g, t0, t1, peak, at, rl) => { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + at); g.gain.setValueAtTime(peak, Math.max(t0 + at, t1 - rl)); g.gain.linearRampToValueAtTime(0, t1); };
+    for (let t = 0, n = 0; t < dur; t += CH, n++) {
+      const ch = prog[n % prog.length], t1 = Math.min(dur, t + CH + 2.2);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
+      lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1300, t + CH * 0.55); lp.frequency.linearRampToValueAtTime(650, t1);
+      lp.connect(dry); lp.connect(rv);
+      ch.forEach((iv, k) => {
+        [-7, 7].forEach(cents => {
+          const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root + iv); o.detune.value = cents + (R0() - 0.5) * 4;
+          env(g, t, t1, 0.028 - k * 0.004, 1.8, 2.2); o.connect(g); g.connect(lp); o.start(t); o.stop(t1 + 0.05);
+        });
+      });
+      const b = ac.createOscillator(), bg = ac.createGain(); b.type = 'sine'; b.frequency.value = hz(root + ch[0] - 24);
+      env(bg, t, t1, 0.16, 1.2, 2.0); b.connect(bg); bg.connect(dry); b.start(t); b.stop(t1 + 0.05);
+      /* bells, sparse and high */
+      for (let s2 = t + 0.4; s2 < Math.min(dur - 1, t + CH); s2 += 0.8) {
+        if (R0() > 0.55) continue;
+        const note = root + ch[Math.floor(R0() * 3)] + 24 + (R0() > 0.7 ? 12 : 0);
+        [1, 2.01].forEach((m, j) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(note) * m; g.gain.setValueAtTime(0, s2); g.gain.linearRampToValueAtTime(j ? 0.008 : 0.03, s2 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s2 + 2.2); o.connect(g); g.connect(echo); g.connect(rv); o.start(s2); o.stop(s2 + 2.3); });
+      }
+    }
+    /* a rush of air on each fly in, and a soft chime on arrival */
+    const nb = ac.createBuffer(1, SR * 3, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R0() * 2 - 1;
+    TL.segs.forEach(sg => {
+      const a = sg.a + 3.0 * TL.k, e = sg.a + sg.jEnd * TL.k, w0 = Math.max(0, a - 0.3);
+      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.9;
+      bp.frequency.setValueAtTime(180, w0); bp.frequency.exponentialRampToValueAtTime(2400, a + 1.4); bp.frequency.exponentialRampToValueAtTime(500, e);
+      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.11, a + 1.2); g.gain.linearRampToValueAtTime(0.035, a + 2.6); g.gain.setValueAtTime(0.035, Math.max(a + 2.7, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
+      src.connect(bp); bp.connect(g); g.connect(dry); g.connect(rv); src.start(w0); src.stop(e + 0.4);
+      [0, 7, 12, 19].forEach((iv, j) => { const o = ac.createOscillator(), g2 = ac.createGain(), t2 = e + j * 0.09; o.type = 'triangle'; o.frequency.value = hz(root + 24 + iv); g2.gain.setValueAtTime(0, t2); g2.gain.linearRampToValueAtTime(0.03, t2 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 2.6); o.connect(g2); g2.connect(echo); g2.connect(rv); o.start(t2); o.stop(t2 + 2.7); });
+    });
+    return await ac.startRendering();
+  }
+  const MUS = { key: '', buf: null, job: null };
+  function musicFor() {
+    if (!P.music || !TL || !TL.segs.length) return Promise.resolve(null);
+    const k = musicKey(); if (MUS.key === k && (MUS.buf || MUS.job)) return MUS.buf ? Promise.resolve(MUS.buf) : MUS.job;
+    MUS.key = k; MUS.buf = null; MUS.job = makeMusic().then(b => { if (MUS.key === k) { MUS.buf = b; MUS.job = null; } return b; }).catch(() => { MUS.job = null; return null; });
+    return MUS.job;
+  }
+  let LIVE = null;
+  function liveCtx() { /* made and woken inside a tap, so iPhone lets it play */
+    try { if (!LIVE) { const C = window.AudioContext || window.webkitAudioContext; if (C) LIVE = new C(); } if (LIVE && LIVE.state === 'suspended') LIVE.resume(); } catch (e) {}
+    return LIVE;
+  }
 
   /* ---------- page ---------- */
   const out = $('out');
@@ -591,25 +804,51 @@
   }
   function play() {
     const pb = $('play');
-    if (playing) { cancelAnimationFrame(playing.raf); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; }
-    buildTimeline(); if (!TL.segs.length) return; fitScreen(); const t0 = performance.now(); pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
-    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; } renderFrame(t, out); playing.raf = requestAnimationFrame(step); };
-    playing = { raf: requestAnimationFrame(step) };
+    const stopSound = () => { if (playing && playing.src) { try { playing.src.stop(); } catch (e) {} } };
+    if (playing) { cancelAnimationFrame(playing.raf); stopSound(); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; }
+    buildTimeline(); if (!TL.segs.length) return; fitScreen(); const ac = P.music ? liveCtx() : null; const t0 = performance.now(); pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
+    const me = playing = { raf: 0, src: null };
+    if (ac) musicFor().then(buf => {
+      if (!buf || playing !== me) return;
+      const off = (performance.now() - t0) / 1000; if (off >= buf.duration) return;
+      const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(0, off); me.src = src;
+    });
+    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { stopSound(); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; } renderFrame(t, out); me.raf = requestAnimationFrame(step); };
+    me.raf = requestAnimationFrame(step);
   }
 
   /* ---------- making the file ---------- */
   let stopFlag = false, lastBlob = null, lastName = '';
   async function pickCodec(W, H) {
     if (!('VideoEncoder' in window) || !('VideoFrame' in window) || !window.Mp4Muxer) return null;
-    for (const codec of ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.4d0028', 'avc1.42e033', 'avc1.42e028']) {
+    for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032', 'avc1.640033', 'avc1.4d0033']) { /* level 4.0 first, it covers 1080p and plays on older iPhones and iPads */
       try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 10e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
     }
     return null;
   }
-  async function makeWC(codec, W, H) {
+  async function pickAudio() {
+    if (!('AudioEncoder' in window) || !('AudioData' in window)) return null;
+    for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+      try { const r = await AudioEncoder.isConfigSupported({ codec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 }); if (r && r.supported) return { codec, mux }; } catch (e) {}
+    }
+    return null;
+  }
+  async function makeWC(codec, W, H, mus, aud) {
     const fps = 30, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+    const useA = !!(mus && aud);
+    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, audio: useA ? { codec: aud.mux, numberOfChannels: 2, sampleRate: SR } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
     let err = null;
+    if (useA) {
+      const ae = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { err = e; } });
+      ae.configure({ codec: aud.codec, sampleRate: SR, numberOfChannels: 2, bitrate: 160000 });
+      const L = mus.getChannelData(0), Rr = mus.numberOfChannels > 1 ? mus.getChannelData(1) : L, n = Math.min(L.length, Math.ceil(TL.dur * SR)), step = 4800;
+      for (let i = 0; i < n && !err; i += step) {
+        const m = Math.min(step, n - i), buf = new Float32Array(m * 2); buf.set(L.subarray(i, i + m), 0); buf.set(Rr.subarray(i, i + m), m);
+        const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: m, numberOfChannels: 2, timestamp: Math.round(i * 1e6 / SR), data: buf });
+        ae.encode(ad); ad.close();
+      }
+      await ae.flush(); ae.close();
+    }
     const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
     enc.configure({ codec, width: W, height: H, bitrate: 10e6, framerate: fps, avc: { format: 'avc' } });
     const N = Math.ceil(TL.dur * fps);
@@ -626,15 +865,19 @@
     await enc.flush(); muxer.finalize(); enc.close();
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
   }
-  async function makeRec(W, H) {
+  async function makeRec(W, H, mus, ac) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     if (!cv.captureStream || !window.MediaRecorder) return null;
-    const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], mime = types.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'], mime = types.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
     renderFrame(0, cv);
-    const stream = cv.captureStream(30), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : { videoBitsPerSecond: 8e6 }), chunks = [];
+    const stream = cv.captureStream(30); let src = null;
+    if (mus && ac && ac.createMediaStreamDestination) {
+      try { const dst = ac.createMediaStreamDestination(); src = ac.createBufferSource(); src.buffer = mus; src.connect(dst); dst.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) { src = null; }
+    }
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 160000 } : { videoBitsPerSecond: 8e6 }), chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(ok => { rec.onstop = ok; });
-    rec.start(500);
+    rec.start(500); if (src) src.start();
     const t0 = performance.now();
     await new Promise(ok => {
       const step = () => {
@@ -645,7 +888,7 @@
       };
       requestAnimationFrame(step);
     });
-    rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
+    rec.stop(); if (src) { try { src.stop(); } catch (e) {} } await done; stream.getTracks().forEach(t => t.stop());
     if (stopFlag) return null;
     return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
   }
@@ -657,12 +900,15 @@
   async function make() {
     if (playing) play();
     buildTimeline(); if (!TL.segs.length) return;
-    stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, 'Getting started');
-    let blob = null, how = '';
+    const ac = P.music ? liveCtx() : null; /* woken inside the tap, in case the recorder needs it */
+    stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, P.music ? 'Writing the music' : 'Getting started');
+    let blob = null, W = 0, H = 0, withMusic = false;
     try {
-      let [W, H] = sizes('full'); const codec = await pickCodec(W, H);
-      if (codec) { blob = await makeWC(codec, W, H); how = 'full'; }
-      else { [W, H] = sizes('rec'); blob = await makeRec(W, H); how = 'rec'; }
+      const mus = P.music ? await musicFor() : null;
+      [W, H] = sizes('full'); const codec = await pickCodec(W, H), aud = mus ? await pickAudio() : null;
+      if (codec && (aud || !mus)) { blob = await makeWC(codec, W, H, mus, aud); withMusic = !!(mus && aud); }
+      else if (window.MediaRecorder && out.captureStream) { [W, H] = sizes('rec'); blob = await makeRec(W, H, mus, ac); withMusic = !!mus; }
+      else if (codec) { blob = await makeWC(codec, W, H, null, null); }
       if (!blob && !stopFlag) throw new Error('This browser can\'t make video files.');
     } catch (e) {
       blob = null; go(2); poster(); $('how').textContent = `This browser couldn't make the video. You can play the preview and use the screen recorder instead.`; return;
@@ -670,10 +916,23 @@
     $('busy').hidden = true;
     if (blob) {
       lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-reel-${P.date}.${ext}`;
-      const v = $('vid'); if (v.dataset.u) URL.revokeObjectURL(v.dataset.u); v.dataset.u = URL.createObjectURL(blob); v.src = v.dataset.u + '#t=5'; $('done').hidden = false;
-      $('doneMsg').textContent = 'It goes to your Photos or Files. Add music in Instagram or CapCut if you like.';
+      showVideo(blob);
+      const shape = W < H ? `${W} by ${H}, the tall shape for TikTok, Reels and Shorts` : `${W} by ${H}, the wide shape for YouTube`;
+      $('doneMsg').textContent = `${shape}${P.music && !withMusic ? '. This browser couldn\'t add the music, so it is silent' : ''}. Save puts it in your Photos or Files.`;
     } else { go(2); }
     poster();
+  }
+  /* play the finished file right here. No time jump in the address, since iPhone and iPad can refuse that on a
+     file made on the device. A still from the film stands in until you tap play. */
+  function showVideo(blob) {
+    const v = $('vid'), alt = $('vidAlt');
+    if (v.dataset.u) URL.revokeObjectURL(v.dataset.u);
+    alt.hidden = true; v.hidden = false;
+    try { const c = document.createElement('canvas'), [w, h] = sizes('prev'); c.width = w; c.height = h; renderFrame(TL.segs[0].a + (TL.segs[0].jEnd + 1.2) * TL.k, c); v.poster = c.toDataURL('image/jpeg', 0.82); } catch (e) {}
+    v.onerror = () => { v.hidden = true; alt.hidden = false; };
+    v.dataset.u = URL.createObjectURL(blob);
+    v.setAttribute('type', blob.type); v.src = v.dataset.u; v.load();
+    $('done').hidden = false;
   }
   async function saveVid() {
     if (!lastBlob) return;
@@ -828,6 +1087,8 @@
     const seg = (a, b, key, va, vb) => { const set = v => { P[key] = v; store.set(key, v); $(a).setAttribute('aria-pressed', v === va); $(b).setAttribute('aria-pressed', v === vb); poster(); }; $(a).onclick = () => set(va); $(b).onclick = () => set(vb); $(a).setAttribute('aria-pressed', P[key] === va); $(b).setAttribute('aria-pressed', P[key] === vb); };
     seg('fmtV', 'fmtH', 'fmt', 'v', 'h'); seg('paceN', 'paceS', 'pace', 1, 1.3);
     const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
+    $('vidPlay').onclick = () => { go(2); play(); };
+    const mu = $('musicOn'); if (mu) { mu.checked = !!P.music; mu.onchange = () => { P.music = mu.checked; store.set('music', P.music); }; }
     $('play').onclick = play; $('make').onclick = make; $('stop').onclick = () => { stopFlag = true; }; $('save').onclick = saveVid;
   }
   function fail(m) { $('ov').textContent = m; $('ov').hidden = false; const e = $('err'); e.textContent = m; e.hidden = false; }
