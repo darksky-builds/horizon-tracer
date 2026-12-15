@@ -3926,18 +3926,26 @@ const PF = (() => {
   /* when to shoot, as one plain sentence */
   function shootWords(r) {
     if (!r.good.length) return whenText(r);
-    const g = r.good.filter(x => x[1] - x[0] >= 3), w = (g.length ? g : [r.good[0]]).map(x => span(x[0], x[1])).join(' and ');
-    return 'Shoot it ' + nightWord() + ' from ' + w + ', when the sky is dark and it is clear of your skyline. It is highest, so the sharpest, around ' + fT(tOfK(r.peakK)) + '.' + tooHighText(r);
+    const g = r.good.filter(x => x[1] - x[0] >= 3), w = g.length ? g : [r.good[0]], now = Date.now(), pk = tOfK(r.peakK);
+    const live = w.find(x => now >= edgeT(x[0]) && now < edgeT(x[1])), next = w.find(x => now < edgeT(x[0]));
+    if (live) return 'Good to shoot right now, until ' + fT(edgeT(live[1])) + '. ' + (pk > now ? 'It climbs highest, so the sharpest, around ' + fT(pk) + '.' : 'It is past its highest point, so sooner is better than later.') + tooHighText(r);
+    if (next) return 'Shoot it ' + nightWord() + ' from ' + w.filter(x => x[0] >= next[0]).map(x => span(x[0], x[1])).join(' and ') + ', when the sky is dark and it is clear of your skyline. It is highest, so the sharpest, around ' + fT(pk) + '.' + tooHighText(r);
+    return 'Its best time ' + nightWord() + ' is over. It was clear and dark from ' + w.map(x => span(x[0], x[1])).join(' and ') + '.';
   }
   function lock(r, t) {
     r = r || (P.id && rowById(P.id)); if (!r) return;
     t = t || where(r.tg, Date.now());
-    P.locked = true; const nm = esc(tName(r.tg)), tm = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.hidden=true"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' +
-      '<div class="pflockpos"><span>Where it is</span><b>' + esc(placeWords(t)) + '</b><i>That was at ' + tm + '. The sky slowly turns, so it drifts through the night. If you come back later, unlock and point again.</i><small>Compass ' + Math.round(t.az) + '°, ' + Math.round(t.alt) + '° above the horizon</small></div>' +
-      '<div class="pflockpos"><span>When to shoot it</span><b>' + shootWords(r) + '</b></div>' +
-      aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"');
-    if (!ABOUT) loadAbout().then(j => { const b = $('#pfAbout'); if (!b || !P.locked) return; b.outerHTML = j ? aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') : '<p class="muted">The description needs a signal the first time. After that it works offline.</p>'; });
+    P.locked = true; const nm = esc(tName(r.tg)), tm = fT(Date.now()), id = r.tg.id;
+    const pos = '<div class="pflockpos"><span>Where it is</span><b>' + esc(placeWords(t)) + '</b><i>That was at ' + tm + '. The sky slowly turns, so it drifts through the night. If you come back later, unlock and point again.</i><small>Compass ' + Math.round(t.az) + '°, ' + Math.round(t.alt) + '° above the horizon</small></div>' +
+      '<div class="pflockpos"><span>When to shoot it</span><b>' + shootWords(r) + '</b></div>';
+    const fill = () => {
+      if (!P.locked || P.id && P.id !== id) return;
+      /* what it is comes first, then where and when, then the facts */
+      let ab = ABOUT ? aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') : '<p class="muted">The description needs a signal the first time. After that it works offline.</p>';
+      ab = ab.indexOf('<div class="afacts2">') >= 0 ? ab.replace('<div class="afacts2">', pos + '<div class="afacts2">') : pos + ab;
+      $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.hidden=true"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' + ab;
+    };
+    if (ABOUT) fill(); else { $('#pfLockBody').innerHTML = '<h2>' + nm + '</h2>' + pos; loadAbout().then(fill); }
     $('#pfLock').hidden = false; $('#pfLock').scrollTop = 0; $('#pfUnlock').focus({ preventScroll: true }); awake(true);
   }
   function unlock() { P.locked = false; P.hitSince = 0; $('#pfLock').hidden = true; $('#pfLockBody').innerHTML = ''; awake(false); P.vx = P.vy = P.vo = null; }
