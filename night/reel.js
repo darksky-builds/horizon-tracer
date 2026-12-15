@@ -463,7 +463,7 @@
       /* where tonight's targets sit in your sky, then a push toward the first one and into the light */
       segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(t, (2.2 + i * 0.2) * k, TL.intro - 0.9 * k, 0.5 * k, 0.5 * k), tg: sg.x.tg, big: false, small: true }));
       const push = ease(clamp((t - (TL.intro - 1.3 * k)) / (1.3 * k), 0, 1));
-      if (push > 0) { shot = { pos: shot.pos, q: shot.q.clone().slerp(lookQ(shot.pos, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
+      if (push > 0) { const pp = shot.pos.clone().lerp(HEAD.clone().add(d.clone().multiplyScalar(0.7)), 0.9 * push); shot = { pos: pp, q: shot.q.clone().slerp(lookQ(pp, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
       st.flash = ease(clamp((t - (TL.intro - 0.8 * k)) / (0.8 * k), 0, 1));
     } else if (t < TL.dur - TL.outro) {
       let si = 0; while (si < segs.length - 1 && t >= segs[si].b) si++;
@@ -547,7 +547,7 @@
     const j0 = sg.j0, j1 = sg.jEnd, q = ease((u - j0) / (j1 - j0)), ap = window.NDEEP ? NDEEP.approach(u, j0) : 0;
     let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
     if (u < j0 && window.NDEEP) sc *= Math.exp(Math.log(NDEEP.ZS) * ap);
-    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 1.4 * ease((u - sg.aEnd) / 0.9));
+    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.7 * ease((u - sg.aEnd) / 0.9));
     const cx = pw / 2 + Math.sin(u * 0.37) * pw * 0.012 * q, cy = phh / 2 + Math.cos(u * 0.29) * phh * 0.012 * q;
     const dp = ph.deep && ph.deep.ok && window.NDEEP ? ph.deep : null;
     let dpose = null;

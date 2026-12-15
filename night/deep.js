@@ -117,7 +117,7 @@
     let sz = a * (Math.exp(q * Math.log(1 + sEnd / a)) - 1), Z = D / (D - sz), ap = 0;
     /* the approach: the target starts as a small glow far off and grows until it fills the screen, slowing as it comes */
     if (u < j0) { ap = approach(u, j0); Z = Math.exp(Math.log(ZS) * ap); sz = D * (1 - 1 / Z); }
-    if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 1.4 * ease((u - aEnd) / 0.9)); sz = D * (1 - 1 / Z); }
+    if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 0.7 * ease((u - aEnd) / 0.9)); sz = D * (1 - 1 / Z); }
     const ox = Math.sin(u * 0.37) * w * 0.012 * q, oy = Math.cos(u * 0.29) * h * 0.012 * q;
     return { x: ox * s * D, y: -oy * s * D, z: -sz, th, asp, Z, q, ap, left: D - sz, pcx: w / 2 + ox, pcy: h / 2 + oy, kpx: s * Z / th };
   }
@@ -172,7 +172,7 @@
     void main(){
       float d1, d0; vec2 s1 = at(uT, d1), s0 = at(uT0, d0);
       if (d0 < d1) s0 = s1;
-      float f = iB*0.0016/(d1*d1)*smoothstep(1.03, 0.75, d1)*smoothstep(0.03, 0.09, d1); f = min(f, 60.0);
+      float f = iB*0.006/(d1*d1)*smoothstep(1.03, 0.75, d1)*smoothstep(0.03, 0.09, d1); f = min(f, 60.0);
       float sig = uPx;
       float R = sig*(3.0 + sqrt(2.0*log(max(2.0*f, 1.0)))) + sig*min(18.0, 2.0*sqrt(f));
       vec2 v = s1 - s0; float L = min(length(v), uRes.y*0.5);
@@ -184,7 +184,7 @@
       vQ = q; vL = L*0.5; vF = f; vS = sig; vC = iCol;
     }`;
   function spaceGeom() {
-    const n = 1400, g = new T3.InstancedBufferGeometry();
+    const n = 2200, g = new T3.InstancedBufferGeometry();
     g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const P = new Float32Array(n * 3), C = new Float32Array(n * 3), B = new Float32Array(n);
     let a = 9; const rnd = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
@@ -260,7 +260,7 @@
   function spaceAt(u, dtu, j0) { return { t: travel(u), t0: travel(u - dtu), a: 1 - smooth(j0 - 0.8, j0 + 0.1, u) }; }
   /* while the target is far off it glows as a soft round shape rather than a hard edged picture */
   function orb(ctx, W, H, cx, cy, w, h, m) {
-    if (m <= 0.002) return;
+    m = Math.pow(Math.min(1, m * 4), 0.7); if (m <= 0.002) return;
     const lo = Math.min(w, h), hi = Math.hypot(w, h) * 0.5, r0 = lerp(hi * 1.2, lo * 0.12, m), r1 = lerp(hi * 1.6, lo * 0.5, m);
     const g = ctx.createRadialGradient(cx, cy, Math.max(1, r0), cx, cy, Math.max(2, r1));
     g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
