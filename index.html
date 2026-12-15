@@ -4717,8 +4717,10 @@ const G360 = (() => {
       seg.push('<path d="M' + p(a0) + 'A' + r + ' ' + r + ' 0 0 1 ' + p(a1) + '" class="' + (G.first == null ? '' : d.has(i) ? 'done' : i === nx ? 'next' : '') + '"/>');
     }
     const hd = G.first != null && G.mag != null ? w180(G.mag - G.first) : 0;
-    seg.push('<path d="M0 -30 L-5 -20 L5 -20 Z" class="me" transform="rotate(' + hd.toFixed(1) + ')"/>');
-    $('#g3Ring').innerHTML = seg.join('');
+    const key = seg.join(''), el = $('#g3Ring'); /* the segments only change when a photo is taken, so rebuild them only then */
+    if (el._k !== key) { el._k = key; el.innerHTML = key + '<path d="M0 -30 L-5 -20 L5 -20 Z" class="me"/>'; }
+    const me = el.lastChild, tr = 'rotate(' + hd.toFixed(1) + ')';
+    if (me && me.getAttribute('transform') !== tr) me.setAttribute('transform', tr);
   }
   function tick() {
     G.raf = 0; if (!G.on) return;
