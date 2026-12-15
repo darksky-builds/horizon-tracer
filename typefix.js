@@ -3,7 +3,7 @@
    1. A box focused by code instead of by a finger. Safari then shows the cursor and refuses the keyboard,
       and a second tap does nothing because the box already has focus. Code focus on a text box is skipped
       unless it happens inside a tap, and a tap on a box that already has focus refocuses it inside the tap.
-   2. A box inside an embedded page (Learn, Night Reel, My Sky). Safari 15 sometimes never opens the keyboard there.
+   2. A box inside an embedded page (Learn, Night Video, My Sky). Safari 15 sometimes never opens the keyboard there.
    As a backup, letter keys open at the bottom when no keyboard shows up, and a small ABC button opens them any time.
    A box can opt out with data-own-keys on it or on a parent. Add ?keys=1 to the address to try it on a computer. */
 function typeFix(win) {
