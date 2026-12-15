@@ -2789,11 +2789,11 @@ const LOOK = (() => {
     const n = x => ly(x).toLocaleString('en-US');
     const f = [fact('What it is', tg.type, [tg.note, tg.desc && tg.desc.toLowerCase() !== String(tg.type).toLowerCase() ? 'SIMBAD lists it as ' + tg.desc + '.' : ''].filter(Boolean).join(' '))];
     f.push(fact('How bright', tg.mag != null ? 'Magnitude ' + tg.mag.toFixed(1) + (tg.band === 'B' ? ' in blue light' : '') : 'Not listed',
-      tg.mag == null ? 'Many nebulas have no single brightness, because their light is spread out.'
+      tg.mag == null ? (/planetary|emission|reflection|snr/.test(tg.kind) ? 'Many nebulas have no single brightness, because their light is spread out.' : 'SIMBAD has no brightness on file for it.')
         : /planetary|emission|reflection|snr/.test(tg.kind) ? 'For a nebula this number is often its central star, not the whole glow, so the nebula can look brighter than it says.'
         : 'Lower numbers are brighter. Your eye alone reaches about 6 under dark skies.'));
     if (tg.maj) { const moons = tg.maj / 31; f.push(fact('How big', Math.round(tg.maj) + (tg.min && Math.round(tg.min) !== Math.round(tg.maj) ? ' by ' + Math.round(tg.min) : '') + ' arcminutes',
-      moons >= 0.3 ? 'About ' + (moons >= 2 ? Math.round(moons) + ' times' : moons >= 0.9 ? 'as wide as' : Math.round(moons * 10) / 10 + ' times') + ' the full Moon' + (moons >= 0.9 && moons < 2 ? '' : ' across') + '.' : 'Small next to the full Moon, which is about 31 arcminutes.')); }
+      moons >= 1.5 ? 'About ' + (Math.round(moons * 2) / 2) + ' times as wide as the full Moon.' : moons >= 0.85 ? 'About as wide as the full Moon.' : moons >= 0.4 ? 'About half as wide as the full Moon, or a bit less.' : 'Small next to the full Moon, which is about 31 arcminutes wide.')); }
     if (tg.dist && tg.dist.length) {
       const d = tg.dist, med = d.length % 2 ? d[(d.length - 1) / 2] : (d[d.length / 2 - 1] + d[d.length / 2]) / 2, lo = d[0], hi = d[d.length - 1];
       f.push(fact('How far', 'About ' + n(med) + ' light years', d.length === 1 ? 'From one published measurement.' : hi / lo <= 1.3 ? d.length + ' published measurements agree closely.' : d.length + ' published measurements range from ' + n(lo) + ' to ' + n(hi) + ' light years, so treat it as rough.'));
