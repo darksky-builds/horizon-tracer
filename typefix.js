@@ -30,6 +30,7 @@ function typeFix(win) {
     '.tfpad .r{display:flex;gap:4px;justify-content:center;margin:4px 0}' +
     '.tfpad button{flex:1 1 0;max-width:64px;min-height:44px;border:0;border-radius:7px;background:#2a2d35;color:#f1f1f1;font:inherit;padding:0;margin:0;-webkit-appearance:none;appearance:none}' +
     '.tfpad button.w{max-width:none;flex:1.6 1 0;font-size:15px}.tfpad button.go{background:#3a6df0}' +
+    '.tfpad button.sh.on{background:#e8e8e8;color:#111}.tfpad button.sh.lock{background:#e8e8e8;color:#111;box-shadow:inset 0 -3px 0 #3a6df0}' +
     '.tfpad .tfh{display:block;text-align:center;font:400 12px/1.3 -apple-system,system-ui,sans-serif;color:#9aa;margin:0 0 2px}' +
     '.tfabc{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483000;min-width:56px;min-height:44px;border-radius:22px;border:1px solid #444;background:#2a2d35;color:#f1f1f1;font:600 15px -apple-system,system-ui,sans-serif;padding:0 14px}' +
     '.tfred.tfpad,.tfred.tfabc{background:#120000;border-color:#400}.tfred button,.tfred.tfabc{background:#2a0000!important;color:#f33!important}.tfred .tfh{color:#c22}' +
@@ -68,7 +69,10 @@ function typeFix(win) {
     ['QWERTYUIOP', "ASDFGHJKL'", 'ZXCVBNM', '1234567890'].forEach((r, i) => {
       const row = d.createElement('div'); row.className = 'r';
       [...r].forEach(ch => row.appendChild(mk(ch.toLowerCase(), ch)));
-      if (i === 2) { const b = mk('del', '⌫', 'w'); b.setAttribute('aria-label', 'Delete'); row.appendChild(b); }
+      if (i === 2) {
+        const sh = mk('shift', '⇧', 'w sh'); sh.setAttribute('aria-label', 'Capital letters. Tap once for one capital, twice to keep capitals on'); row.insertBefore(sh, row.firstChild);
+        const b = mk('del', '⌫', 'w'); b.setAttribute('aria-label', 'Delete'); row.appendChild(b);
+      }
       pad.appendChild(row);
     });
     const last = d.createElement('div'); last.className = 'r';
@@ -86,8 +90,30 @@ function typeFix(win) {
     const set = Object.getOwnPropertyDescriptor(proto, 'value').set; set.call(el, v);
     el.dispatchEvent(new win.Event('input', { bubbles: true }));
   }
+  /* capitals: a Shift key (twice keeps capitals on), and the first letter goes capital the way the box asks for,
+     like the start of a name. The keys show the case they will type. */
+  let shift = 0, shiftAt = 0;
+  function autoCap(el) {
+    if (!el) return false;
+    const ty = (el.getAttribute('type') || 'text').toLowerCase(); if (/^(email|url|password|number)$/.test(ty)) return false;
+    const mode = (el.getAttribute('autocapitalize') || (ty === 'search' ? 'none' : 'sentences')).toLowerCase();
+    let v = el.value || '', a = v.length; try { if (d.activeElement === el && typeof el.selectionStart === 'number') a = el.selectionStart; } catch (e) {}
+    const before = v.slice(0, a);
+    if (mode === 'characters') return true;
+    if (mode === 'words') return !before || /\s$/.test(before);
+    if (mode === 'sentences' || mode === 'on') return !before.trim() || /[.!?]\s+$/.test(before);
+    return false;
+  }
+  function caps() {
+    if (!pad) return;
+    const up = shift > 0 || autoCap(cur);
+    pad.querySelectorAll('button[data-k]').forEach(b => { const k = b.dataset.k; if (k.length === 1 && /[a-z]/.test(k)) b.textContent = up ? k.toUpperCase() : k; });
+    const sb = pad.querySelector('button[data-k="shift"]'); if (sb) { sb.classList.toggle('on', up && shift !== 2); sb.classList.toggle('lock', shift === 2); }
+  }
   function key(k) {
     const el = cur; if (!el || !el.isConnected) { show(false); return; }
+    if (k === 'shift') { const now = Date.now(); shift = shift === 2 ? 0 : shift === 1 && now - shiftAt < 450 ? 2 : shift === 1 ? 0 : 1; shiftAt = now; caps(); return; }
+    if (k.length === 1 && /[a-z]/.test(k) && (shift > 0 || autoCap(el))) { k = k.toUpperCase(); if (shift === 1) shift = 0; }
     if (k === 'hide') { gone = true; show(false); abc.hidden = false; return; }
     if (k === 'go') {
       ['keydown', 'keypress', 'keyup'].forEach(t => el.dispatchEvent(new win.KeyboardEvent(t, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })));
@@ -105,11 +131,12 @@ function typeFix(win) {
     }
     setVal(el, v);
     try { if (d.activeElement === el) el.setSelectionRange(a, a); } catch (e) {}
+    caps();
   }
   function show(on) {
     if (!pad) build();
     const r = red(); pad.classList.toggle('tfred', r); abc.classList.toggle('tfred', r);
-    pad.hidden = !on; if (on) abc.hidden = true;
+    pad.hidden = !on; if (on) { abc.hidden = true; shift = 0; caps(); }
     d.body.style.paddingBottom = on ? pad.offsetHeight + 'px' : '';
     d.documentElement.style.setProperty('--tfpad', on ? pad.offsetHeight + 'px' : '0px'); /* sheets sit above the keys */
     if (on && cur) { try { const pr = pad.getBoundingClientRect(), fr = cur.getBoundingClientRect(); if (fr.bottom > pr.top - 8) cur.scrollIntoView({ block: 'center' }); } catch (e) {} }
