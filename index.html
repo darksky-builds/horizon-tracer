@@ -421,6 +421,14 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
   .skybar label select{flex:1 1 100%;width:100%}
   .skybar > button{flex:1 1 0;min-width:0}
 }
+@media (max-width:699px){
+  .top .brand{display:none}
+  .top .redbtn,.top .icbtn,.top .date{flex:none}
+  .date .ic{min-width:30px;padding-left:0;padding-right:0}
+  .dlbl{padding:0 7px}
+}
+.nshort{display:none}
+@media (max-width:699px){.nfull{display:none}.nshort{display:inline}#spotName{font-size:15px}}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2118,7 +2126,8 @@ function renderDate() {
 function renderAll() {
   if (!S.spot) return;
   getNight(); if (S.k < 0) S.k = defaultK();
-  $('#spotName').textContent = S.spot.name; renderDate();
+  { const nm = S.spot.name, sh = nm.split(',')[0].trim(); $('#spotName').innerHTML = esc(nm) === esc(sh) ? esc(nm) : '<span class="nfull">' + esc(nm) + '</span><span class="nshort">' + esc(sh) + '</span>'; $('#spotBtn').title = nm; }
+  renderDate();
   renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky(); offTick();
 }
 function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pickClose').focus(); } else $('#spotBtn').focus(); }
