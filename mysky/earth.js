@@ -337,47 +337,64 @@
     $('eTime').textContent = (now ? 'Now, ' : D.why ? D.why + ', ' : '') + fmtWhen(D.ms) + '. ' + sky;
   }
 
-  /* ---------- phone motion: absolute compass where the phone gives one ---------- */
-  const PH = { on: false, got: false, abs: false, off: null, q: new T.Quaternion(), t0: 0 };
-  const EUL = new T.Euler(), Q1 = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), Q0 = new T.Quaternion(), ZEE = new T.Vector3(0, 0, 1);
+  /* ---------- device motion: absolute compass where the device gives one ----------
+     Readings go through a steadying filter (steady.js). Small shakes are held still, real turns pass fast,
+     a lone glitch reading is dropped, and the compass correction settles once and then only drifts slowly. */
+  const SD = window.MySkySteady;
+  const PH = { on: false, got: false, fresh: false, abs: false, q: new T.Quaternion(), t0: 0, f: null, h: null, nudge: 0, warned: false };
+  const EUL = new T.Euler(), Q1 = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), Q0 = new T.Quaternion(), ZEE = new T.Vector3(0, 0, 1), YUP = new T.Vector3(0, 1, 0);
+  const QR = new T.Quaternion(), QN = new T.Quaternion(), QA = [0, 0, 0, 1];
+  function devQ(e, alphaDeg) {
+    const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D2R;
+    EUL.set((e.beta || 0) * D2R, alphaDeg * D2R, -(e.gamma || 0) * D2R, 'YXZ');
+    return QR.setFromEuler(EUL).multiply(Q1).multiply(Q0.setFromAxisAngle(ZEE, -orient));
+  }
   function onOri(e) {
     if (e.alpha == null && e.beta == null) return;
-    let alpha = e.alpha || 0;
+    const now = performance.now(), alpha = e.alpha || 0, beta = e.beta || 0;
     if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
-      const off = wrapS(-e.webkitCompassHeading - alpha);
-      PH.off = PH.off == null ? off : PH.off + wrapS(off - PH.off) * 0.1; PH.abs = true;
-    } else if (e.absolute === true || e.type === 'deviceorientationabsolute') { PH.off = 0; PH.abs = true; }
-    else if (PH.off == null && performance.now() - PH.t0 > 900) { /* no compass: keep the view where it was */
-      EUL.set((e.beta || 0) * D2R, alpha * D2R, -(e.gamma || 0) * D2R, 'YXZ'); const q = new T.Quaternion().setFromEuler(EUL).multiply(Q1);
-      const f = new T.Vector3(0, 0, -1).applyQuaternion(q), az = Math.atan2(f.x, -f.z) * R2D; PH.off = wrapS(az - D.az); PH.abs = false;
-      C.toast('Your phone gives no compass reading here, so the view keeps your current direction instead of true north.', 5000);
+      /* the compass is only trusted while the device is not held near upright, where its reading swings */
+      const acc = e.webkitCompassAccuracy, okAcc = !(typeof acc === 'number' && acc > 30);
+      PH.h.push(wrapS(-e.webkitCompassHeading - alpha), okAcc && Math.abs(beta) < 65, now); PH.abs = true;
+    } else if (e.absolute === true || e.type === 'deviceorientationabsolute') { if (PH.h.off == null) PH.h.off = 0; PH.abs = true; }
+    else if (PH.h.off == null && now - PH.t0 > 900) { /* no compass: keep the view where it was */
+      const f = new T.Vector3(0, 0, -1).applyQuaternion(devQ(e, alpha)), az = Math.atan2(f.x, -f.z) * R2D; PH.h.off = wrapS(az - D.az); PH.abs = false;
+      C.toast('This device gives no compass reading here, so the view keeps your current direction instead of true north.', 5000);
     }
-    if (PH.off == null) return;
-    PH.got = true;
-    const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D2R;
-    EUL.set((e.beta || 0) * D2R, (alpha + PH.off) * D2R, -(e.gamma || 0) * D2R, 'YXZ');
-    PH.q.setFromEuler(EUL).multiply(Q1).multiply(Q0.setFromAxisAngle(ZEE, -orient));
+    if (PH.h.off == null) return;
+    const q = devQ(e, alpha + PH.h.off); QA[0] = q.x; QA[1] = q.y; QA[2] = q.z; QA[3] = q.w;
+    PH.f.push(QA, now);
+    if (!PH.got) { PH.got = true; PH.fresh = true; }
+  }
+  /* the steadied aim, with any sideways nudge from a drag added around the straight up axis */
+  function phoneAim(out) {
+    const a = PH.f.q; out.set(a[0], a[1], a[2], a[3]);
+    if (PH.nudge) out.premultiply(QN.setFromAxisAngle(YUP, PH.nudge * D2R));
+    return out;
   }
   async function phoneOn() {
     const DOE = window.DeviceOrientationEvent;
-    if (!DOE) { C.toast("This browser doesn't share the phone's motion, so Move phone can't start here.", 4500); return; }
+    if (!DOE) { C.toast("This browser doesn't share the device's motion, so Move device can't start here.", 4500); return; }
     if (typeof DOE.requestPermission === 'function') {
       let r = 'denied'; try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
-      if (r !== 'granted') { C.toast("Motion access is off, so Move phone can't start. Safari asks again the next time you open this page.", 5500); return; }
+      if (r !== 'granted') { C.toast("Motion access is off, so Move device can't start. Safari asks again the next time you open this page.", 5500); return; }
     }
-    PH.on = true; PH.got = false; PH.off = null; PH.t0 = performance.now();
+    PH.on = true; PH.got = false; PH.fresh = false; PH.t0 = performance.now(); PH.nudge = 0;
+    PH.f = SD.aim(); PH.h = SD.heading();
     if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOri); else addEventListener('deviceorientation', onOri);
-    setBtn('ePhone', true);
-    C.toast('Hold your phone up to the sky. Your compass can be a few degrees off near metal or a car.', 4500);
-    setTimeout(() => { if (PH.on && !PH.got) phoneOff("No motion reading came in, so Move phone can't work on this device."); }, 2500);
+    setBtn('ePhone', true); aimUi(true);
+    C.toast('Hold the device up and point it at the sky. Drag sideways if the sky looks turned a little.', 5000);
+    setTimeout(() => { if (PH.on && !PH.got) phoneOff("No motion reading came in, so Move device can't work here."); }, 2500);
   }
   function phoneOff(msg) {
-    if (PH.on) { /* keep looking where the phone pointed */
+    if (PH.on && G) { /* keep looking where the device pointed, and ease the tilt level */
       const f = new T.Vector3(0, 0, -1).applyQuaternion(G.cam.quaternion); D.az = wrap(Math.atan2(f.x, -f.z) * R2D); D.alt = clamp(Math.asin(clamp(f.y, -1, 1)) * R2D, -85, 89);
+      D.hand = { t0: performance.now(), dur: 450, from: G.cam.quaternion.clone() }; IN.vaz = IN.valt = 0;
     }
     PH.on = false; removeEventListener('deviceorientation', onOri); removeEventListener('deviceorientationabsolute', onOri);
-    setBtn('ePhone', false); if (msg) C.toast(msg, 4500);
+    setBtn('ePhone', false); aimUi(false); if (msg) C.toast(msg, 4500);
   }
+  function aimUi(on) { const r = $('eAim'), c = $('eAimName'); if (r) r.hidden = !on; if (c) { c.hidden = true; c._id = null; } }
   function setBtn(id, on) { const b = $(id); if (!b) return; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 
   /* ---------- input in the From Earth view ---------- */
@@ -396,8 +413,9 @@
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (IN.pts.size === 1) {
         if (Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 7) IN.moved = true;
-        if (!IN.moved || PH.on) return;
+        if (!IN.moved) return;
         const k = D.fov / Math.max(200, D.h || 600);
+        if (PH.on) { PH.nudge = wrapS(PH.nudge + dx * k); return; }
         D.az = wrap(D.az - dx * k); D.alt = clamp(D.alt + dy * k, -85, 89);
         IN.hist.push({ t: performance.now(), az: D.az, alt: D.alt }); if (IN.hist.length > 8) IN.hist.shift();
       } else if (IN.pts.size === 2) {
@@ -440,6 +458,7 @@
     $('eDark').addEventListener('click', () => setTime(darkest(Date.now()), 'Darkest tonight'));
     $('eGround').addEventListener('click', () => { D.ground = !D.ground; setBtn('eGround', D.ground); });
     $('ePhone').addEventListener('click', () => { if (PH.on) phoneOff(); else phoneOn(); });
+    $('eAimName').addEventListener('click', () => { const id = $('eAimName')._id; if (id != null) C.onPick(id); });
     $('eInfo').addEventListener('click', () => C.toast('Stars are from the Hipparcos catalog, moved to this date and place. Each picture sits on its target’s catalog spot at the Seestar’s real field size, so it may be framed a little off. The Milky Way glow is a smooth band along its measured plane, not a photo.', 9000));
     if (!window.DeviceOrientationEvent || !matchMedia('(pointer:coarse)').matches) $('ePhone').hidden = true;
   }
@@ -459,7 +478,7 @@
     if (newest) { const aa = S.altaz(S.toWorld(f, newest.o.t.ra, newest.o.t.dec)); if (aa.alt > 12) goal = { az: aa.az, alt: Math.min(aa.alt, 70) }; }
     D.az = goal.az; D.alt = 89; D.fov = 95;
     D.anim = { t0: performance.now(), dur: 2400, a: { alt: 89, fov: 95, az: goal.az }, b: { alt: goal.alt, fov: 65, az: goal.az } };
-    D.on = true; D.sig = null; IN.vaz = IN.valt = 0;
+    D.on = true; D.sig = null; D.hand = null; IN.vaz = IN.valt = 0;
     $('earthUi').hidden = false;
     return true;
   }
@@ -484,8 +503,19 @@
       el.style.transform = 'translate(' + Math.round(l.x) + 'px,' + Math.round(l.y) + 'px)'; el.hidden = false; n++;
     });
     for (let i = n; i < labPool.length; i++) labPool[i].hidden = true;
+    if (PH.on) aimName(vis);
+  }
+  /* while moving the device, name the picture inside the center ring so a tap on the name opens it */
+  function aimName(vis) {
+    const c = $('eAimName'); if (!c) return;
+    const cx = D.w / 2, cy = D.h / 2; let best = null, bd = 1e9;
+    vis.forEach(({ o, s }) => { const d = Math.hypot(s.x - cx, s.y - cy); if (d < Math.max(44, o.spx * 0.5) && d < bd) { bd = d; best = o; } });
+    if (!best) { if (!c.hidden) c.hidden = true; c._id = null; return; }
+    if (c._id !== best.t.id) { c._id = best.t.id; c.textContent = C.label(best.t) + ', tap for facts'; }
+    if (c.hidden) c.hidden = false;
   }
   let lastLab = 0;
+  const QT = new T.Quaternion(), MT = new T.Matrix4(), TV = new T.Vector3(), ORG = new T.Vector3();
   function frame(now, dt) {
     const w = C.renderer.domElement.clientWidth, h = C.renderer.domElement.clientHeight;
     if (w !== D.w || h !== D.h) { D.w = w; D.h = h; }
@@ -499,8 +529,19 @@
       const k = Math.exp(-dt * 2.8); IN.vaz *= k; IN.valt *= k;
     }
     const cam = G.cam; cam.fov = D.fov; cam.updateProjectionMatrix();
-    if (PH.on && PH.got) cam.quaternion.slerp(PH.q, 1 - Math.exp(-dt * 12));
-    else { const v = S.worldOfAltAz(D.alt, D.az); cam.up.set(0, 1, 0); cam.lookAt(v[0], v[1], v[2]); }
+    /* where the camera should point: the steadied device aim, or the dragged direction */
+    const dev = PH.on && PH.got;
+    if (dev) phoneAim(QT);
+    else { const v = S.worldOfAltAz(D.alt, D.az); TV.set(v[0], v[1], v[2]); QT.setFromRotationMatrix(MT.lookAt(ORG, TV, YUP)); }
+    if (dev && PH.fresh) { PH.fresh = false; D.hand = { t0: now, dur: 700, from: cam.quaternion.clone() }; }
+    if (D.hand) { /* ease between dragging and moving the device so nothing jumps */
+      const k = clamp((now - D.hand.t0) / D.hand.dur, 0, 1);
+      cam.quaternion.copy(D.hand.from).slerp(QT, ease(k)); if (k >= 1) D.hand = null;
+    } else if (dev) {
+      /* hold still until the aim has moved about half a pixel, so a resting hand does not shimmer the stars */
+      const hold = 0.5 * (D.fov * D2R) / Math.max(200, h);
+      if (cam.quaternion.angleTo(QT) > hold) cam.quaternion.copy(QT);
+    } else cam.quaternion.copy(QT);
     cam.updateMatrixWorld();
     /* the sky for this moment */
     const f = S.frame(D.ms, D.spot.lat, D.spot.lon), m = f.j2000;

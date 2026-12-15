@@ -250,6 +250,9 @@ ul.x li{margin:.25em 0}
 .lab.cmp{color:var(--gold1);font-size:13px;font-weight:800;letter-spacing:.08em}
 .earthUi{position:absolute;inset:0;z-index:10;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px max(10px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
 .earthUi[hidden]{display:none}
+.eAim{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border:1.5px solid var(--acc);border-radius:50%;opacity:.55;pointer-events:none;z-index:4}
+.eAim[hidden],.eAimName[hidden]{display:none}
+.eAimName{position:absolute;left:50%;top:calc(50% + 42px);transform:translateX(-50%);z-index:11;min-height:36px;padding:6px 14px;border-radius:18px;font-size:13px;font-weight:650;background:var(--panel);border:1px solid var(--acc);color:var(--acc);white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 .earthUi button{pointer-events:auto;min-height:36px;padding:6px 12px;border-radius:18px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--text)}
 .earthUi button.on{border-color:var(--acc);color:var(--acc);background:var(--accSoft)}
 .eTop{display:flex;align-items:center;gap:10px}
@@ -320,13 +323,15 @@ body.earth .hud,body.earth #labels,body.earth .dock,body.earth .scale,body.earth
   <button type="button" class="shPill" id="shPill" hidden></button>
 
   <div id="elabels"></div>
+  <div class="eAim" id="eAim" hidden></div>
+  <button type="button" class="eAimName" id="eAimName" hidden></button>
   <div class="earthUi" id="earthUi" hidden>
     <div class="eTop"><button type="button" id="eBack">&lsaquo; Space</button><div class="eWhere"><b id="eSpot">Your spot</b><span id="eTime"></span></div><button type="button" class="eI" id="eInfo" aria-label="About this view">i</button></div>
     <div class="eBot">
       <div class="eCover" id="eCover"></div>
       <div class="eRow">
         <button type="button" id="eMinus" aria-label="One hour earlier">&minus;1 h</button><button type="button" id="eNow">Now</button><button type="button" id="eDark">Darkest</button><button type="button" id="ePlus" aria-label="One hour later">+1 h</button>
-        <button type="button" id="eGround" aria-pressed="true">Ground</button><button type="button" id="ePhone" aria-pressed="false">Move phone</button>
+        <button type="button" id="eGround" aria-pressed="true">Ground</button><button type="button" id="ePhone" aria-pressed="false">Move device</button>
       </div>
     </div>
   </div>
@@ -342,7 +347,8 @@ body.earth .hud,body.earth #labels,body.earth .dock,body.earth .scale,body.earth
 <script src="depth-view.js?v=3"></script>
 <script src="../night/sky.js"></script>
 <script src="solar.js?v=1"></script>
-<script src="earth.js?v=3"></script>
+<script src="steady.js?v=1"></script>
+<script src="earth.js?v=4"></script>
 <script src="app.js?v=22"></script>
 <script>try{typeFix(window)}catch(e){}</script>
 </body>
