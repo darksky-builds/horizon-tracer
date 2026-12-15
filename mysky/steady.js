@@ -22,11 +22,11 @@
      still is the turning speed that still counts as a resting hand */
   function aim(o) {
     o = o || {};
-    const minCut = o.minCut || 0.45, beta = o.beta || 6, still = o.still == null ? 0.2 : o.still, dCut = 1.2, spike = o.spike || 0.5;
-    const S = { q: null, t: 0, speed: 0, pend: null, n: 0, dropped: 0 };
+    const minCut = o.minCut || 0.45, beta = o.beta || 10, still = o.still == null ? 0.08 : o.still, dCut = 1.2, spike = o.spike || 0.5;
+    const S = { q: null, t: 0, speed: 0, pend: null, n: 0, dropped: 0, tr: null, hist: [] };
     S.push = function (raw, tMs) {
       const r = norm(raw);
-      if (!S.q) { S.q = r; S.t = tMs; S.n = 1; return; }
+      if (!S.q) { S.q = r; S.tr = r; S.t = tMs; S.n = 1; S.hist = [[tMs, r]]; return; }
       let dt = (tMs - S.t) / 1000; S.t = tMs;
       if (!(dt > 0)) dt = 1 / 60; else if (dt > 0.25) dt = 0.25;
       const a = angle(S.q, r);
@@ -35,12 +35,17 @@
         if (!S.pend || angle(S.pend, r) > 0.17) { S.pend = r; S.dropped++; return; }
       }
       S.pend = null;
-      S.speed += (a / dt - S.speed) * k(dCut, dt);
-      /* turning slower than the hand's own shake (about a tenth of a radian a second) counts as holding still */
+      /* how fast the device turns is measured over the last eighth of a second of a lightly smoothed reading,
+         so sensor noise doesn't look like turning and open the filter up */
+      S.tr = slerp(S.tr, r, k(4, dt));
+      S.hist.push([tMs, S.tr]); while (S.hist.length > 2 && tMs - S.hist[1][0] >= 125) S.hist.shift();
+      const h0 = S.hist[0], span = Math.max(0.016, (tMs - h0[0]) / 1000);
+      S.speed += (angle(h0[1], S.tr) / span - S.speed) * k(dCut * 2, dt);
+      /* turning slower than about 5 degrees a second counts as holding still */
       S.q = slerp(S.q, r, k(minCut + beta * Math.max(0, S.speed - still), dt));
       S.n++;
     };
-    S.reset = function (q) { S.q = q ? norm(q) : null; S.speed = 0; S.pend = null; };
+    S.reset = function (q) { S.q = q ? norm(q) : null; S.tr = S.q; S.hist = S.q ? [[S.t, S.q]] : []; S.speed = 0; S.pend = null; };
     return S;
   }
 
