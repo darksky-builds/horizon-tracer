@@ -8,7 +8,7 @@ Sources
   Cluster membership: Hunt and Reffert 2023, VizieR J/A+A/673/A114
 Run:  python3 mysky/tools/fields.py [ID ...]
 """
-import csv, io, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import csv, io, json, math, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -131,6 +131,42 @@ def num(v, nd=None):
     return round(f, nd) if nd is not None else f
 
 
+def distances(rows):
+    """Bailer-Jones distances for the stars found, looked up by Gaia id"""
+    dist = {}
+    for i in range(0, len(rows), 250):
+        ids = ','.join(str(r['source_id']).strip() for r in rows[i:i + 250])
+        for d in tap(ESA, f"SELECT source_id, r_med_geo, r_lo_geo, r_hi_geo FROM external.gaiaedr3_distance WHERE source_id IN ({ids})", tries=3):
+            dist[str(d['source_id']).strip()] = d
+    for r in rows:
+        d = dist.get(str(r['source_id']).strip(), {})
+        r['r_med_geo'], r['r_lo_geo'], r['r_hi_geo'] = d.get('r_med_geo'), d.get('r_lo_geo'), d.get('r_hi_geo')
+    return rows
+
+
+def sep(ra1, de1, ra2, de2):
+    a = math.radians
+    c = math.sin(a(de1)) * math.sin(a(de2)) + math.cos(a(de1)) * math.cos(a(de2)) * math.cos(a(ra1 - ra2))
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def tiles(ra, dec, glim=12.5):
+    """nine circles of 1.25 degrees that together cover the 2.6 degree field"""
+    got = {}
+    for dy in (-1.7, 0, 1.7):
+        for dx in (-1.7, 0, 1.7):
+            d2 = max(-89.9, min(89.9, dec + dy))
+            r2 = (ra + dx / max(0.05, math.cos(math.radians(d2)))) % 360
+            q = f"""SELECT TOP {TOP} g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.bp_rp FROM gaiadr3.gaia_source AS g
+              WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {r2:.5f}, {d2:.5f}, 1.25))
+              AND g.phot_g_mean_mag < {glim} ORDER BY g.phot_g_mean_mag"""
+            for r in tap(ESA, q, tries=2, mode='async'):
+                if sep(ra, dec, float(r['ra']), float(r['dec'])) <= RADIUS:
+                    got[str(r['source_id']).strip()] = r
+    rows = sorted(got.values(), key=lambda r: float(r['phot_g_mean_mag']))[:TOP]
+    return distances(rows)
+
+
 def field(t):
     ra, dec = t['ra'], t['dec']
     rows, glim = None, GLIM
@@ -142,19 +178,19 @@ def field(t):
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
       AND g.phot_g_mean_mag < {glim} ORDER BY g.phot_g_mean_mag"""
         try:
-            rows = tap(ESA, q, tries=2, mode='async')
-            dist = {}
-            for i in range(0, len(rows), 250):
-                ids = ','.join(str(r['source_id']).strip() for r in rows[i:i + 250])
-                for d in tap(ESA, f"SELECT source_id, r_med_geo, r_lo_geo, r_hi_geo FROM external.gaiaedr3_distance WHERE source_id IN ({ids})", tries=3):
-                    dist[str(d['source_id']).strip()] = d
-            for r in rows:
-                d = dist.get(str(r['source_id']).strip(), {})
-                r['r_med_geo'], r['r_lo_geo'], r['r_hi_geo'] = d.get('r_med_geo'), d.get('r_lo_geo'), d.get('r_hi_geo')
+            rows = distances(tap(ESA, q, tries=2, mode='async'))
             where = 'ESA Gaia archive'
             break
         except Exception as e:
             print('  ESA archive did not answer to G', glim, flush=True)
+    if rows is None:
+        # a very crowded field: ask in nine smaller pieces and keep the brightest stars of the whole circle
+        try:
+            rows = tiles(ra, dec)
+            glim = 12.5
+            where = 'ESA Gaia archive, in pieces'
+        except Exception as e:
+            print('  pieces failed too', str(e)[-200:], flush=True)
     if rows is None:
         glim = GLIM
         rows = tap(VIZ, f'''SELECT TOP {TOP} g.Source AS source_id, g.RA_ICRS AS ra, g.DE_ICRS AS dec, g.Gmag AS phot_g_mean_mag, g."BP-RP" AS bp_rp,
