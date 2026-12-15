@@ -1119,7 +1119,7 @@
     g.forEach(p => String(p.guess || '').split(' or ').forEach(x => { const t = findTarget(x); if (t && !sc[t.id]) sc[t.id] = 0.69; }));
     return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 3).map(id => BY[norm(id)]).filter(Boolean);
   }
-  let groups = [];
+  let groups = [], matchFull = false;
   function openMatch() {
     pending = pending.filter(p => !p.tid);
     const look = lastSort ? lastSort.look.filter(p => p.by === 'look' && PICS.includes(p)) : [];
@@ -1154,7 +1154,7 @@
     }
     h += '<div class="acts"><button type="button" data-act="skipmatch">Done for now</button></div>';
     const keep = sheetKind === 'match' && !$('sheet').classList.contains('off') ? $('shBody').scrollTop : 0;
-    openSheet(pending.length ? 'Sort ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's') : 'Check the matches', h, 'match', $('sheet').classList.contains('full'));
+    openSheet(pending.length ? 'Sort ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's') : 'Check the matches', h, 'match', matchFull);
     if (keep) $('shBody').scrollTop = keep;
   }
   async function setGroup(g, id) {
@@ -1393,7 +1393,7 @@
     $('rankBtn').addEventListener('click', () => openBadges());
     $('moreBtn').addEventListener('click', openMore);
     $('shClose').addEventListener('click', closeSheet);
-    $('shFull').addEventListener('click', () => fullSheet(!$('sheet').classList.contains('full')));
+    $('shFull').addEventListener('click', () => { const on = !$('sheet').classList.contains('full'); fullSheet(on); if (sheetKind === 'match') matchFull = on; });
     $('shMin').addEventListener('click', tuckSheet);
     $('shPill').addEventListener('click', untuckSheet);
     $('pkMain').addEventListener('click', () => { if (sel.id) openTarget(sel.id); });
