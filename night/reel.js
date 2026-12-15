@@ -284,7 +284,7 @@
     R.skyline = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide })); R.scene.add(R.skyline);
   }
   function buildPlanes() {
-    R.planes.forEach(pl => { R.sky.remove(pl.mesh); pl.mesh.geometry.dispose(); pl.mesh.material.uniforms.uMap.value.dispose(); pl.mesh.material.dispose(); });
+    R.planes.forEach(pl => { if (!pl) return; R.sky.remove(pl.mesh); pl.mesh.geometry.dispose(); pl.mesh.material.uniforms.uMap.value.dispose(); pl.mesh.material.dispose(); });
     R.planes = [];
     P.photos.forEach(ph => {
       const tg = BYKEY[ph.tid]; if (!tg) { R.planes.push(null); return; }
@@ -587,7 +587,7 @@
     const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
     renderFrame(t, out); $('ov').hidden = true;
     $('play').disabled = !TL.segs.length; $('make').disabled = !TL.segs.length;
-    $('how').textContent = TL.segs.length ? `${P.spot.name} · ${fmtDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap a picture below and pick its target.';
+    $('how').textContent = TL.segs.length ? `${P.spot.name} · ${shortDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap a picture below and pick its target.';
   }
   function play() {
     const pb = $('play');
@@ -649,6 +649,7 @@
     if (stopFlag) return null;
     return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
   }
+  function shortDay(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
   let t0Make = 0;
   function left(k) { if (k < 0.04) return 'Getting started'; const s = (performance.now() - t0Make) / 1000 * (1 - k) / k; return s < 8 ? 'Almost done' : `About ${s < 60 ? Math.ceil(s / 5) * 5 + ' seconds' : Math.ceil(s / 60) + ' minute' + (s > 60 ? 's' : '')} left`; }
   function go(n) { ['s1', 's2', 's3'].forEach((id, i) => { $(id).hidden = i !== n - 1; }); window.scrollTo(0, 0); }
