@@ -2721,16 +2721,21 @@ const LOOK = (() => {
     if (!res) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
     const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
     const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
-    const code = g('otype'), [kind, type] = typeOf(code);
+    const code = g('otype'); let [kind, type] = typeOf(code);
     const names = [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent).replace(/^SH 2-/i, 'Sh 2-'));
-    const nick = names.find(n => /^NAME /.test(n)), pretty = nick ? nick.replace(/^NAME /, '') : '';
+    /* SIMBAD can list several nicknames, some in short capitals like NORTH AMER NEB; take the longest written one */
+    const nicks = names.filter(n => /^NAME /.test(n)).map(n => n.replace(/^NAME /, '')).filter(n => /[a-z]/.test(n)).sort((x, y) => y.length - x.length);
+    const pretty = nicks[0] || '';
+    /* SIMBAD sometimes files a famous nebula under the star cluster inside it (NGC 7000 is one). When its own name says nebula, plan it as a nebula and say so */
+    if (kind === 'cluster' && nicks.some(n => /nebula/i.test(n))) { kind = 'emission'; type = 'Nebula. SIMBAD files it under the star cluster inside it'; }
     const main = tidy(g('oname'));
     const key = n => idOf(n).toLowerCase().replace(/\s+/g, ''), wantKey = key(want);
     const pick = re => names.find(n => re.test(n));
     const cat = names.find(n => key(n) === wantKey) || pick(/^M \d/) || pick(/^NGC \d/) || pick(/^IC \d/) || pick(/^Sh 2-\d/)
       || pick(/^(vdB|Abell|Arp|Cr|Mel|B|UGC) ?\d/) || pick(/^(LBN|LDN) \d+$/) || main;
     let mag = null; [...res.getElementsByTagName('mag')].forEach(m => { if (mag == null && m.getAttribute('band') === 'V') { const v = parseFloat((m.getElementsByTagName('v')[0] || {}).textContent); if (isFinite(v)) mag = v; } });
-    const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced |C )/.test(n)).map(n => n.replace(/^NAME /, '')).filter(n => n !== pretty && idOf(n) !== idOf(cat)).slice(0, 6);
+    const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced )/.test(n) && !/^(LBN|LDN) \d+\./.test(n))
+      .map(n => n.replace(/^NAME /, '')).filter(n => /[a-z]/.test(n) || !/^[A-Z ]+$/.test(n)).filter(n => n !== pretty && idOf(n) !== idOf(cat)).slice(0, 6);
     const asked = tidy(q), askedIsName = !/\d/.test(asked);
     const tg = { id: idOf(cat), name: pretty || (askedIsName ? asked.replace(/\b\w/g, c => c.toUpperCase()) : idOf(cat)), kind, type, ra: +ra.toFixed(5), dec: +dec.toFixed(5),
       mag: mag == null ? undefined : mag, same: also.join(', ') + (askedIsName ? ', ' + asked : ''), added: true, code, also, found: new Date().toISOString().slice(0, 10), src: (/NED/i.test(res.getAttribute('name') || '') ? 'NED' : /VizieR/i.test(res.getAttribute('name') || '') ? 'VizieR' : 'SIMBAD') + ' via the CDS name service' };
