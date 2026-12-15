@@ -761,25 +761,26 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <ol class="steps" aria-label="Trace steps"><li data-ts="1">Spot</li><li data-ts="2">Setup</li><li data-ts="3">Trace</li><li data-ts="4">Save</li></ol>
 
   <div class="tstep" data-ts="1">
-   <h2>Which spot are you tracing?</h2>
-   <div class="trbar">
-    <label class="field" style="margin:0">Spot name<select id="hLocSel"></select></label>
-    <button id="hLocNew" type="button">New</button>
-    <button id="hLocRen" type="button">Rename</button>
-    <button id="hLocDel" type="button" class="warn">Delete</button>
-   </div>
-   <div class="sect" style="padding-bottom:6px">
-    <span class="lbl">Where you are standing</span>
-    <p class="fine" style="margin-top:4px">Stand right where the scope will sit, then tap Use my location. You can also type numbers or an MGRS grid.</p>
-    <div class="row" style="margin-top:8px"><input id="hLL" type="text" placeholder="51.4779, -0.0015 or 30U YC 08 07" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1"><button id="hGps" type="button" class="pri">Use my location</button></div>
-    <p class="msg" id="hLLMsg" role="status"></p>
-   </div>
+   <h2>Stand where the scope will sit</h2>
+   <p class="muted">Then tap the button so the app knows where you are.</p>
+   <button id="hGps" type="button" class="pri big">Use my location</button>
+   <p class="msg" id="hLLMsg" role="status"></p>
+   <details class="sect sub" id="hMore1"><summary>Type a grid instead, or change the spot name <span class="fine" id="hSpotNow"></span></summary>
+    <label class="field">Coordinates or MGRS grid<input id="hLL" type="text" placeholder="51.4779, -0.0015 or 30U YC 08 07" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="trbar" style="margin-top:10px">
+     <label class="field" style="margin:0">Spot name<select id="hLocSel"></select></label>
+     <button id="hLocNew" type="button">New</button>
+     <button id="hLocRen" type="button">Rename</button>
+     <button id="hLocDel" type="button" class="warn">Delete</button>
+    </div>
+   </details>
   </div>
 
   <div class="tstep" data-ts="2" hidden>
-   <h2>How will you hold it?</h2>
-   <p class="muted">Set this once. The app remembers it for every trace.</p>
-   <div id="hSetup">
+   <h2>Check how you'll hold it</h2>
+   <p class="muted" id="hSetLine"></p>
+   <button id="hSetOk" type="button" class="pri big">Looks right</button>
+   <details class="sect sub" id="hSetup"><summary>Change these</summary>
     <label class="field">How you hold it<select id="hHeld"><option value="stand">Standing, at eye level, no bending</option><option value="kneel">Kneeling, at the scope's height</option></select></label>
     <label class="field">Your height<input id="hMe" type="text" inputmode="text" autocomplete="off" placeholder="5 ft 9 in"></label>
     <label class="field">Where the scope sits<select id="hScope"><option value="12">On its small tripod on the ground, lens about 1 ft up</option><option value="40">On a table, lens about 3 ft 4 in up</option><option value="50">On a tall tripod, lens about 4 ft 2 in up</option><option value="x">Other, I'll type it</option></select></label>
@@ -787,12 +788,12 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
     <label class="field">How far are most trees and roofs<select id="hDist"><option value="near">Near, under 50 ft</option><option value="mid">Middle, 50 to 130 ft</option><option value="far">Far, over 130 ft</option></select></label>
     <p class="muted" id="hSetNote"></p>
     <p class="fine">Lens heights are estimates. Your height only needs to be close. <span id="hSetSum" hidden></span></p>
-   </div>
+   </details>
   </div>
 
   <div class="tstep" data-ts="3" hidden>
-   <h2 id="hTraceH">Trace the skyline</h2>
-   <p class="muted" id="hTraceTip">Hold it upright at eye level. Start facing north. Aim the red cross at each treetop and roof and tap. Turn with your feet, not your back.</p>
+   <h2 id="hTraceH">Tap each treetop and roof</h2>
+   <p class="muted" id="hTraceTip">Hold it upright at eye level and start facing north. Put the red cross on a treetop and tap Save this point. Turn with your feet, not your back, and go all the way around.</p>
    <div class="cam" id="hCam">
     <video id="hVid" playsinline webkit-playsinline muted autoplay></video>
     <div class="x"></div><div class="ring"></div>
@@ -800,10 +801,10 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
     <div class="arm" id="hArm" hidden></div>
     <div class="hint"><span id="hDot" class="steady"></span><span id="hHintT">Waiting for the compass</span></div>
     <div class="start" id="hStart">
-     <p>Two quick taps turn things on. Your iPad asks once for each.</p>
-     <button id="hCamGo" type="button" class="pri">1. Turn on the camera</button>
+     <p id="hStartTxt">Tap to turn on the camera. Your iPad asks first, tap Allow.</p>
+     <button id="hCamGo" type="button" class="pri">Turn on the camera</button>
      <p class="fine" id="hCamMsg" role="status"></p>
-     <button id="hGo" type="button">2. Turn on the compass</button>
+     <button id="hGo" type="button" class="pri" hidden>Turn on the compass</button>
      <p class="fine" id="hStartMsg" role="status"></p>
     </div>
     <p class="camerr" id="hCamErr" hidden></p>
@@ -827,7 +828,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   </div>
 
   <div class="tstep" data-ts="4" hidden>
-   <h2>Save it as a spot</h2>
+   <h2>Save your skyline</h2>
    <p class="muted" id="hSaveSum"></p>
    <div class="sect">
     <button id="hSave" type="button" class="pri big">Save to my spots</button>
@@ -2996,8 +2997,12 @@ const TRC = (() => {
   /* the cover over the view: camera button first, then the compass button */
   function cover() {
     const camDone = S.cam === 'on', c = $('#hCamGo'), g = $('#hGo');
-    c.textContent = camDone ? '1. Camera is on' : S.cam === 'err' ? '1. Try the camera again' : '1. Turn on the camera';
-    c.disabled = camDone; c.classList.toggle('pri', !camDone); g.classList.toggle('pri', camDone || S.cam === 'err');
+    /* one button at a time: camera first, then the compass */
+    const camStep = !camDone && S.cam !== 'err';
+    c.textContent = S.cam === 'err' ? 'Try the camera again' : 'Turn on the camera';
+    c.hidden = camDone; c.disabled = false; g.hidden = camStep;
+    c.classList.toggle('pri', camStep); g.classList.add('pri');
+    $('#hStartTxt').textContent = camStep ? 'Tap to turn on the camera. Your iPad asks first, tap Allow.' : camDone ? 'Camera is on. Now tap to turn on the compass, then tap Allow.' : 'You can still trace without the picture. Tap to turn on the compass.';
     $('#hStart').hidden = S.started;
     if (S.started && S.cam === 'on') camSay('');
   }
@@ -3026,13 +3031,18 @@ const TRC = (() => {
     n = Math.min(4, Math.max(1, n)); const was = step; step = n; store.set('trStep', n);
     document.querySelectorAll('#trW .tstep').forEach(e => { e.hidden = +e.dataset.ts !== n; });
     document.querySelectorAll('#trW .steps li').forEach(e => { const k = +e.dataset.ts; e.classList.toggle('on', k === n); e.classList.toggle('done', k < n); });
-    $('#hBack').hidden = n === 1; $('#hNext').hidden = n === 4;
+    $('#hBack').hidden = n === 1; $('#hNext').hidden = n === 2 || n === 4;
     $('#hNext').textContent = n === 3 ? 'Done tracing' : 'Next';
     $('#hStepTxt').textContent = 'Step ' + n + ' of 4';
     if (n === 3) wake(); else if (S.tab3 !== false || was === 3) sleep();
     if (n === 3 || n === 4) draw();
     if (n === 4) saveSum();
+    if (n === 2) setLine();
     if (!quiet) window.scrollTo(0, 0);
+  }
+  function setLine() {
+    const l = L(), m = me();
+    $('#hSetLine').textContent = (l.held === 'kneel' ? 'Kneeling at the scope' : 'Standing at eye level, ' + ftIn(m.hIn) + ' tall') + ', scope ' + ({ 12: 'on its small tripod on the ground', 40: 'on a table', 50: 'on a tall tripod' }[m.scopeIn] || 'lens ' + ftIn(m.scopeIn) + ' up') + ', most trees ' + ({ near: 'under 50 ft away', mid: '50 to 130 ft away', far: 'over 130 ft away' })[l.dist] + '.';
   }
   function saveSum() {
     const l = L(), n = l.points.length, e = $('#hSaveSum');
@@ -3114,7 +3124,8 @@ const TRC = (() => {
     const lift = (eyeM() - scopeM());
     $('#hSetSum').textContent = l.held === 'kneel' ? 'kneeling' : 'standing, ' + ftIn(m.hIn) + ', scope ' + ftIn(m.scopeIn);
     $('#hSetNote').textContent = l.held === 'kneel' ? 'Points stay as traced.' : 'Your eyes sit about ' + (lift / FT).toFixed(1) + ' ft above the scope\'s lens. The app lifts every point by the right amount for its distance.';
-    footNote();
+    footNote(); if (step === 2) setLine();
+    const sn = $('#hSpotNow'); if (sn) sn.textContent = D.cur;
   }
   function render() {
     const sel = $('#hLocSel'); sel.innerHTML = '';
@@ -3265,6 +3276,7 @@ const TRC = (() => {
     $('#hVid').addEventListener('click', () => { const v = $('#hVid'); if (v.srcObject && v.paused) v.play().catch(() => {}); });
     $('#hBack').onclick = () => go(step - 1);
     $('#hNext').onclick = next;
+    $('#hSetOk').onclick = () => go(3);
     document.querySelectorAll('#trW .steps li').forEach(li => { li.onclick = () => go(+li.dataset.ts); });
     $('#hTap').addEventListener('pointerdown', grab);
     $('#hTap').onclick = onTap;
@@ -3304,6 +3316,7 @@ const TRC = (() => {
     if (!window.isSecureContext) $('#hStartMsg').textContent = 'The app has to be opened from its https address for the camera and compass to work.';
     if (!Object.values(D.locs).some(l => l.points.length)) $('#hHow').open = true;
     S.cam = 'off'; cover();
+    if (store.get('trHeightIn', null) == null) $('#hSetup').open = true;
   }
   return { bind, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
     if (!d || !d.locs) return 0; let n = 0;
