@@ -8,7 +8,8 @@ Sources
   Cluster membership: Hunt and Reffert 2023, VizieR J/A+A/673/A114
 Run:  python3 mysky/tools/fields.py [ID ...]
 """
-import csv, io, json, os, sys, time, urllib.parse, urllib.request
+import csv, io, json, os, subprocess, sys, time, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'mysky', 'fields')
@@ -22,12 +23,12 @@ VIZ = 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync'
 SIM = 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync'
 
 
-def tap(url, q, tries=4):
+def tap(url, q, tries=3, timeout=150):
     data = urllib.parse.urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'QUERY': q}).encode()
     for i in range(tries):
         try:
             req = urllib.request.Request(url, data=data, headers={'User-Agent': 'horizon-tracer-fields/1.0'})
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 txt = r.read().decode('utf-8', 'replace')
             if txt.lstrip().startswith('<'):
                 raise RuntimeError('service answered with an error page: ' + txt[:300])
@@ -55,12 +56,22 @@ def field(t):
       FROM gaiadr3.gaia_source AS g LEFT OUTER JOIN external.gaiaedr3_distance AS d ON g.source_id = d.source_id
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
       AND g.phot_g_mean_mag < {GLIM} ORDER BY g.phot_g_mean_mag"""
-    rows = tap(ESA, q)
+    try:
+        rows = tap(ESA, q, tries=2)
+        where = 'ESA Gaia archive'
+    except Exception as e:
+        print('  ESA archive did not answer, using VizieR', flush=True)
+        rows = tap(VIZ, f'''SELECT TOP {TOP} g.Source AS source_id, g.RA_ICRS AS ra, g.DE_ICRS AS dec, g.Gmag AS phot_g_mean_mag, g."BP-RP" AS bp_rp,
+          d.rgeo AS r_med_geo, d.b_rgeo AS r_lo_geo, d.B_rgeo AS r_hi_geo
+          FROM "I/355/gaiadr3" AS g LEFT OUTER JOIN "I/352/gedr3dis" AS d ON g.Source = d.Source
+          WHERE 1 = CONTAINS(POINT('ICRS', g.RA_ICRS, g.DE_ICRS), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
+          AND g.Gmag < {GLIM} ORDER BY g.Gmag''')
+        where = 'VizieR I/355 and I/352'
     stars = []
     for r in rows:
         stars.append({'id': r['source_id'], 'ra': num(r['ra'], 5), 'dec': num(r['dec'], 5), 'g': num(r['phot_g_mean_mag'], 2),
                       'c': num(r['bp_rp'], 2), 'd': num(r['r_med_geo'], 1), 'lo': num(r['r_lo_geo'], 1), 'hi': num(r['r_hi_geo'], 1)})
-    src = {'stars': 'Gaia DR3 (ESA Gaia archive)', 'dist': 'Bailer-Jones et al. 2021, geometric', 'names': None, 'members': None}
+    src = {'stars': 'Gaia DR3 (' + where + ')', 'dist': 'Bailer-Jones et al. 2021, geometric', 'names': None, 'members': None}
 
     # names for the brightest stars
     top = stars[:NAMES]
@@ -118,27 +129,56 @@ def field(t):
             'src': src, 'cols': keys, 's': [[s.get(k) for k in keys] for s in stars]}
 
 
+def save(msg):
+    subprocess.run(['git', 'add', 'mysky/fields'], cwd=ROOT, check=True)
+    if subprocess.run(['git', 'diff', '--cached', '--quiet'], cwd=ROOT).returncode == 0:
+        return
+    subprocess.run(['git', 'commit', '-qm', msg], cwd=ROOT, check=True)
+    for i in range(3):
+        subprocess.run(['git', 'pull', '--rebase', '-q'], cwd=ROOT)
+        if subprocess.run(['git', 'push', '-q'], cwd=ROOT).returncode == 0:
+            return
+        time.sleep(5)
+
+
 def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    push = '--push' in sys.argv
     cat = json.load(open(os.path.join(ROOT, 'catalog.json')))['targets']
-    want = set(a.upper() for a in sys.argv[1:])
+    want = [a.upper() for a in args]
     os.makedirs(OUT, exist_ok=True)
-    bad = []
+    todo = []
     for t in cat:
         if want and t['id'].upper() not in want:
             continue
         fn = os.path.join(OUT, t['id'].replace(' ', '_') + '.json')
         if not want and os.path.exists(fn):
             continue
-        print(t['id'], flush=True)
+        todo.append((t, fn))
+    # targets named first go first
+    todo.sort(key=lambda x: want.index(x[0]['id'].upper()) if x[0]['id'].upper() in want else 999)
+    bad = []
+
+    def one(item):
+        t, fn = item
+        t0 = time.time()
         try:
             f = field(t)
         except Exception as e:
-            print('  FAILED', e, flush=True)
-            bad.append(t['id'])
-            continue
+            print(t['id'], 'FAILED', e, flush=True)
+            return t['id']
         with open(fn, 'w') as fh:
             json.dump(f, fh, separators=(',', ':'))
-        print('  stars', len(f['s']), 'names', sum(1 for s in f['s'] if s[8]), 'members', sum(1 for s in f['s'] if s[11]), flush=True)
+        print(t['id'], 'stars', len(f['s']), 'names', sum(1 for s in f['s'] if s[8]), 'members', sum(1 for s in f['s'] if s[11]),
+              '%.0fs' % (time.time() - t0), flush=True)
+        return None
+
+    for i in range(0, len(todo), 12):
+        chunk = todo[i:i + 12]
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            bad += [b for b in ex.map(one, chunk) if b]
+        if push:
+            save('My Sky: star fields %d to %d of %d, from Gaia DR3, SIMBAD and VizieR' % (i + 1, i + len(chunk), len(todo)))
     if bad:
         print('FAILED targets:', ' '.join(bad))
         sys.exit(1)
