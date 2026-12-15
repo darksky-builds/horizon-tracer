@@ -116,7 +116,7 @@ def asu(params, timeout=60):
         except Exception as e:
             last = e
             print('  retry', host, str(e)[:200], flush=True)
-            if gone(e):
+            if '404' in str(e):
                 DEAD.add(host)
     raise RuntimeError('gave up: ' + str(last)[:200])
 
