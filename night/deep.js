@@ -1,0 +1,258 @@
+/* Night video: the flight to a target through real stars.
+   Uses the app's shared 3D picture model (../mysky/model3d.js). The stars it matches in your picture are placed at
+   their measured Gaia DR3 distances (Bailer-Jones and others 2021), and the target stays on a flat layer at its
+   published distance. Stars nearer than the target are lifted out of the picture and flown past as real 3D points.
+   Everything runs on the device. Nothing about your pictures is sent anywhere. */
+(function () {
+  'use strict';
+  const T3 = window.THREE, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
+  const ease = k => { k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+  const easeOut = k => { k = clamp(k, 0, 1); return 1 - Math.pow(1 - k, 3); };
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+  /* Gaia BP-RP colour to a display colour, hot blue white to cool orange */
+  const CT = [[-0.4, 0.62, 0.72, 1], [0, 0.74, 0.82, 1], [0.4, 0.93, 0.95, 1], [0.8, 1, 0.96, 0.88], [1.2, 1, 0.86, 0.68], [1.8, 1, 0.74, 0.5], [3, 1, 0.62, 0.38]];
+  function bpRgb(c) {
+    if (c == null || !isFinite(c)) c = 0.8; c = clamp(c, -0.4, 3);
+    for (let i = 1; i < CT.length; i++) if (c <= CT[i][0]) { const k = (c - CT[i - 1][0]) / (CT[i][0] - CT[i - 1][0]); return [lerp(CT[i - 1][1], CT[i][1], k), lerp(CT[i - 1][2], CT[i][2], k), lerp(CT[i - 1][3], CT[i][3], k)]; }
+    return CT[CT.length - 1].slice(1);
+  }
+  const GREEK = { alf: 'Alpha', bet: 'Beta', gam: 'Gamma', del: 'Delta', eps: 'Epsilon', zet: 'Zeta', eta: 'Eta', tet: 'Theta', iot: 'Iota', kap: 'Kappa', lam: 'Lambda', mu: 'Mu', nu: 'Nu', ksi: 'Xi', omi: 'Omicron', pi: 'Pi', rho: 'Rho', sig: 'Sigma', tau: 'Tau', ups: 'Upsilon', phi: 'Phi', chi: 'Chi', psi: 'Psi', ome: 'Omega' };
+  function niceName(n) {
+    if (!n) return '';
+    n = String(n).replace(/^(V\*|\*\*|\*)\s+/, '').replace(/\s+/g, ' ').trim();
+    const m = /^([a-z]{2,3})\.?(\d*)\s+(.+)$/.exec(n);
+    if (m && GREEK[m[1]]) return `${GREEK[m[1]]}${m[2] ? ' ' + m[2] : ''} ${m[3]}`;
+    return n;
+  }
+
+  /* ---------- take nearer stars out of the picture so they don't show twice ---------- */
+  let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  function cleanCanvas(src, pts, kx, ky, ox, oy, rMax0) {
+    const w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);
+    let img; try { img = x.getImageData(0, 0, w, h); } catch (e) { return { cv: src, n: 0 }; }
+    const d = img.data, k = (kx + ky) / 2, rMax = Math.max(6, Math.round(rMax0 * k));
+    const at = (X, Y) => ((clamp(Math.round(Y), 0, h - 1) * w + clamp(Math.round(X), 0, w - 1)) * 4);
+    const lum = i => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    const smp = (X, Y, ch) => { let s = 0, q = 0; const X0 = Math.round(X), Y0 = Math.round(Y); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X2 = X0 + i, Y2 = Y0 + j; if (X2 < 0 || Y2 < 0 || X2 >= w || Y2 >= h) continue; s += d[(Y2 * w + X2) * 4 + ch]; q++; } return q ? s / q : 0; };
+    let n = 0; seed = 7;
+    const prof = new Float32Array(rMax + 1), ring = new Float32Array(48);
+    pts.forEach(p => {
+      const cx = (p.x - ox) * kx, cy = (p.y - oy) * ky;
+      if (cx < -2 || cy < -2 || cx > w + 2 || cy > h + 2) return;
+      for (let r = 0; r <= rMax; r++) { let s = 0; const na = r === 0 ? 1 : 24; for (let a = 0; a < na; a++) { const t = a / na * 2 * Math.PI; s += lum(at(cx + Math.cos(t) * r, cy + Math.sin(t) * r)); } prof[r] = s / na; }
+      for (let a = 0; a < 48; a++) { const t = a / 48 * 2 * Math.PI; ring[a] = lum(at(cx + Math.cos(t) * rMax, cy + Math.sin(t) * rMax)); }
+      const rs = Array.from(ring).sort((a, b) => a - b), bg = rs[24], sd = Math.max(1.5, (rs[36] - rs[12]) / 1.35);
+      const peak = Math.max(prof[0], prof[1]);
+      if (peak - bg < Math.max(8, 3.5 * sd)) return; /* nothing star-like here, leave the picture alone */
+      let r = 1; const lim = bg + Math.max(0.04 * (peak - bg), 1.2 * sd);
+      while (r < rMax - 3 && prof[r] > lim) r++;
+      const Rf = Math.min(rMax - 2, r * 1.3 + 1.5 * k), Rs = Rf + 1.5, feather = Math.max(1.2, 1.5 * k);
+      const x0 = Math.max(0, Math.floor(cx - Rf)), x1 = Math.min(w - 1, Math.ceil(cx + Rf)), y0 = Math.max(0, Math.floor(cy - Rf)), y1 = Math.min(h - 1, Math.ceil(cy + Rf));
+      for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+        const dx = X - cx, dy = Y - cy, dd = Math.hypot(dx, dy); if (dd > Rf) continue;
+        const ux = dd > 1e-3 ? dx / dd : 1, uy = dd > 1e-3 ? dy / dd : 0, wA = (Rs + dd) / (2 * Rs), wB = 1 - wA;
+        const bl = 1 - smooth(Rf - feather, Rf, dd), i = (Y * w + X) * 4, nz = (rnd() + rnd() - 1) * sd * 0.7;
+        for (let ch = 0; ch < 3; ch++) { const v = smp(cx + ux * Rs, cy + uy * Rs, ch) * wA + smp(cx - ux * Rs, cy - uy * Rs, ch) * wB + nz; d[i + ch] = lerp(d[i + ch], v, bl); }
+      }
+      n++;
+    });
+    x.putImageData(img, 0, 0);
+    return { cv: c, n };
+  }
+
+  /* ---------- build the 3D flight for one picture ---------- */
+  async function prep(ph, tg, fallbackLy) {
+    const key = [ph.key, tg.id, ph.w, ph.h].join(':');
+    if (ph.deep && ph.deep.key === key) return ph.deep;
+    if (ph.deepP && ph.deepP.key === key) return ph.deepP.p;
+    const p = (async () => {
+      if (!window.Model3D || !ph.cv) return { key, ok: false, why: 'The 3D star model did not load.' };
+      let m; try { m = await window.Model3D.build(ph.cv, tg.id, ph.t); } catch (e) { m = { ok: false, why: 'The 3D star model hit an error.' }; }
+      if (!m || !m.ok) return { key, ok: false, why: (m && m.why) || '', noField: !!(m && m.noField) };
+      const main = (m.layers || []).find(l => l.main), D = (main && main.ly) || fallbackLy;
+      if (!(D > 0)) return { key, ok: false, why: 'No published distance for this target.' };
+      const s = m.scale / 3600 * D2R, w = m.w, h = m.h, cx = w / 2, cy = h / 2;
+      const stars = window.Model3D.pathStars(m).filter(t => t.x != null && t.ly > 0 && t.ly < D * 0.97).slice(0, 1500).map(t => {
+        const X = (t.x - cx) * s, Y = -(t.y - cy) * s, kk = t.ly / Math.sqrt(1 + X * X + Y * Y);
+        return { p: [X * kk, Y * kk, -kk], col: bpRgb(t.c), g: t.g != null ? t.g : 14, ly: t.ly, name: niceName(t.name), x: t.x, y: t.y, X, Y, sp: t.sp };
+      });
+      const inPic = stars.filter(t => t.x > -6 && t.y > -6 && t.x < w + 6 && t.y < h + 6 && t.g < 15).sort((a, b) => a.g - b.g);
+      const rMax = 0.025 * Math.max(w, h);
+      const cl = cleanCanvas(ph.cv, inPic, 1, 1, 0, 0, rMax);
+      let core = null;
+      if (ph.core) { const kx = ph.core.width / (w * 0.5), ky = ph.core.height / (h * 0.5); core = cleanCanvas(ph.core, inPic, kx, ky, w * 0.25, h * 0.25, rMax).cv; }
+      const thw = w / 2 * s, thh = h / 2 * s;
+      const inView = stars.filter(t => Math.abs(t.X) < thw && Math.abs(t.Y) < thh);
+      const near = inView.length ? inView.reduce((a, t) => Math.min(a, t.ly), Infinity) : 50;
+      const named = stars.filter(t => t.name).sort((a, b) => a.g - b.g).slice(0, 40);
+      return { key, ok: true, m, D, s, w, h, stars, cv: cl.cv, core, removed: cl.n, s0: clamp(0.4 * near, 0.5, 200), named, passed: inView.length, words: main && main.words };
+    })();
+    ph.deepP = { key, p };
+    const r = await p; ph.deep = r; return r;
+  }
+
+  /* ---------- camera path: straight at the middle of the picture, distance on a log scale ---------- */
+  function pose(dp, u, j0, j1, aEnd, asp) {
+    const w = dp.w, h = dp.h, s = dp.s, D = dp.D;
+    const thContain = Math.max(h / 2 * s, w / 2 * s / asp), thCover = Math.min(h / 2 * s, w / 2 * s / asp);
+    const th = thContain * 1.01, Zend = Math.max(1.6, thContain / thCover * 2.1);
+    const q = ease((u - j0) / (j1 - j0)), sEnd = D * (1 - 1 / Zend), a = dp.s0;
+    let sz = a * (Math.exp(q * Math.log(1 + sEnd / a)) - 1), Z = D / (D - sz);
+    if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 0.6 * ease((u - aEnd) / 0.5)); sz = D * (1 - 1 / Z); }
+    const ox = Math.sin(u * 0.37) * w * 0.012 * q, oy = Math.cos(u * 0.29) * h * 0.012 * q;
+    return { x: ox * s * D, y: -oy * s * D, z: -sz, th, asp, Z, q, left: D - sz, pcx: w / 2 + ox, pcy: h / 2 + oy, kpx: s * Z / th };
+  }
+
+  /* ---------- star renderer ---------- */
+  const VS = `precision highp float;
+    attribute vec3 position; attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iMag;
+    uniform mat4 uVP; uniform mat4 uVP0; uniform vec3 uCam; uniform vec2 uRes; uniform float uPx; uniform float uMref; uniform float uGam;
+    varying vec2 vQ; varying float vL; varying float vF; varying float vS; varying vec3 vC;
+    void main(){
+      vec4 c1 = uVP*vec4(iPos,1.0), c0 = uVP0*vec4(iPos,1.0);
+      if (c1.w <= 1e-6 || c0.w <= 1e-6) { gl_Position = vec4(3.0,3.0,3.0,1.0); vF = 0.0; return; }
+      vec2 s1 = (c1.xy/c1.w*0.5+0.5)*uRes, s0 = (c0.xy/c0.w*0.5+0.5)*uRes;
+      float dc = max(distance(iPos,uCam), 1e-4);
+      float m = iMag.x + 5.0*log(dc/iMag.y)/log(10.0);
+      float f = pow(pow(10.0, -0.4*(m - uMref)), uGam); f = min(f, 2500.0);
+      float sig = uPx;
+      float R = sig*(3.0 + sqrt(2.0*log(max(2.0*f, 1.0)))) + sig*min(30.0, 2.2*sqrt(f));
+      vec2 v = s1 - s0; float L = min(length(v), uRes.y*0.6);
+      vec2 ax = L > 0.001 ? normalize(v) : vec2(1.0,0.0), ay = vec2(-ax.y, ax.x);
+      vec2 q = vec2(position.x*(L*0.5 + R), position.y*R);
+      vec2 sp = (s0 + s1)*0.5 + ax*q.x + ay*q.y;
+      if (abs(sp.x/uRes.x - 0.5) > 3.0 || abs(sp.y/uRes.y - 0.5) > 3.0) { gl_Position = vec4(3.0,3.0,3.0,1.0); vF = 0.0; return; }
+      gl_Position = vec4(sp/uRes*2.0 - 1.0, 0.0, 1.0);
+      vQ = q; vL = L*0.5; vF = f; vS = sig; vC = iCol;
+    }`;
+  const FS = `precision highp float;
+    uniform float uA;
+    varying vec2 vQ; varying float vL; varying float vF; varying float vS; varying vec3 vC;
+    void main(){
+      if (vF <= 0.0) discard;
+      float dx = max(abs(vQ.x) - vL, 0.0), d2 = dx*dx + vQ.y*vQ.y, s2 = vS*vS;
+      float spread = 1.0/(1.0 + vL/(vS*1.6));
+      float core = vF*exp(-d2/(2.0*s2)), halo = vF*0.03*(s2*9.0)/(d2 + s2*9.0);
+      float I = (core + halo)*spread;
+      vec3 c = vC*I + vec3(0.35)*max(core*spread - 1.0, 0.0);
+      c = 1.0 - exp(-c*1.15);
+      gl_FragColor = vec4(c*uA, 1.0);
+    }`;
+  let G = null;
+  function gl() {
+    if (G) return G;
+    const cv = document.createElement('canvas');
+    const r = new T3.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(1); r.setClearColor(0x000000, 1);
+    const mat = new T3.RawShaderMaterial({
+      vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false,
+      blending: T3.CustomBlending, blendEquation: T3.AddEquation, blendSrc: T3.OneFactor, blendDst: T3.OneFactor,
+      uniforms: { uVP: { value: new T3.Matrix4() }, uVP0: { value: new T3.Matrix4() }, uCam: { value: new T3.Vector3() }, uRes: { value: new T3.Vector2(1, 1) }, uPx: { value: 1.3 }, uMref: { value: 9.5 }, uGam: { value: 0.55 }, uA: { value: 1 } }
+    });
+    G = { r, cv, scene: new T3.Scene(), cam: new T3.PerspectiveCamera(30, 1, 1e-3, 1e10), mat, mesh: null, cur: null, size: '' };
+    return G;
+  }
+  function geomFor(dp) {
+    const g = new T3.InstancedBufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const n = dp.stars.length, P = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 2);
+    dp.stars.forEach((t, i) => { P.set(t.p, i * 3); C.set(t.col, i * 3); M[i * 2] = t.g; M[i * 2 + 1] = t.ly; });
+    g.setAttribute('iPos', new T3.InstancedBufferAttribute(P, 3)); g.setAttribute('iCol', new T3.InstancedBufferAttribute(C, 3)); g.setAttribute('iMag', new T3.InstancedBufferAttribute(M, 2));
+    g.instanceCount = n;
+    return g;
+  }
+  function vp(g, p) {
+    const c = g.cam; c.fov = 2 * Math.atan(p.th) * R2D; c.aspect = p.asp; c.position.set(p.x, p.y, p.z); c.lookAt(p.x, p.y, p.z - 1); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    return new T3.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+  }
+  function starLayer(dp, p1, p0, W, H, U) {
+    const g = gl();
+    if (g.size !== W + 'x' + H) { g.r.setSize(W, H, false); g.size = W + 'x' + H; }
+    if (g.cur !== dp) {
+      if (g.mesh) { g.scene.remove(g.mesh); g.mesh.geometry.dispose(); }
+      g.mesh = new T3.Mesh(geomFor(dp), g.mat); g.mesh.frustumCulled = false; g.scene.add(g.mesh); g.cur = dp;
+    }
+    const u = g.mat.uniforms;
+    u.uVP0.value.copy(vp(g, p0)); u.uVP.value.copy(vp(g, p1)); u.uCam.value.set(p1.x, p1.y, p1.z);
+    u.uRes.value.set(W, H); u.uPx.value = Math.max(0.9, 1.25 * U);
+    g.r.render(g.scene, g.cam);
+    return g.cv;
+  }
+
+  /* ---------- the picture at its distance ---------- */
+  function drawPhoto(ctx, W, H, cv, core, pw, phh, sc, cx, cy) {
+    const vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    if (core && sx >= pw * 0.25 && sy >= phh * 0.25 && sx + vw <= pw * 0.75 && sy + vh <= phh * 0.75) {
+      const kx = core.width / (pw * 0.5), ky = core.height / (phh * 0.5);
+      ctx.drawImage(core, (sx - pw * 0.25) * kx, (sy - phh * 0.25) * ky, vw * kx, vh * ky, 0, 0, W, H);
+    } else {
+      const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(pw, sx + vw), by = Math.min(phh, sy + vh);
+      if (bx > ax && by > ay) ctx.drawImage(cv, ax, ay, bx - ax, by - ay, (ax - sx) * sc, (ay - sy) * sc, (bx - ax) * sc, (by - ay) * sc);
+    }
+  }
+
+  /* ---------- glow, like a camera lens sees bright light ---------- */
+  const B1 = document.createElement('canvas'), B2 = document.createElement('canvas');
+  function bloom(ctx, W, H) {
+    const a = [Math.max(2, Math.round(W / 8)), Math.max(2, Math.round(H / 8))], b = [Math.max(2, Math.round(W / 28)), Math.max(2, Math.round(H / 28))];
+    if (B1.width !== a[0] || B1.height !== a[1]) { B1.width = a[0]; B1.height = a[1]; }
+    if (B2.width !== b[0] || B2.height !== b[1]) { B2.width = b[0]; B2.height = b[1]; }
+    const c1 = B1.getContext('2d'), c2 = B2.getContext('2d');
+    c1.imageSmoothingEnabled = true; c2.imageSmoothingEnabled = true;
+    c1.globalCompositeOperation = 'copy'; c1.drawImage(ctx.canvas, 0, 0, a[0], a[1]);
+    c2.globalCompositeOperation = 'copy'; c2.drawImage(B1, 0, 0, b[0], b[1]);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.32; ctx.drawImage(B1, 0, 0, W, H);
+    ctx.globalAlpha = 0.28; ctx.drawImage(B2, 0, 0, W, H);
+    ctx.restore();
+  }
+
+  /* ---------- names of stars as we pass them ---------- */
+  function fmtLy(v) { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return (Math.round(v / p) * p).toLocaleString('en-US'); }
+  function labels(ctx, W, H, dp, p, U, font, port) {
+    const out = [];
+    dp.named.forEach(t => {
+      const ahead = p.z - t.p[2]; if (ahead <= 0) return;
+      const frac = ahead / t.ly; if (frac > 0.6 || frac < 0.015) return;
+      const sx = W / 2 + (t.p[0] - p.x) / ahead / (p.th * p.asp) * W / 2, sy = H / 2 - (t.p[1] - p.y) / ahead / p.th * H / 2;
+      if (sx < 0.1 * W || sx > 0.9 * W || sy < (port ? 0.33 : 0.12) * H || sy > (port ? 0.5 : 0.75) * H) return;
+      const dc = Math.hypot(t.p[0] - p.x, t.p[1] - p.y, ahead), mag = t.g + 5 * Math.log10(dc / t.ly);
+      const a = smooth(0.6, 0.42, frac) * smooth(0.015, 0.06, frac) * smooth(0.1, 0.16, sx / W) * smooth(0.9, 0.84, sx / W);
+      out.push({ t, sx, sy, mag, a });
+    });
+    out.sort((a, b) => a.mag - b.mag);
+    const shown = [];
+    out.forEach(o => { if (shown.length < 2 && shown.every(s => Math.abs(s.sy - o.sy) > 90 * U)) shown.push(o); });
+    shown.forEach(o => {
+      ctx.save(); ctx.globalAlpha = clamp(o.a, 0, 1);
+      const left = o.sx > W * 0.6, x0 = o.sx + (left ? -1 : 1) * 34 * U;
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 * U;
+      ctx.beginPath(); ctx.arc(o.sx, o.sy, 18 * U, 0, Math.PI * 2); ctx.stroke();
+      ctx.textAlign = left ? 'right' : 'left'; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 14 * U;
+      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; ctx.fillText('PASSING', x0, o.sy - 10 * U);
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(36 * U)}px ${font}`; ctx.fillText(o.t.name, x0, o.sy + 26 * U);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; ctx.fillText(`${fmtLy(o.t.ly)} light years from Earth`, x0, o.sy + 58 * U);
+      ctx.restore();
+    });
+  }
+
+  /* one full frame of the flight into its own canvas */
+  const F = document.createElement('canvas');
+  function frame(dp, W, H, u, dtu, j0, j1, aEnd, U, font) {
+    if (F.width !== W || F.height !== H) { F.width = W; F.height = H; }
+    const ctx = F.getContext('2d'), asp = W / H, p1 = pose(dp, u, j0, j1, aEnd, asp), p0 = pose(dp, u - dtu, j0, j1, aEnd, asp);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    drawPhoto(ctx, W, H, dp.cv, dp.core, dp.w, dp.h, p1.kpx * H / 2, p1.pcx, p1.pcy);
+    const sl = starLayer(dp, p1, p0, W, H, U);
+    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sl, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+    bloom(ctx, W, H);
+    labels(ctx, W, H, dp, p1, U, font, W < H);
+    return { cv: F, pose: p1 };
+  }
+
+  window.NDEEP = { prep, frame, pose, niceName, bpRgb, _clean: cleanCanvas };
+})();

@@ -554,7 +554,16 @@
     let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
     if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.6 * ease((u - sg.aEnd) / 0.5));
     const cx = pw / 2 + Math.sin(u * 0.37) * pw * 0.012 * q, cy = phh / 2 + Math.cos(u * 0.29) * phh * 0.012 * q;
+    const dp = ph.deep && ph.deep.ok && window.NDEEP ? ph.deep : null;
+    let dpose = null;
     ctx.save(); ctx.globalAlpha = r.a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (dp) {
+      /* the real flight: stars at their measured distances, the target on a layer at its own distance */
+      const fr = NDEEP.frame(dp, W, H, u, (1 / 60) / TL.k, j0, j1, sg.aEnd, U, FONT); dpose = fr.pose;
+      ctx.drawImage(fr.cv, 0, 0, W, H);
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.4)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    } else {
     const vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2, core = ph.core;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (core && sx >= pw * 0.25 && sy >= phh * 0.25 && sx + vw <= pw * 0.75 && sy + vh <= phh * 0.75) {
@@ -582,6 +591,7 @@
       }
       ctx.globalCompositeOperation = 'source-over';
     }
+    }
     /* flash on arrival */
     const fl = win(u, j1 - 0.12, j1 + 0.5, 0.12, 0.38); if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${(0.3 * fl).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
@@ -596,7 +606,8 @@
       ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText('EN ROUTE TO', W / 2, ty);
       ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; ctx.fillText(nameOf(r.x.tg), W / 2, ty + 58 * U);
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(26 * U)}px ${FONT}`;
-      ctx.fillText(q > 0.97 ? 'ARRIVING' : ly ? `${countLeft(ly * (1 - q))} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
+      const togo = dpose ? dpose.left : ly ? ly * (1 - q) : 0;
+      ctx.fillText(q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
       ctx.restore();
     }
     /* one fact at a time */
@@ -837,7 +848,7 @@
   async function pickCodec(W, H) {
     if (!('VideoEncoder' in window) || !('VideoFrame' in window) || !window.Mp4Muxer) return null;
     for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032', 'avc1.640033', 'avc1.4d0033']) { /* level 4.0 first, it covers 1080p and plays on older iPhones and iPads */
-      try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 10e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
+      try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 16e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
     }
     return null;
   }
@@ -865,7 +876,7 @@
       await ae.flush(); ae.close();
     }
     const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
-    enc.configure({ codec, width: W, height: H, bitrate: 10e6, framerate: fps, avc: { format: 'avc' } });
+    enc.configure({ codec, width: W, height: H, bitrate: 16e6, framerate: fps, avc: { format: 'avc' } });
     const N = Math.ceil(TL.dur * fps);
     for (let i = 0; i < N; i++) {
       if (stopFlag || err) break;
@@ -916,9 +927,11 @@
     if (playing) play();
     buildTimeline(); if (!TL.segs.length) return;
     const ac = P.music ? liveCtx() : null; /* woken inside the tap, in case the recorder needs it */
-    stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, P.music ? 'Writing the music' : 'Getting started');
+    stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, 'Placing your stars in 3D');
     let blob = null, W = 0, H = 0, withMusic = false;
     try {
+      await prepDeep((i, n) => progress(0, `Placing your stars in 3D, picture ${i} of ${n}`));
+      t0Make = performance.now(); if (P.music) progress(0, 'Writing the music');
       const mus = P.music ? await musicFor() : null;
       [W, H] = sizes('full'); const codec = await pickCodec(W, H), aud = mus ? await pickAudio() : null;
       if (codec && (aud || !mus)) { blob = await makeWC(codec, W, H, mus, aud); withMusic = !!(mus && aud); }
@@ -978,7 +991,19 @@
     changed();
   }
   function sortPhotos() { P.photos.sort((a, b) => a.t - b.t); }
+  /* the real 3D flight for each picture: its stars matched to Gaia and placed at their measured distances */
+  let deepRun = 0;
+  async function prepDeep(onStep) {
+    if (!window.NDEEP || !window.Model3D) return;
+    const items = P.photos.filter(ph => BYKEY[ph.tid]);
+    for (let i = 0; i < items.length; i++) {
+      const ph = items[i], tg = BYKEY[ph.tid];
+      try { await NDEEP.prep(ph, tg, lyOf(aboutOf(tg).dist)); } catch (e) {}
+      if (onStep) onStep(i + 1, items.length);
+    }
+  }
   function changed() {
+    const run = ++deepRun; setTimeout(() => prepDeep().then(() => { if (run === deepRun && R && !playing) poster(); }), 400);
     sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); buildPlanes(); poster(); }
   }
   /* target picker: a sheet with a tap list, so no keyboard is needed. Search only filters it. */
