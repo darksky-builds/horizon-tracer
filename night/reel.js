@@ -483,7 +483,7 @@
     if (ab.dist && !/light|ly|parsec/i.test(ab.what)) body.push(ab.dist);
     if (ab.found) body.push(ab.found);
     if (ab.fact) body.push(ab.fact);
-    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(`Magnitude ${tg.mag}.`); }
+    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 9 ? `Magnitude ${tg.mag}, an easy find in binoculars.` : `Magnitude ${tg.mag}, faint, a camera target.`); }
     const ph = x.ph, meta = [];
     if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; meta.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`, sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min of light` : `${Math.max(1, Math.round(sec / 60))} min of light`); }
     meta.push(fmtTime(ph.t, P.spot.tz));
@@ -601,7 +601,7 @@
   async function pickCodec(W, H) {
     if (!('VideoEncoder' in window) || !('VideoFrame' in window) || !window.Mp4Muxer) return null;
     for (const codec of ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.4d0028', 'avc1.42e033', 'avc1.42e028']) {
-      try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 12e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
+      try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 10e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
     }
     return null;
   }
@@ -610,7 +610,7 @@
     const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
     let err = null;
     const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
-    enc.configure({ codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } });
+    enc.configure({ codec, width: W, height: H, bitrate: 10e6, framerate: fps, avc: { format: 'avc' } });
     const N = Math.ceil(TL.dur * fps);
     for (let i = 0; i < N; i++) {
       if (stopFlag || err) break;
