@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-+9IKdvvx04sD8J6tM0TtupoMou1TN876aCsbY58qQiw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-WXFy0HDiNSDVHK3qYTqD7aKyZQmLPausIH1STLvkm2I='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sky Planner</title>
@@ -2592,7 +2592,7 @@ async function trRead(file) {
   trMsg(''); $('#trOut').hidden = true;
   let text = ''; try { text = await file.text(); } catch (e) { trMsg('Couldn\'t read that file.', true); return; }
   const { meta, pts } = parseTraceCSV(text);
-  if (pts.length < 3) { trMsg('That file has ' + pts.length + ' skyline point' + (pts.length === 1 ? '' : 's') + '. Tap at least 3 around the circle, and the more the better.', true); trShowForm(false); return; }
+  if (pts.length < 3) { trMsg(pts.length ? 'That file has only ' + pts.length + ' skyline point' + (pts.length === 1 ? '' : 's') + '. A spot needs at least 3, so trace it again or pick a fuller file.' : 'That file has no skyline points in it. Pick a skyline file exported from Sky Planner or the old tracer.', true); trShowForm(false); return; }
   TR.pts = tidyPoints(pts); TR.meta = meta; TR.mask = maskFromPoints(TR.pts);
   const g = widestGap(TR.pts), sel = $('#trTz');
   if (!sel.options.length) sel.innerHTML = tzList().map(z => '<option>' + esc(z) + '</option>').join('');
@@ -3312,6 +3312,9 @@ const TRC = (() => {
     $('#hBack').hidden = n === 1; $('#hNext').hidden = n === 2 || n === 4;
     $('#hNext').textContent = n === 3 ? 'Done tracing' : 'Next';
     $('#hStepTxt').textContent = 'Step ' + n + ' of 4';
+    if (n === 3) { const l = D.cur && D.locs[D.cur], r = l && l.redo; /* a partial re-trace starts and stops where the gap is, not at north */
+      $('#hTraceTip').textContent = r && r.from && !r.all ? 'Hold it upright at eye level and start facing ' + r.from + '. Put the red cross on a treetop and tap Save this point. Turn with your feet, not your back, and stop at ' + r.to + '. The rest of your skyline is already filled in.'
+        : 'Hold it upright at eye level and start facing north. Put the red cross on a treetop and tap Save this point. Turn with your feet, not your back, and go all the way around.'; }
     if (n === 3) { if (!S.tab3) wake(); } else if (S.tab3 !== false || was === 3) sleep();
     if (n !== 3) { $('#hStarGo').disabled = L().lat == null || !$('#hStarSel').value; $('#hStarUse').disabled = false; }
     if (n === 3 || n === 4) draw();
@@ -3617,7 +3620,7 @@ const TRC = (() => {
     D.cur = key; if (l.points.length) snap(); /* Undo on the trace step brings back what was here */
     l.spotId = sp.id; l.season = o.season || ''; l.lat = sp.lat; l.lon = sp.lon; fixDecl(l);
     l.points = keep.map(p => ({ fixed: true, az: Math.round(wrap360(p.az) * 100) / 100, alt: Math.round(p.alt * 100) / 100 }));
-    l.redo = o.all ? { from: 'north', to: 'north, all the way around' } : { from: dirName(o.from), to: dirName(o.to) };
+    l.redo = o.all ? { all: true, from: 'north', to: 'north, all the way around' } : { from: dirName(o.from), to: dirName(o.to) };
     l.dirty = true; disarm(); save();
     setTab('trace'); go(3);
     toast(o.all ? 'Trace the whole skyline again. Your saved spot stays as it is until you tap Update at the end.' : 'Trace from ' + dirName(o.from) + ' to ' + dirName(o.to) + '. The rest of your skyline is kept, and the saved spot stays as it is until you tap Update.');

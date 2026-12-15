@@ -1,5 +1,5 @@
 /* Sky Planner offline copy. Pages and data are fetched fresh when there's a signal and saved for when there isn't. */
-const V = 'sky-c1e7d6aea9', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
+const V = 'sky-8c2d1b5ba0', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
 /* Learn and Night Video are tabs of the same app. Their own owners can rename files, so read each page and save what it loads, without failing the rest. */
 const SUB = ['learn/', 'night/', 'mysky/'];
 const subFiles = async c => {
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   const fixed = /\/vendor\/|\/icons\//.test(u.pathname);
   if (fixed) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); return n; }))); return; }
   const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match(u.pathname.indexOf('/planner/') >= 0 ? 'planner/' : u.pathname.indexOf('/learn/') >= 0 ? 'learn/' : u.pathname.indexOf('/night/') >= 0 ? 'night/' : u.pathname.indexOf('/mysky/') >= 0 ? 'mysky/' : './') : undefined));
-  const net = fetch(e.request).then(n => { if (n.ok) { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); } return n; });
+  const key = e.request.mode === 'navigate' ? u.origin + u.pathname : e.request; /* one saved copy per page, not one per link like ?red=1 */
+  const net = fetch(e.request).then(n => { if (n.ok) { const c = n.clone(); caches.open(V).then(x => x.put(key, c)); } return n; });
   const slow = new Promise(ok => setTimeout(ok, 4000)).then(saved).then(r => r || net); /* a weak signal in the field: after 4 s use the saved copy */
   e.respondWith(Promise.race([net, slow]).catch(() => saved().then(r => r || Response.error())));
 });
