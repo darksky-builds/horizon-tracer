@@ -45,6 +45,7 @@
     return (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory && navigator.deviceMemory <= 2) || !!oldSafari;
   }
   let LITE = store.get('lite', null); if (LITE == null) LITE = guessLite();
+  const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); /* a phone or tablet */
 
   /* ---------- the catalog ---------- */
   let CAT = [], BY = {}, ABOUT = {}, KINDTXT = {};
@@ -208,12 +209,28 @@
     const m = /(?:^|[^A-Za-z])(?:Stacked_(\d+)_|Light_|DSO_Stacked_(\d+)_)(.+?)_(\d+(?:\.\d+)?)s_([A-Za-z0-9]+)_(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(b);
     if (m) {
       o.frames = +(m[1] || m[2]) || null; o.target = m[3]; o.exp = +m[4]; o.filter = m[5];
-      o.taken = m[6] + '-' + m[7] + '-' + m[8] + 'T' + m[9] + ':' + m[10];
+      o.taken = m[6] + '-' + m[7] + '-' + m[8] + 'T' + m[9] + ':' + m[10]; if (isNaN(new Date(o.taken + ':00Z'))) o.taken = null;
     }
     const t = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|CR|Sh2|SH2|Mel|C)[ _-]?(\d{1,4})(?![0-9])/.exec(o.target || b);
     if (t) o.guess = t[1] + ' ' + t[2];
     else if (o.target) o.guess = o.target;
     return o;
+  }
+  /* a name the phone or a photo app made up, like 84CDAF0A-BC17-... or IMG_1234, says nothing about the target.
+     Letters and numbers in it can look like a catalog number by chance, so it is not read for one */
+  const madeUpName = n => /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}/i.test(n) || /^(IMG|DSC|DSCF|PXL|Photo|image|Screenshot)[_ -]?\d/i.test(n);
+  function targetFromName(fname) {
+    const nm = parseName(fname);
+    if (!nm.target && madeUpName(String(fname || ''))) return null;
+    return findTarget(nm.guess) || findTarget(nm.target);
+  }
+  /* the words the Seestar app prints on the picture come first. Reading stops at the first piece that names a target */
+  let ocrUsers = 0;
+  async function markOf(src, w, h) {
+    const S = window.MySkySort; if (!S) return null;
+    let txt = null; try { txt = await S.readMark(src, w, h, t => S.targetsIn(t, findTarget, CAT).length > 0); } catch (e) { txt = null; }
+    if (txt == null) return null;
+    return { hits: S.targetsIn(txt, findTarget, CAT), date: S.dateIn(txt) };
   }
   function canvasBlob(c, q) { return new Promise(ok => { if (c.toBlob) c.toBlob(b => ok(b), 'image/jpeg', q); else { const d = c.toDataURL('image/jpeg', q); fetch(d).then(r => r.blob()).then(ok); } }); }
   function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
@@ -234,21 +251,25 @@
     let taken = nm.taken || null, how = taken ? 'name' : '';
     const em = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(ex.dt || ex.dt0 || '');
     if (!taken && em) { taken = em[1] + '-' + em[2] + '-' + em[3] + 'T' + em[4] + ':' + em[5]; how = 'photo'; }
-    let tg = findTarget(nm.guess) || findTarget(nm.target), by = tg ? 'name' : '', mark = '';
+    const fileT = targetFromName(file.name);
+    let tg = null, by = '', readOk = !opts.read;
     const S = window.MySkySort;
     const sg = S ? S.sig(c, c.width, c.height) : null;
     let pts = null; try { pts = window.Model3D ? Model3D.points(c, 40) : null; } catch (e) { pts = null; }
-    if (!tg && opts.read && S) {
-      try { mark = await S.readMark(c, c.width, c.height) || ''; } catch (e) { mark = ''; }
-      const hit = S.targetsIn(mark, findTarget, CAT);
-      if (hit.length === 1) { tg = hit[0]; by = 'mark'; }
-      if (!taken) { const d = S.dateIn(mark); if (d) { taken = d; how = 'mark'; } }
-      opts.hits = hit;
+    if (opts.read) {
+      const mk = await markOf(c, c.width, c.height);
+      if (mk) {
+        readOk = true;
+        if (mk.hits.length === 1) { tg = mk.hits[0]; by = 'mark'; }
+        else if (mk.hits.length > 1) { opts.hits = mk.hits; if (fileT && mk.hits.includes(fileT)) { tg = fileT; by = 'mark'; } }
+        if (!taken && mk.date) { taken = mk.date; how = 'mark'; }
+      }
     }
+    if (!tg && fileT && !opts.hits) { tg = fileT; by = 'name'; } /* no printed name could be read: the file name, when it is a real one */
     c.width = 0;
     return {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), fname: file.name, size: file.size,
-      tid: tg ? tg.id : null, by, guess: nm.guess || (opts.hits && opts.hits.length ? opts.hits.map(x => x.id).join(' or ') : ''), taken, how,
+      tid: tg ? tg.id : null, by, guess: opts.hits && opts.hits.length ? opts.hits.map(x => x.id).join(' or ') : (madeUpName(file.name) ? '' : nm.guess || ''), hits: opts.hits && opts.hits.length ? opts.hits.map(x => x.id) : null, idv: readOk ? NAMES_V : 0, taken, how,
       frames: nm.frames || null, exp: nm.exp || null, filter: nm.filter || '',
       w: Math.round(W * sc), h: Math.round(H * sc), rot: 0, added: new Date().toISOString(), sig: sg, pts, sha: opts.sha || null,
       full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer()
@@ -263,7 +284,7 @@
     return g;
   }
   let MINE = {};
-  const nightOf = s => { if (!s) return null; const d = new Date(s + ':00Z'); if (+s.slice(11, 13) < 12) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+  const nightOf = s => { if (!s) return null; const d = new Date(s + ':00Z'); if (isNaN(d)) return null; if (+s.slice(11, 13) < 12) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
   /* ---------- paths ---------- */
   const TIERS = [
@@ -428,7 +449,8 @@
     let renderer;
     try { renderer = new T.WebGLRenderer({ antialias: !LITE, alpha: false, powerPreference: LITE ? 'low-power' : 'high-performance' }); }
     catch (e) { const d = document.createElement('div'); d.className = 'nogl'; d.id = 'flat'; host.insertBefore(d, host.firstChild); return false; }
-    renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    const prMax = LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2), prKept = +store.get('pr', 0);
+    renderer.setPixelRatio(prKept > 0 && prKept < prMax ? prKept : prMax);
     renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
     host.insertBefore(renderer.domElement, host.firstChild);
     const vig = document.createElement('div'); vig.className = 'vig'; host.insertBefore(vig, renderer.domElement.nextSibling);
@@ -481,7 +503,7 @@
   function buildGalaxy() {
     let seed = 20261215; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const gauss = () => { let u = 0, v = 0; while (u === 0) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-    const N = LITE ? 18000 : 70000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N);
+    const N = LITE ? 18000 : COARSE ? 40000 : 70000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N);
     const k = Math.tan(12 * D2R), r0 = 13000, th0 = Math.log(22600 / r0) / k, ph0 = Math.PI - th0; /* one arm passes inside the Sun at about 22,600 ly */
     const bar = 27 * D2R, CX = SUN_GC;
     for (let i = 0; i < N; i++) {
@@ -508,7 +530,7 @@
     const mat = new T.ShaderMaterial({
       uniforms: { uScale: { value: 800 }, uA: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
       vertexShader: 'attribute float sz; varying vec3 vC; varying float vF; uniform float uScale; void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mv; float d=-mv.z; vF=smoothstep(600.0,5000.0,d); gl_PointSize=clamp(sz*uScale/max(d,1.0),0.6,' + (LITE ? '5.0' : '7.0') + '); }',
-      fragmentShader: 'varying vec3 vC; varying float vF; uniform float uA; void main(){ vec2 d=gl_PointCoord-0.5; float a=exp(-dot(d,d)*14.0)*vF*uA*' + (LITE ? '0.42' : '0.3') + '; gl_FragColor=vec4(vC*a,1.0); }'
+      fragmentShader: 'varying vec3 vC; varying float vF; uniform float uA; void main(){ vec2 d=gl_PointCoord-0.5; float a=exp(-dot(d,d)*14.0)*vF*uA*' + (LITE ? '0.42' : COARSE ? '0.4' : '0.3') + '; gl_FragColor=vec4(vC*a,1.0); }'
     });
     R.galaxy = new T.Points(g, mat); R.galaxy.frustumCulled = false; R.scene.add(R.galaxy);
     const core = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: 0xffd89a, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }));
@@ -624,6 +646,7 @@
     o.plane.matrix.copy(o.basis).scale(new T.Vector3(wly, hly, 1)).setPosition(t.pos);
     const big = Math.max(wly, hly); o.halo.forEach(sp => { sp.position.copy(t.pos).addScaledVector(sp.userData.off, big); sp.scale.setScalar(big * sp.userData.k); });
     if (o.bigFor && o.bigFor !== p.id) unloadBig(t.id);
+    R.ver = (R.ver || 0) + 1;
   }
   function removeTarget(id) {
     const o = R && R.objs[id]; if (!o) return;
@@ -640,7 +663,7 @@
       if (LITE && Math.max(img.width, img.height) > 1024) { const s = 1024 / Math.max(img.width, img.height), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
       const tx = new T.Texture(src); tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true;
       if (!R.objs[o.t.id]) { tx.dispose(); return; }
-      o.big = tx; o.bigFor = o.p.id; o.plane.material.uniforms.map.value = tx; R.big.set(o.t.id, performance.now());
+      o.big = tx; o.bigFor = o.p.id; o.plane.material.uniforms.map.value = tx; R.big.set(o.t.id, performance.now()); R.ver = (R.ver || 0) + 1;
       const cap = LITE ? 4 : 10;
       if (R.big.size > cap) { const old = [...R.big.entries()].filter(x => x[0] !== o.t.id && !(R.objs[x[0]] && R.objs[x[0]].hpx > 45)).sort((a, b) => a[1] - b[1]).slice(0, R.big.size - cap); old.forEach(x => unloadBig(x[0])); }
     } finally { R.loading = false; }
@@ -691,14 +714,19 @@
     cam.rT = cam.r;
     if (k >= 1) { cam.fly = null; if (f.done) f.done(); }
   }
-  function viewTarget(t, fill) {
+  /* tapping one of your targets: fly there, then its facts open on their own */
+  function visit(t) {
+    peek(t);
+    viewTarget(t, null, () => { if (sel.id === t.id && !sheetOpen()) openTarget(t.id); });
+  }
+  function viewTarget(t, fill, after) {
     if (!R) return;
     const o = R && R.objs[t.id];
     const hsz = o ? Math.max(o.size.w / (R.camera.aspect || 1), o.size.h) : t.dist.mid * 0.05;
     const r = hsz / 2 / Math.tan(55 * D2R / 2) / (fill || 0.62);
     const a = angOf(t.dir.clone().negate());
     const close = cam.F.distanceTo(t.pos) < hsz && Math.abs(Math.log(cam.r / r)) < 1.2;
-    flyTo(t.pos, r, a.yaw, a.pitch, close ? 1500 : 0, () => { if (sel.id === t.id) showCap(t); });
+    flyTo(t.pos, r, a.yaw, a.pitch, close ? 1500 : 0, () => { if (sel.id === t.id) showCap(t); if (after) after(); });
     if (close && cam.fly) cam.fly.peak = r * 4; /* already there: pull back and swoop in so the tap always shows a flight */
   }
   function zoomTo(z, done) {
@@ -738,20 +766,14 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (document.hidden) return;
     if (EARTH && EARTH.on) { EARTH.frame(now, dt); return; }
-    /* while a panel is open and nothing moves, keep the last picture on screen instead of drawing it again.
-       This stops the twinkle behind panels and saves battery on older iPads */
-    const still = sheetOpen() && !cam.fly && !drag.on && Math.abs(cam.vy) + Math.abs(cam.vp) < 1e-3 && Math.abs(Math.log(cam.rT / cam.r)) < 1e-4;
-    if (still && R.frozen && !dirty) return;
-    R.frozen = false;
     stepFly(now);
     if (!cam.fly && !drag.on) {
       if (Math.abs(cam.vy) + Math.abs(cam.vp) > 1e-3) { /* a flick keeps turning and slows down, like a globe */
         cam.yaw += cam.vy * dt; cam.pitch = clamp(cam.pitch + cam.vp * dt, -1.52, 1.52);
-        const k = Math.exp(-dt * 2.8); cam.vy *= k; cam.vp *= k; dirty = true;
+        const k = Math.exp(-dt * 4.5); cam.vy *= k; cam.vp *= k; dirty = true;
       }
       const lr = Math.log(cam.r), lt = Math.log(cam.rT);
       if (Math.abs(lt - lr) > 1e-4) { cam.r = Math.exp(lr + (lt - lr) * (1 - Math.exp(-dt * 9))); dirty = true; }
-      if (now - cam.idle > 9000 && !sheetOpen() && !sel.id) cam.yaw += dt * 0.03; /* a slow drift keeps the space alive */
     }
     const c = R.camera, dir = camDir(cam.yaw, cam.pitch);
     const fov = 55 + (cam.fly ? cam.fly.kick * Math.sin(Math.PI * clamp((now - cam.fly.t0) / cam.fly.dur, 0, 1)) : 0); /* the view widens as you speed up */
@@ -764,17 +786,33 @@
     let rollT = 0; const so = sel.id && R.objs[sel.id];
     if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
     else if (EARTH && EARTH.px > 40) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = EARTH_N; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); } /* close to Earth, its north pole is up */
-    let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); cam.roll += dr * Math.min(1, dt * 3);
+    let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); if (Math.abs(dr) < 2e-4) cam.roll = rollT; else cam.roll += dr * Math.min(1, dt * 3);
     if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
+    /* draw only when something changed. Nothing moving means nothing to draw, so a still screen costs almost nothing,
+       the panels stay quick and an older iPad stays cool. A slow refresh once a second catches anything missed */
+    const q = c.quaternion, P0 = c.position;
+    const sig = P0.x + ',' + P0.y + ',' + P0.z + ',' + q.x + ',' + q.y + ',' + q.z + ',' + q.w + ',' + R.fov + ',' + R.w + 'x' + R.h + ',' + sel.id + ',' + R.ver + ',' + R.scene.children.length + ',' + R.big.size;
+    const active = sig !== R.sig || dirty || !!cam.fly || drag.on || Math.abs((R.fk || 0) - (R.fkGoal || 0)) > 2e-3;
+    R.sig = sig;
+    if (active) R.tail = 3; else if (R.tail > 0) R.tail--; else if (now - (R.drawn || 0) < 1000) return;
+    R.drawn = now;
+    /* when moving stays slow on this device, draw fewer pixels. The choice is kept for next time */
+    if (active) {
+      R.slow = (R.slow || 0) * 0.95 + (dt > 0.034 ? 0.05 : 0);
+      if (R.slow > 0.6 && now - (R.prT || 0) > 4000) {
+        const pr = R.renderer.getPixelRatio(), floor = LITE ? 0.75 : 1;
+        if (pr > floor + 0.01) { const np = Math.max(floor, Math.round((pr - 0.25) * 4) / 4); R.renderer.setPixelRatio(np); resize(); store.set('pr', np); R.slow = 0; R.prT = now; }
+      }
+    }
     c.near = Math.max(cam.r * 0.002, 1e-14); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
     R.bgCam.quaternion.copy(c.quaternion);
     const camD = c.position.length();
     /* how much one of your pictures fills the view. As it grows, the Milky Way sketch, the motion specks and the
        far stars fade back, so nothing streaks across your picture */
     c.getWorldDirection(V); let fk = 0;
-    Object.values(R.objs).forEach(o => { if (!o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
+    Object.values(R.objs).forEach(o => { if (!o.size || !o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
     if (EARTH && EARTH.px > 30) { PJ.copy(EARTH.pos).sub(c.position); if (PJ.dot(V) > 0) fk = Math.max(fk, smooth(30, 160, EARTH.px)); } /* Earth up close calms the band too */
-    R.fk = lerp(R.fk || 0, fk, 1 - Math.exp(-dt * 4));
+    R.fkGoal = fk; R.fk = lerp(R.fk || 0, fk, 1 - Math.exp(-dt * 4)); if (Math.abs(R.fk - fk) < 2e-3) R.fk = fk;
     const calm = 1 - R.fk * 0.94;
     if (R.stars) R.stars.material.uniforms.uA.value = (1 - smooth(3000, 40000, camD)) * (1 - R.fk * 0.55);
     R.galaxy.material.uniforms.uA.value = (1 - smooth(4e6, 6e7, camD) * 0.85) * calm;
@@ -785,12 +823,13 @@
     let want = null, nb = 0;
     const capB = LITE ? 4 : 10;
     Object.values(R.objs).forEach(o => {
+      if (!o.size || !o.thumb) return; /* still being set up */
       const d = c.position.distanceTo(o.t.pos), hpx = o.size.h / d * R.px, isSel = sel.id === o.t.id;
       const big = smooth(70, 150, hpx), tA = 1 - smooth(110, 190, hpx);
       const hid = behindEarth(o.t.pos, c); o.hid = hid;
       o.thumb.material.opacity = tA * (1 - hid); o.thumb.visible = o.thumb.material.opacity > 0.01;
       const ts = (isSel ? 54 : 44) * (LITE ? 0.9 : 1); o.thumb.scale.setScalar(ts * pxScale);
-      o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big) * (1 - hid);
+      o.glow.scale.setScalar(ts * 2.1 * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big) * (1 - hid); o.glow.visible = o.glow.material.opacity > 0.01;
       o.plane.visible = big > 0.01 && !!o.big; o.plane.material.uniforms.op.value = big;
       if (hpx > 45 && !o.big && (!want || hpx > want.h)) want = { o, h: hpx };
       if (o.big) { R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id)); if (hpx > 45) nb++; }
@@ -799,16 +838,16 @@
     if (want && !R.loading && nb < capB) loadBig(want.o); /* never swap out a picture you can see for another one, which made pictures blink */
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
     /* the thin orange line from the Sun (you) to the picture you picked shows its distance from far out. It fades as you arrive */
-    if (sel.id && R.objs[sel.id]) { const so2 = R.objs[sel.id], ta = 0.5 * (1 - smooth(30, 110, so2.hpx)); R.thread.geometry.setFromPoints([new T.Vector3(), so2.t.pos]); R.thread.material.opacity = ta; R.thread.visible = ta > 0.01; } else R.thread.visible = false;
+    if (sel.id && R.objs[sel.id]) { const so2 = R.objs[sel.id], ta = 0.5 * (1 - smooth(30, 110, so2.hpx)); const tp = R.thread.geometry.attributes.position; if (tp.getX(1) !== so2.t.pos.x || tp.getY(1) !== so2.t.pos.y || tp.getZ(1) !== so2.t.pos.z) { tp.setXYZ(1, so2.t.pos.x, so2.t.pos.y, so2.t.pos.z); tp.needsUpdate = true; } R.thread.material.opacity = ta; R.thread.visible = ta > 0.01; } else R.thread.visible = false;
     for (const o of Object.values(R.objs)) { /* the haze shows as you come in and thins once you're inside it */
+      if (!o.halo || o.hpx == null) continue;
       const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.085 : 0.05);
       o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
     }
     if (EARTH) EARTH.spaceFrame(now, c, pxScale, cam.r);
     if (R.dust) { stepDust(c, dt); const dk = calm * smooth(1e-4, 1e-2, cam.r); if (dk < 0.999) R.dust.uni.uW.value = R.dust.uni.uW.value.map(w => w * dk); }
     R.renderer.clear(); R.renderer.render(R.bg, R.bgCam); if (R.dust) R.renderer.render(R.dust.sc, R.dust.cam); R.renderer.render(R.scene, c);
-    if (now - (R.lastLab || 0) > (LITE ? 60 : 30) || dirty) { R.lastLab = now; dirty = false; drawLabels(camD); }
-    if (still) R.frozen = true;
+    if (dirty || !active || now - (R.lastLab || 0) > (LITE ? 66 : 40)) { R.lastLab = now; dirty = false; drawLabels(camD); }
   }
   function drawLabels(camD) {
     const out = [], boxes = [];
@@ -862,16 +901,12 @@
         if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) drag.moved = true;
         if (!drag.moved) return;
         const k = 2.9 / Math.max(320, Math.min(R.w, R.h)); /* one full screen drag turns you about 170 degrees */
-        cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k, -1.52, 1.52);
+        const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll), ux = dx * cr + dy * sr, uy = -dx * sr + dy * cr; /* the view may be turned so north is up: the sky still follows your finger */
+        cam.yaw -= ux * k; cam.pitch = clamp(cam.pitch + uy * k, -1.52, 1.52);
         const now = performance.now(); drag.hist.push({ t: now, yaw: cam.yaw, pitch: cam.pitch }); if (drag.hist.length > 8) drag.hist.shift();
       } else if (drag.pts.size === 2) {
         const m = midOf();
         if (drag.pinch > 0) { cam.r = cam.rT = clamp(cam.r * drag.pinch / Math.max(1, m.d), minR(), 2e9); }
-        if (drag.mid) { /* two fingers moving together slide the view */
-          const s = 2 * cam.r * Math.tan(R.camera.fov * D2R / 2) / R.h, el = R.camera.matrixWorld.elements;
-          V.set(el[0], el[1], el[2]); cam.F.addScaledVector(V, -(m.x - drag.mid.x) * s);
-          V.set(el[4], el[5], el[6]); cam.F.addScaledVector(V, (m.y - drag.mid.y) * s);
-        }
         drag.pinch = m.d; drag.mid = m;
       }
       cam.idle = performance.now(); dirty = true;
@@ -910,7 +945,7 @@
     }
     if (!best && EARTH && cam.r > 3e-4) { const h = screenOf(new T.Vector3()); if (h && Math.hypot(h.x - x, h.y - y) < 30 && !sheetOpen()) { if (sel.id) unpeek(); zoomTo('earth'); return; } }
     if (!best) { if (sheetOpen()) closeSheet(); else if (sel.id) unpeek(); return; }
-    if (best.ghost) openGhost(best.t); else { peek(best.t); viewTarget(best.t); }
+    if (best.ghost) openGhost(best.t); else if (sel.id === best.t.id && !cam.fly) openTarget(best.t.id); else visit(best.t);
   }
 
   /* ---------- sheets ---------- */
@@ -944,7 +979,7 @@
   }
   function hop(step) {
     const tr = tour(), i = tr.findIndex(x => x.id === sel.id), t = tr[i + step]; if (!t) return;
-    closeSheet(); peek(t); viewTarget(t);
+    closeSheet(); visit(t);
   }
   /* arriving: the name and how long its light traveled, then it fades */
   let capT = 0;
@@ -1252,14 +1287,15 @@
     let i = 0, skipped = 0, bad = 0; const added = [];
     const tick = () => new Promise(r => setTimeout(r, 0));
     /* 1. read each picture once: its file name, an exact fingerprint for repeats, a look fingerprint and its brightest stars */
+    ocrUsers++;
     for (const f of files) {
-      busy('Reading ' + (i + 1) + ' of ' + files.length, i / files.length * 0.5); i++;
+      busy('Reading the name on picture ' + (i + 1) + ' of ' + files.length, i / files.length * 0.8); i++;
       if (known.has(f.name + '|' + f.size)) { skipped++; continue; }
       const buf = await f.arrayBuffer().catch(() => null), h = buf && S ? await S.sha(buf) : null;
       if (h && shas.has(h)) { skipped++; continue; }
-      let p = null; try { p = await readFile(f, { buf, sha: h }); } catch (e) { p = null; }
+      let p = null; try { p = await readFile(f, { buf, sha: h, read: true }); } catch (e) { p = null; }
       if (!p) { bad++; continue; }
-      try { await DB.put(p); } catch (e) { busy(null); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
+      try { await DB.put(p); } catch (e) { ocrUsers--; busy(null); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
       PICS.push(p); added.push(p); known.add(f.name + '|' + f.size); if (h) shas.add(h);
     }
     /* 2. group by stars. A picture whose stars line up with another's shows the same patch of sky,
@@ -1270,29 +1306,18 @@
     const all = () => Object.values(groupsT).concat(loose);
     const unk = added.filter(p => !p.tid);
     for (let j = 0; j < unk.length; j++) {
-      const p = unk[j]; busy('Matching stars, ' + (j + 1) + ' of ' + unk.length, 0.5 + j / unk.length * 0.2); await tick();
+      const p = unk[j]; busy('Matching stars, ' + (j + 1) + ' of ' + unk.length, 0.8 + j / unk.length * 0.2); await tick();
       let home = null;
       if (M3 && S && p.pts && p.pts.length >= 10) {
-        const cand = all().filter(g => g.reps.length).map(g => [g, Math.max(...g.reps.map(o => S.alike(p.sig, o.sig)))]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        /* when the printed words named two targets, only those two are tried */
+        const cand = all().filter(g => g.reps.length && (!p.hits || (g.tid && p.hits.includes(g.tid)))).map(g => [g, Math.max(...g.reps.map(o => S.alike(p.sig, o.sig)))]).sort((a, b) => b[1] - a[1]).slice(0, 8);
         for (const [g] of cand) { const o = g.reps.find(o => M3.sameStars(p.pts, o.pts)); if (o) { home = g; p.like = o.id; break; } }
       }
       if (home) { home.m.push(p); if (home.reps.length < 3) home.reps.push(p); }
       else loose.push({ tid: null, m: [p], reps: p.pts && p.pts.length >= 10 ? [p] : [] });
     }
     Object.values(groupsT).forEach(g => g.m.forEach(p => { if (!p.tid) { p.tid = g.tid; p.by = 'look'; } }));
-    /* 3. groups nobody has named yet: read the words the Seestar app prints, on one picture after another, until one says */
-    const nameless = loose.filter(g => !g.tid);
-    let k = 0;
-    for (const g of nameless) {
-      k++;
-      for (const p of g.m.slice(0, 3)) {
-        busy('Reading the printed words, group ' + k + ' of ' + nameless.length, 0.7 + k / nameless.length * 0.3); await tick();
-        const hit = await readWords(p);
-        if (hit.length === 1) { g.tid = hit[0].id; g.m.forEach(o => { o.tid = g.tid; o.by = o === p ? 'mark' : 'look'; if (o !== p) o.like = p.id; }); break; }
-        if (hit.length > 1) p.guess = hit.map(x => x.id).join(' or ');
-      }
-    }
-    if (S) S.done();
+    ocrUsers--; if (S && !ocrUsers) S.done();
     for (const p of added) await DB.put(p);
     busy(null);
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
@@ -1310,46 +1335,51 @@
     if (pending.length || lastSort.look.length) openMatch();
     else if (newT.length) { const t = BY[norm(newT[newT.length - 1])]; if (t.pos && R) { peek(t); viewTarget(t); } else if (t.pos) openTarget(t.id); }
   }
-  /* the words printed on a saved picture, read on this device */
+  /* the words printed on a saved picture, read on this device. null when the reader could not start */
   async function readWords(p) {
-    const S = window.MySkySort; if (!S) return [];
     const u = urlOf(p, 'full'), img = await loadImg(u); if (!img) return [];
-    let txt = ''; try { txt = await S.readMark(img, img.naturalWidth, img.naturalHeight) || ''; } catch (e) { txt = ''; }
-    const hit = S.targetsIn(txt, findTarget, CAT);
-    if (!p.taken) { const d = S.dateIn(txt); if (d) { p.taken = d; p.how = 'mark'; } }
-    return hit;
+    const mk = await markOf(img, img.naturalWidth, img.naturalHeight); if (!mk) return null;
+    if (!p.taken && mk.date) { p.taken = mk.date; p.how = 'mark'; }
+    return mk.hits;
   }
   let starGroups = [];
   let lastSort = null;
-  /* names are read more carefully now: Caldwell numbers like C 34 count, and only capital catalog letters do.
-     Pictures sorted under the older rules are read again once. Anything you picked yourself stays as you set it. */
-  const NAMES_V = 2;
+  /* Version 3: the name printed on the picture comes first. Every picture you didn't name yourself is read once more,
+     quietly, one at a time, and filed under what its printed words say. Names a phone made up, like 84CDAF0A-BC17,
+     are no longer read for a catalog number. Anything you picked yourself stays as you set it. */
+  const NAMES_V = 3;
+  let checking = false;
   async function recheckNames() {
-    const old = PICS.filter(p => (p.idv || 0) < NAMES_V);
+    if (checking) return;
+    const old = PICS.filter(p => (p.idv || 0) < NAMES_V && p.by !== 'you' && !p.nt);
+    PICS.forEach(p => { if ((p.idv || 0) < NAMES_V && (p.by === 'you' || p.nt)) { p.idv = NAMES_V; DB.put(p).catch(() => {}); } });
     if (!old.length) return;
+    checking = true; ocrUsers++;
     const moved = [], unsure = [];
+    let n = 0;
     for (const p of old) {
-      if (p.by === 'you' || !p.tid) { p.idv = NAMES_V; continue; }
-      const nm = parseName(p.fname); let t = findTarget(nm.guess) || findTarget(nm.target), by = 'name';
-      if (!t && p.by === 'mark') {
-        let hit = []; try { hit = await readWords(p); } catch (e) { hit = null; }
-        if (hit === null) continue; /* the reader didn't start; try again next time */
-        if (hit.length === 1) { t = hit[0]; by = 'mark'; }
-        else { p.guess = hit.map(x => x.id).join(' or '); unsure.push(p); }
+      n++; if (!PICS.includes(p)) continue;
+      busy('Checking the printed name on picture ' + n + ' of ' + old.length, n / old.length);
+      let hit; try { hit = await readWords(p); } catch (e) { hit = null; }
+      if (hit === null) break; /* the reader didn't start; try again next time */
+      let t = null;
+      if (hit.length === 1) t = hit[0];
+      else if (hit.length > 1) { const cur = p.tid && BY[norm(p.tid)]; if (cur && hit.includes(cur)) t = cur; else { p.guess = hit.map(x => x.id).join(' or '); p.hits = hit.map(x => x.id); } }
+      if (t) { if (t.id !== p.tid) { moved.push([p, p.tid]); p.tid = t.id; p.m3d = null; } p.by = 'mark'; }
+      else if (hit.length > 1 || (p.by === 'name' && !targetFromName(p.fname))) { /* two names, or a name read from a made-up file name: ask */
+        if (p.tid) unsure.push(p); p.tid = null; p.by = ''; p.m3d = null;
       }
-      if (t && t.id !== p.tid) { moved.push([p, p.tid]); p.tid = t.id; p.by = by; p.m3d = null; }
-      if (unsure.includes(p)) { p.tid = null; p.by = ''; p.m3d = null; }
       p.idv = NAMES_V;
+      try { await DB.put(p); } catch (e) {}
     }
-    /* pictures matched by their stars to one that moved follow it */
-    PICS.forEach(p => { if (p.by === 'look' && p.like) { const o = PICS.find(x => x.id === p.like); if (o && o.tid !== p.tid) { moved.push([p, p.tid]); p.tid = o.tid; p.m3d = null; } } });
-    if (window.MySkySort) window.MySkySort.done();
-    for (const p of old) { try { await DB.put(p); } catch (e) {} }
+    busy(null);
+    ocrUsers--; if (window.MySkySort && !ocrUsers) window.MySkySort.done();
+    checking = false;
     if (!moved.length && !unsure.length) return;
     await sync(false);
     if (moved.length) {
       const t = BY[norm(moved[0][0].tid)], f = BY[norm(moved[0][1])];
-      toast(moved.length === 1 ? 'I read your picture again. It is ' + label(t) + ', not ' + (f ? label(f) : 'what I said before') + '. Moved it.' : moved.length + ' pictures were filed under the wrong target. Moved them to the right ones.', 6000);
+      toast(moved.length === 1 ? 'I read the name printed on your picture. It is ' + label(t) + (f ? ', not ' + label(f) : '') + '. Moved it.' : 'I read the names printed on your pictures and moved ' + moved.length + ' of them to the right targets.', 6000);
       if (moved.length === 1 && t && t.pos && R && !sheetOpen()) { peek(t); viewTarget(t); }
     }
     if (unsure.length) { pending = unsure; starGroups = []; openMatch(); }

@@ -66,29 +66,36 @@
     if (broken) return null; if (worker) return worker;
     if (!loading) loading = (async () => {
       if (!window.Tesseract) await loadScript(BASE + 'ocr/tesseract.min.js');
-      return Tesseract.createWorker('eng', 1, {
+      const w = await Tesseract.createWorker('eng', 1, {
         workerPath: BASE + 'ocr/worker.min.js', corePath: BASE + 'ocr/tesseract-core-lstm.wasm.js',
         langPath: BASE + 'ocr', gzip: true, workerBlobURL: false
       });
+      try { await w.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} /* scattered words, as printed on a picture */
+      return w;
     })().then(w => (worker = w)).catch(() => { broken = true; return null; });
     return loading;
   }
-  /* strips along the bottom and top, made dark text on white, larger, so the small print reads well */
-  function strip(src, w, h, top) {
-    const sh = Math.round(h * (top ? 0.10 : 0.16)), y0 = top ? 0 : h - sh, sc = Math.min(3, Math.max(1, 90 / sh));
-    const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(sh * sc);
-    const g = c.getContext('2d'); g.drawImage(src, 0, y0, w, sh, 0, 0, c.width, c.height);
+  /* pieces of the picture where the Seestar app prints its words, made dark text on white and larger, so the small print reads well.
+     The target name sits at the bottom right, the scope's name at the bottom left, so the bottom right is read first */
+  const PIECES = [[0.5, 0.84, 0.5, 0.16], [0, 0.84, 1, 0.16], [0, 0.84, 0.55, 0.16], [0, 0, 1, 0.10], [0.5, 0, 0.5, 0.10]];
+  function piece(src, w, h, f) {
+    const x0 = Math.round(w * f[0]), y0 = Math.round(h * f[1]), pw = Math.round(w * f[2]), ph = Math.round(h * f[3]);
+    const sc = Math.min(3, Math.max(1, 170 / ph));
+    const c = document.createElement('canvas'); c.width = Math.round(pw * sc); c.height = Math.round(ph * sc);
+    const g = c.getContext('2d'); g.drawImage(src, x0, y0, pw, ph, 0, 0, c.width, c.height);
     const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const v = 255 - Math.max(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v > 150 ? 255 : v < 90 ? 0 : v; }
     g.putImageData(im, 0, 0); return c;
   }
-  async function readMark(src, w, h) {
+  /* reads piece after piece until enough(text) says a name was found, so most pictures need one read */
+  async function readMark(src, w, h, enough) {
     const wk = await ready(); if (!wk) return null;
     let text = '';
-    for (const top of [false, true]) {
-      const c = strip(src, w, h, top);
+    for (const f of PIECES) {
+      const c = piece(src, w, h, f);
       try { const r = await wk.recognize(c); text += ' ' + (r && r.data && r.data.text || ''); } catch (e) {}
       c.width = 0;
+      if (enough && enough(text)) break;
     }
     return text.replace(/\s+/g, ' ').trim();
   }

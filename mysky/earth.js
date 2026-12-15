@@ -459,7 +459,7 @@
     if (newest) { const aa = S.altaz(S.toWorld(f, newest.o.t.ra, newest.o.t.dec)); if (aa.alt > 12) goal = { az: aa.az, alt: Math.min(aa.alt, 70) }; }
     D.az = goal.az; D.alt = 89; D.fov = 95;
     D.anim = { t0: performance.now(), dur: 2400, a: { alt: 89, fov: 95, az: goal.az }, b: { alt: goal.alt, fov: 65, az: goal.az } };
-    D.on = true; IN.vaz = IN.valt = 0;
+    D.on = true; D.sig = null; IN.vaz = IN.valt = 0;
     $('earthUi').hidden = false;
     return true;
   }
@@ -520,8 +520,13 @@
     G.ground.material.opacity = D.ground ? 1 : lerp(G.ground.material.opacity, 0, 0.2); G.ground.visible = G.ground.material.opacity > 0.01;
     if (!D.ground && G.ground.material.opacity < 0.02) G.ground.visible = false;
     G.hz.visible = true;
+    /* draw only when the view changed, and once a second for the turning sky, so a still screen costs almost nothing */
+    const q = cam.quaternion, sig = q.x + ',' + q.y + ',' + q.z + ',' + q.w + ',' + cam.fov + ',' + w + 'x' + h + ',' + Math.round(D.ms / 1000) + ',' + G.ground.material.opacity.toFixed(3) + ',' + G.pics.length + ',' + (D.ver || 0);
+    const changed = sig !== D.sig;
+    if (changed) D.tail = 2; else if (D.tail > 0) D.tail--; else if (now - (D.drawn || 0) < 1000) return;
+    D.sig = sig; D.drawn = now;
     C.renderer.clear(); C.renderer.render(G.scene, cam);
-    if (now - lastLab > 33) { lastLab = now; drawLabels(); }
+    if (now - lastLab > 33 || !changed) { lastLab = now; drawLabels(); }
     if (D.fdirty && now - (D.tt || 0) > 30000) { D.tt = now; D.fdirty = false; }
   }
 
