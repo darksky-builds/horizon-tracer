@@ -478,10 +478,12 @@
         st.lines = 0.12 * (1 - clamp((u - 1.8) / 1.2, 0, 1));
         st.marks.push({ d, a: win(u, 1.8, 2.8, 0.05, 0.5), tg: x.tg, big: false });
         /* the ride in: the picture takes over the screen and we fly toward its middle */
-        if (u > 3.0) st.ride = { x, sg, u, a: clamp((u - 3.0) / 0.45, 0, 1) };
+        if (u > 3.0) st.ride = { x, sg, u, a: ease(clamp((u - 3.0) / 0.7, 0, 1)) };
         if (u > sg.jEnd) st.card = { x, a: win(u, sg.jEnd + 0.15, sg.aEnd, 0.45, 0.35), u };
       }
-      st.black = Math.max(si > 0 ? 1 - clamp(u / 0.28, 0, 1) : 0, clamp((u - (sg.len - 0.3)) / 0.3, 0, 1));
+      /* soft fades between targets, and a short dip at the cut from the wide view to the telescope view, so nothing jumps */
+      const dip = 1 - clamp(Math.abs(u - 1.8) / 0.24, 0, 1);
+      st.black = Math.max(si > 0 ? 1 - ease(clamp(u / 0.45, 0, 1)) : 0, ease(clamp((u - (sg.len - 0.45)) / 0.45, 0, 1)), dip * dip * (3 - 2 * dip));
     } else {
       const u = (t - (TL.dur - TL.outro)) / k, last = segs[segs.length - 1].x;
       ms = lerp(last.ph.t, TL.end, ease(u / 6.5));
@@ -813,7 +815,21 @@
     const v = P.fmt === 'v';
     if (kind === 'full') return v ? [1080, 1920] : [1920, 1080];
     if (kind === 'rec') return v ? [720, 1280] : [1280, 720];
-    return v ? [540, 960] : [960, 540];
+    const q = PERF.scale[PERF.lv];
+    return v ? [Math.round(540 * q / 2) * 2, Math.round(960 * q / 2) * 2] : [Math.round(960 * q / 2) * 2, Math.round(540 * q / 2) * 2];
+  }
+  /* how hard this device can push the preview. Starts at full size and steps down when frames run slow, and the
+     step is kept for next time, so an older iPad settles on a size it can play smoothly */
+  const PERF = { scale: [1, 0.8, 0.64, 0.5], lv: clamp(+store.get('perf', 0) || 0, 0, 3) };
+  window.NV_PERF = PERF;
+  function perfMeter() {
+    let last = 0, ema = 0, n = 0;
+    return now => {
+      if (last) { const dt = now - last; ema = n ? ema * 0.9 + dt * 0.1 : dt; n++; }
+      last = now;
+      if (n > 40 && ema > 30 && PERF.lv < 3) { PERF.lv++; store.set('perf', PERF.lv); n = 0; ema = 0; return true; }
+      return false;
+    };
   }
   function fitScreen() {
     const [w, h] = sizes('prev'); out.width = w; out.height = h;
@@ -821,6 +837,25 @@
     if (!('aspectRatio' in sc.style)) sc.style.height = (sc.clientWidth * h / w) + 'px';
   }
   let playing = null;
+  function stopPreview() {
+    if (!playing) return;
+    cancelAnimationFrame(playing.raf); if (playing.src) { try { playing.src.stop(); } catch (e) {} }
+    playing = null; const pb = $('play'); pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview');
+  }
+  /* silence everything: the preview, its music and the finished film. Runs when you leave the screen, switch tabs,
+     lock the phone or move to another step */
+  function hush() {
+    const was = !!playing; stopPreview();
+    const v = $('vid'); if (v && !v.paused) { try { v.pause(); } catch (e) {} }
+    if (was && R) poster();
+  }
+  function offScreen() {
+    if (document.hidden) return true;
+    try { const fe = window.frameElement; if (fe && !fe.getClientRects().length) return true; } catch (e) {}
+    return false;
+  }
+  let watchT = 0;
+  function watchOff(on) { clearInterval(watchT); watchT = on ? setInterval(() => { if (offScreen()) hush(); }, 600) : 0; }
   function poster() {
     if (!R || !P.spot) return; buildTimeline(); fitScreen();
     const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
@@ -830,16 +865,21 @@
   }
   function play() {
     const pb = $('play');
-    const stopSound = () => { if (playing && playing.src) { try { playing.src.stop(); } catch (e) {} } };
-    if (playing) { cancelAnimationFrame(playing.raf); stopSound(); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; }
+    if (playing) { stopPreview(); watchOff(false); poster(); return; }
+    const v = $('vid'); if (v && !v.paused) { try { v.pause(); } catch (e) {} }
     buildTimeline(); if (!TL.segs.length) return; fitScreen(); const ac = P.music ? liveCtx() : null; const t0 = performance.now(); pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
-    const me = playing = { raf: 0, src: null };
+    const me = playing = { raf: 0, src: null }, meter = perfMeter(); watchOff(true);
     if (ac) musicFor().then(buf => {
       if (!buf || playing !== me) return;
       const off = (performance.now() - t0) / 1000; if (off >= buf.duration) return;
       const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(0, off); me.src = src;
     });
-    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { stopSound(); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; } renderFrame(t, out); me.raf = requestAnimationFrame(step); };
+    const step = now => {
+      if (playing !== me) return;
+      const t = (performance.now() - t0) / 1000; if (t > TL.dur) { stopPreview(); watchOff(false); poster(); return; }
+      if (meter(now)) fitScreen();
+      renderFrame(t, out); me.raf = requestAnimationFrame(step);
+    };
     me.raf = requestAnimationFrame(step);
   }
 
@@ -918,10 +958,24 @@
     if (stopFlag) return null;
     return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
   }
+  /* devices without a video encoder (iPad and iPhone on iOS 15) record the film as it plays, so the size has to be
+     one this device can draw 30 times a second, or the file comes out choppy. Time a few frames of the busiest part
+     and step down until it keeps up */
+  async function recSize() {
+    const base = sizes('rec'), sg = TL.segs[0], ts = sg ? [sg.a + (sg.jEnd * 0.6) * TL.k, sg.a + 1.0 * TL.k] : [3];
+    for (const q of [1, 0.8, 0.66, 0.54]) {
+      const W = Math.round(base[0] * q / 2) * 2, H = Math.round(base[1] * q / 2) * 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      renderFrame(ts[0], cv); await new Promise(r => setTimeout(r, 0));
+      let worst = 0;
+      for (const t0 of ts) { const a = performance.now(); for (let i = 0; i < 4; i++) renderFrame(t0 + i / 30, cv); worst = Math.max(worst, (performance.now() - a) / 4); await new Promise(r => setTimeout(r, 0)); }
+      if (worst < 30 || q === 0.54) return [W, H];
+    }
+    return base;
+  }
   function shortDay(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
   let t0Make = 0;
   function left(k) { if (k < 0.04) return 'Getting started'; const s = (performance.now() - t0Make) / 1000 * (1 - k) / k; return s < 8 ? 'Almost done' : `About ${s < 60 ? Math.ceil(s / 5) * 5 + ' seconds' : Math.ceil(s / 60) + ' minute' + (s > 60 ? 's' : '')} left`; }
-  function go(n) { ['s1', 's2', 's3'].forEach((id, i) => { $(id).hidden = i !== n - 1; }); window.scrollTo(0, 0); }
+  function go(n) { hush(); watchOff(false); ['s1', 's2', 's3'].forEach((id, i) => { $(id).hidden = i !== n - 1; }); window.scrollTo(0, 0); }
   function progress(k, msg) { $('bar').style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; if (msg) $('busyMsg').textContent = msg; }
   async function make() {
     if (playing) play();
@@ -935,7 +989,7 @@
       const mus = P.music ? await musicFor() : null;
       [W, H] = sizes('full'); const codec = await pickCodec(W, H), aud = mus ? await pickAudio() : null;
       if (codec && (aud || !mus)) { blob = await makeWC(codec, W, H, mus, aud); withMusic = !!(mus && aud); }
-      else if (window.MediaRecorder && out.captureStream) { [W, H] = sizes('rec'); blob = await makeRec(W, H, mus, ac); withMusic = !!mus; }
+      else if (window.MediaRecorder && out.captureStream) { progress(0, 'Checking how fast this device draws'); [W, H] = await recSize(); blob = await makeRec(W, H, mus, ac); withMusic = !!mus; }
       else if (codec) { blob = await makeWC(codec, W, H, null, null); }
       if (!blob && !stopFlag) throw new Error('This browser can\'t make video files.');
     } catch (e) {
@@ -1152,6 +1206,10 @@
     const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
     $('vidPlay').onclick = () => { go(2); play(); };
     const mu = $('musicOn'); if (mu) { mu.checked = !!P.music; mu.onchange = () => { P.music = mu.checked; store.set('music', P.music); }; }
+    document.addEventListener('visibilitychange', () => { if (offScreen()) hush(); });
+    window.addEventListener('pagehide', hush); window.addEventListener('blur', () => setTimeout(() => { if (offScreen()) hush(); }, 50));
+    window.addEventListener('resize', () => { if (offScreen()) hush(); });
+    const vid = $('vid'); vid.addEventListener('play', () => watchOff(true)); vid.addEventListener('pause', () => { if (!playing) watchOff(false); }); vid.addEventListener('ended', () => { if (!playing) watchOff(false); });
     $('play').onclick = play; $('make').onclick = make; $('stop').onclick = () => { stopFlag = true; }; $('save').onclick = saveVid;
   }
   function fail(m) { $('ov').textContent = m; $('ov').hidden = false; const e = $('err'); e.textContent = m; e.hidden = false; }

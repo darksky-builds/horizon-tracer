@@ -29,7 +29,7 @@
 
   /* ---------- take nearer stars out of the picture so they don't show twice ---------- */
   let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  function cleanCanvas(src, pts, kx, ky, ox, oy, rMax0) {
+  async function cleanCanvas(src, pts, kx, ky, ox, oy, rMax0) {
     const w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0);
     let img; try { img = x.getImageData(0, 0, w, h); } catch (e) { return { cv: src, n: 0 }; }
@@ -39,14 +39,17 @@
     const smp = (X, Y, ch) => { let s = 0, q = 0; const X0 = Math.round(X), Y0 = Math.round(Y); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X2 = X0 + i, Y2 = Y0 + j; if (X2 < 0 || Y2 < 0 || X2 >= w || Y2 >= h) continue; s += d[(Y2 * w + X2) * 4 + ch]; q++; } return q ? s / q : 0; };
     let n = 0; seed = 7;
     const prof = new Float32Array(rMax + 1), ring = new Float32Array(48);
-    pts.forEach(p => {
+    /* a few stars at a time, then hand the screen back, so taps and scrolling stay smooth on older iPads */
+    let tY = performance.now();
+    for (const p of pts) {
+      if (performance.now() - tY > 12) { await new Promise(r => setTimeout(r, 0)); tY = performance.now(); }
       const cx = (p.x - ox) * kx, cy = (p.y - oy) * ky;
-      if (cx < -2 || cy < -2 || cx > w + 2 || cy > h + 2) return;
+      if (cx < -2 || cy < -2 || cx > w + 2 || cy > h + 2) continue;
       for (let r = 0; r <= rMax; r++) { let s = 0; const na = r === 0 ? 1 : 24; for (let a = 0; a < na; a++) { const t = a / na * 2 * Math.PI; s += lum(at(cx + Math.cos(t) * r, cy + Math.sin(t) * r)); } prof[r] = s / na; }
       for (let a = 0; a < 48; a++) { const t = a / 48 * 2 * Math.PI; ring[a] = lum(at(cx + Math.cos(t) * rMax, cy + Math.sin(t) * rMax)); }
       const rs = Array.from(ring).sort((a, b) => a - b), bg = rs[24], sd = Math.max(1.5, (rs[36] - rs[12]) / 1.35);
       const peak = Math.max(prof[0], prof[1]);
-      if (peak - bg < Math.max(8, 3.5 * sd)) return; /* nothing star-like here, leave the picture alone */
+      if (peak - bg < Math.max(8, 3.5 * sd)) continue; /* nothing star-like here, leave the picture alone */
       let r = 1; const lim = bg + Math.max(0.04 * (peak - bg), 1.2 * sd);
       while (r < rMax - 3 && prof[r] > lim) r++;
       const Rf = Math.min(rMax - 2, r * 1.3 + 1.5 * k), Rs = Rf + 1.5, feather = Math.max(1.2, 1.5 * k);
@@ -67,7 +70,7 @@
         for (let ch = 0; ch < 3; ch++) { const v = sm[ch][ia] * wA + sm[ch][ib] * wB + nz; d[i + ch] = lerp(d[i + ch], v, bl); }
       }
       n++;
-    });
+    }
     x.putImageData(img, 0, 0);
     return { cv: c, n };
   }
@@ -90,9 +93,9 @@
       });
       const inPic = stars.filter(t => t.x > -6 && t.y > -6 && t.x < w + 6 && t.y < h + 6 && t.g < 15).sort((a, b) => a.g - b.g);
       const rMax = 0.025 * Math.max(w, h);
-      const cl = cleanCanvas(ph.cv, inPic, 1, 1, 0, 0, rMax);
+      const cl = await cleanCanvas(ph.cv, inPic, 1, 1, 0, 0, rMax);
       let core = null;
-      if (ph.core) { const kx = ph.core.width / (w * 0.5), ky = ph.core.height / (h * 0.5); core = cleanCanvas(ph.core, inPic, kx, ky, w * 0.25, h * 0.25, rMax).cv; }
+      if (ph.core) { const kx = ph.core.width / (w * 0.5), ky = ph.core.height / (h * 0.5); core = (await cleanCanvas(ph.core, inPic, kx, ky, w * 0.25, h * 0.25, rMax)).cv; }
       const thw = w / 2 * s, thh = h / 2 * s;
       const inView = stars.filter(t => Math.abs(t.X) < thw && Math.abs(t.Y) < thh);
       const near = inView.length ? inView.reduce((a, t) => Math.min(a, t.ly), Infinity) : 50;
@@ -296,7 +299,7 @@
     edges(ctx, W, H, dp, p1);
     const sl = starLayer(dp, p1, p0, W, H, U);
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sl, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
-    bloom(ctx, W, H);
+    if (!(window.NV_PERF && window.NV_PERF.lv >= 2 && W <= 560)) bloom(ctx, W, H); /* the slowest preview level skips the glow; the saved film always has it */
     labels(ctx, W, H, dp, p1, U, font, W < H, u, j0, j1, aEnd);
     return { cv: F, pose: p1 };
   }
