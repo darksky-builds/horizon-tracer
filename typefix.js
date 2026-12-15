@@ -33,6 +33,7 @@ function typeFix(win) {
     '.tfpad .tfh{display:block;text-align:center;font:400 12px/1.3 -apple-system,system-ui,sans-serif;color:#9aa;margin:0 0 2px}' +
     '.tfabc{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483000;min-width:56px;min-height:44px;border-radius:22px;border:1px solid #444;background:#2a2d35;color:#f1f1f1;font:600 15px -apple-system,system-ui,sans-serif;padding:0 14px}' +
     '.tfred.tfpad,.tfred.tfabc{background:#120000;border-color:#400}.tfred button,.tfred.tfabc{background:#2a0000!important;color:#f33!important}.tfred .tfh{color:#c22}' +
+    '.sheet{padding-bottom:var(--tfpad,0px)!important}' +
     '.tfnudge{outline:3px solid #3a6df0!important;outline-offset:2px}';
   (d.head || d.documentElement).appendChild(css);
 
@@ -110,6 +111,7 @@ function typeFix(win) {
     const r = red(); pad.classList.toggle('tfred', r); abc.classList.toggle('tfred', r);
     pad.hidden = !on; if (on) abc.hidden = true;
     d.body.style.paddingBottom = on ? pad.offsetHeight + 'px' : '';
+    d.documentElement.style.setProperty('--tfpad', on ? pad.offsetHeight + 'px' : '0px'); /* sheets sit above the keys */
     if (on && cur) { try { const pr = pad.getBoundingClientRect(), fr = cur.getBoundingClientRect(); if (fr.bottom > pr.top - 8) cur.scrollIntoView({ block: 'center' }); } catch (e) {} }
   }
   d.addEventListener('focusin', e => {

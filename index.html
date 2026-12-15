@@ -599,6 +599,15 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .asrc ul{margin:6px 0 0;padding-left:18px;color:var(--faint);font-size:13.5px;line-height:1.5}.asrc li{margin:.35em 0}
 .pflockbody{font-size:17px}.pflockbody .alead{font-size:20px}.pflockbody .afact b{font-size:20px}.pflockbody .afx{font-size:17px}
 
+/* the app's own name box and yes or no box */
+.asksheet{align-items:center;padding:12px;z-index:30}
+.asksheet .askin{border-bottom:1px solid var(--line2);border-radius:12px;max-width:460px}
+.askin h2{font-size:18px;margin:0 0 6px}
+.askin .fine{margin:0 0 10px}
+.askq{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2,#14161b);color:inherit;box-sizing:border-box}
+.askrow{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.askrow button{min-height:44px;min-width:96px}
+
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
 :root.red .dpic img{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.55)}
@@ -2604,6 +2613,48 @@ const WMM = (() => {
   return { decl, valid: ms => { const y = decYear(ms == null ? Date.now() : ms); return y >= 2025 && y < 2030; } };
 })();
 const getPS = () => S;
+/* ---------- the app's own name box and yes or no box ----------
+   Safari's built in prompt and confirm boxes can show a cursor with no keyboard on older iPads,
+   and nothing in the page can help them. These live in the page, so the shared typing fix and its backup keys work here.
+   ASK.text opens and focuses its box inside the tap that called it, which is what lets the keyboard open. */
+const ASK = (() => {
+  let cur = null;
+  function close(v) { if (!cur) return; const c = cur; cur = null; c.el.remove(); c.done(v); if (c.back && c.back.focus) try { c.back.focus({ preventScroll: true }); } catch (e) {} }
+  function open(o) {
+    if (cur) close(o.text ? null : false);
+    const el = document.createElement('div'); el.className = 'sheet asksheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    const box = document.createElement('div'); box.className = 'sheetin askin';
+    const h = document.createElement('h2'); h.id = 'askH' + Date.now(); h.textContent = o.title; el.setAttribute('aria-labelledby', h.id); box.appendChild(h);
+    if (o.note) { const p = document.createElement('p'); p.className = 'fine'; p.textContent = o.note; box.appendChild(p); }
+    let inp = null;
+    if (o.text) {
+      inp = document.createElement('input'); inp.type = 'text'; inp.className = 'askq'; inp.value = o.value || ''; inp.maxLength = o.max || 40;
+      inp.setAttribute('aria-labelledby', h.id); inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'words'); inp.setAttribute('enterkeyhint', 'done');
+      if (o.placeholder) inp.placeholder = o.placeholder;
+      box.appendChild(inp);
+    }
+    const row = document.createElement('div'); row.className = 'askrow';
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = o.no || 'Cancel';
+    const yes = document.createElement('button'); yes.type = 'button'; yes.textContent = o.yes || 'OK'; yes.className = o.danger ? 'danger' : 'pri';
+    row.appendChild(no); row.appendChild(yes); box.appendChild(row); el.appendChild(box);
+    const back = document.activeElement;
+    const p = new Promise(res => { cur = { el, done: res, back }; });
+    const ok = () => close(inp ? inp.value : true);
+    no.onclick = () => close(inp ? null : false);
+    yes.onclick = ok;
+    el.addEventListener('click', e => { if (e.target === el) close(inp ? null : false); });
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(inp ? null : false); } else if (e.key === 'Enter' && inp && e.target === inp) { e.preventDefault(); ok(); } });
+    document.body.appendChild(el);
+    /* focus now, inside the tap, so the keyboard is allowed to open */
+    if (inp) { inp.focus(); try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} } else yes.focus({ preventScroll: true });
+    return p;
+  }
+  return {
+    text: (title, value, o) => open(Object.assign({ text: true, title, value, yes: 'Save' }, o || {})),
+    yes: (title, o) => open(Object.assign({ title }, o || {})),
+    close: () => close(null)
+  };
+})();
 /* ---------- Trace tab: camera, compass and gyro, saved straight into your spots ----------
    Trace sessions keep the old tracer's storage key, so points traced before the merge show up here. */
 const TRC = (() => {
@@ -2764,9 +2815,9 @@ const TRC = (() => {
   }
   function delPoint(i) { snap(); L().points.splice(i, 1); changed(); }
   function undo() { const u = L().undo; if (!u.length) return; L().points = JSON.parse(u.pop()); changed(); toast('Undone'); }
-  function clearAll() {
+  async function clearAll() {
     const n = L().points.length; if (!n) return;
-    if (!confirm('Delete all ' + n + ' points for ' + D.cur + '? Undo can bring them back.')) return;
+    if (!await ASK.yes('Delete all ' + n + ' points for ' + D.cur + '?', { note: 'Undo can bring them back.', yes: 'Delete all', danger: true })) return;
     snap(); L().points = []; changed(); toast('All points deleted. Undo brings them back.');
   }
   function sortedTrue() { return L().points.map((p, i) => ({ az: trueAz(p), alt: corr(p), i })).sort((a, b) => a.az - b.az); }
@@ -2920,7 +2971,7 @@ const TRC = (() => {
     let id = l.spotId && SPOTS.some(s => s.id === l.spotId && s.mine) ? l.spotId : null;
     if (!id) {
       const same = SPOTS.find(s => s.mine && s.name.toLowerCase() === D.cur.toLowerCase());
-      if (same && !confirm('You already have a spot called ' + same.name + '. Replace it with this trace?')) { msg('Rename this trace to keep both.', true); return; }
+      if (same && !await ASK.yes('Replace your spot ' + same.name + ' with this trace?', { note: 'You already have a spot with this name.', yes: 'Replace' })) { msg('Rename this trace to keep both.', true); return; }
       id = same ? same.id : 't' + Date.now().toString(36);
     }
     const old = SPOTS.find(s => s.id === id);
@@ -2959,9 +3010,9 @@ const TRC = (() => {
     $('#hHeld').onchange = e => { L().held = e.target.value; if (L().held === 'kneel') { L().footD = null; disarm(); } changed(); };
     $('#hSave').onclick = saveSpot;
     $('#hLocSel').onchange = e => { if (has(D.locs, e.target.value)) { D.cur = e.target.value; disarm(); save(); render(); } };
-    $('#hLocNew').onclick = () => { const n = cleanName(prompt('Name for the new trace', 'Dark site')); if (!n) return; if (!has(D.locs, n)) { D.locs[n] = mkLoc(); D.locs[n].dist = L().dist; } D.cur = n; disarm(); save(); render(); };
-    $('#hLocRen').onclick = () => { const n = cleanName(prompt('New name', D.cur)); if (!n || n === D.cur) return; if (has(D.locs, n)) { toast('There is already a trace called ' + n); return; } D.locs[n] = L(); delete D.locs[D.cur]; D.cur = n; L().dirty = !!L().points.length; save(); render(); };
-    $('#hLocDel').onclick = () => { if (Object.keys(D.locs).length < 2) return; if (!confirm('Delete the trace ' + D.cur + ' and its ' + L().points.length + ' points? A spot you already saved from it stays.')) return; delete D.locs[D.cur]; D.cur = Object.keys(D.locs)[0]; disarm(); save(); render(); };
+    $('#hLocNew').onclick = async () => { const n = cleanName(await ASK.text('Name the new trace', '', { placeholder: 'Dark site', note: 'Use a place name, like Backyard or Cherry Springs.' })); if (!n) return; if (!has(D.locs, n)) { D.locs[n] = mkLoc(); D.locs[n].dist = L().dist; } D.cur = n; disarm(); save(); render(); };
+    $('#hLocRen').onclick = async () => { const n = cleanName(await ASK.text('Rename this trace', D.cur)); if (!n || n === D.cur) return; if (has(D.locs, n)) { toast('There is already a trace called ' + n); return; } D.locs[n] = L(); delete D.locs[D.cur]; D.cur = n; L().dirty = !!L().points.length; save(); render(); };
+    $('#hLocDel').onclick = async () => { if (Object.keys(D.locs).length < 2) return; if (!await ASK.yes('Delete the trace ' + D.cur + ' and its ' + L().points.length + ' points?', { note: 'A spot you already saved from it stays.', yes: 'Delete', danger: true })) return; delete D.locs[D.cur]; D.cur = Object.keys(D.locs)[0]; disarm(); save(); render(); };
     $('#hDecl').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) < 60) { L().decl = v; L().declHand = true; applyCals(); changed(); } else render(); };
     $('#hDeclAuto').onclick = () => { L().declHand = false; fixDecl(L()); applyCals(); changed(); };
     $('#hOff').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) <= 180) { L().off = v; L().cals = []; changed(); northMsg('Correction set by hand to ' + v + '°.', false, true); } else render(); };
@@ -4432,6 +4483,7 @@ function typeFix(win) {
     '.tfpad .tfh{display:block;text-align:center;font:400 12px/1.3 -apple-system,system-ui,sans-serif;color:#9aa;margin:0 0 2px}' +
     '.tfabc{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483000;min-width:56px;min-height:44px;border-radius:22px;border:1px solid #444;background:#2a2d35;color:#f1f1f1;font:600 15px -apple-system,system-ui,sans-serif;padding:0 14px}' +
     '.tfred.tfpad,.tfred.tfabc{background:#120000;border-color:#400}.tfred button,.tfred.tfabc{background:#2a0000!important;color:#f33!important}.tfred .tfh{color:#c22}' +
+    '.sheet{padding-bottom:var(--tfpad,0px)!important}' +
     '.tfnudge{outline:3px solid #3a6df0!important;outline-offset:2px}';
   (d.head || d.documentElement).appendChild(css);
 
@@ -4509,6 +4561,7 @@ function typeFix(win) {
     const r = red(); pad.classList.toggle('tfred', r); abc.classList.toggle('tfred', r);
     pad.hidden = !on; if (on) abc.hidden = true;
     d.body.style.paddingBottom = on ? pad.offsetHeight + 'px' : '';
+    d.documentElement.style.setProperty('--tfpad', on ? pad.offsetHeight + 'px' : '0px'); /* sheets sit above the keys */
     if (on && cur) { try { const pr = pad.getBoundingClientRect(), fr = cur.getBoundingClientRect(); if (fr.bottom > pr.top - 8) cur.scrollIntoView({ block: 'center' }); } catch (e) {} }
   }
   d.addEventListener('focusin', e => {
