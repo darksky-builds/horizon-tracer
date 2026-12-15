@@ -363,7 +363,7 @@
     const host = $('stage');
     let renderer;
     try { renderer = new T.WebGLRenderer({ antialias: !LITE, alpha: false, powerPreference: LITE ? 'low-power' : 'high-performance' }); }
-    catch (e) { host.insertAdjacentHTML('afterbegin', '<div class="nogl">This device could not start the 3D view. Your pictures are still saved here.</div>'); return false; }
+    catch (e) { const d = document.createElement('div'); d.className = 'nogl'; d.id = 'flat'; host.insertBefore(d, host.firstChild); return false; }
     renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
     host.insertBefore(renderer.domElement, host.firstChild);
@@ -558,6 +558,7 @@
     if (k >= 1) cam.fly = null;
   }
   function viewTarget(t) {
+    if (!R) return;
     const o = R && R.objs[t.id];
     const hsz = o ? Math.max(o.size.w / (R.camera.aspect || 1), o.size.h) : t.dist.mid * 0.05;
     const r = hsz / 2 / Math.tan(R.camera.fov * D2R / 2) / 0.62;
@@ -815,6 +816,15 @@
     openSheet('Match ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's'), h, 'match');
   }
 
+  /* when the 3D view can't start, your sky still shows as a list, nearest first */
+  function drawFlat() {
+    const el = $('flat'); if (!el) return;
+    const ids = Object.keys(MINE).map(id => BY[norm(id)]).sort((a, b) => (a.dist ? a.dist.mid : 1e12) - (b.dist ? b.dist.mid : 1e12));
+    let h = '<p>This device couldn\'t start the 3D view, so your sky shows as a list, nearest first.</p>';
+    if (ids.length) h += '<div class="flat">' + ids.map(t => `<button type="button" data-flat="${esc(t.id)}"><img class="thumb" src="${urlOf(MINE[t.id][0], 'thumb')}" alt=""><b>${esc(label(t))}</b><span>${t.dist ? lyShort(t.dist.mid) : ''}</span></button>`).join('') + '</div>';
+    el.innerHTML = h; el.classList.toggle('has', !!ids.length);
+  }
+
   /* ---------- small UI bits ---------- */
   let toastT = 0;
   function toast(s, ms) { const el = $('toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms || 2800); }
@@ -871,9 +881,11 @@
     store.set('badges', got);
     if (celebrateNew) {
       if (ri > before && ri > 0) celebrate({ name: RANKS[ri][1], how: 'You reached a new rank with ' + Object.keys(MINE).length + ' targets in your sky.', icon: 'spark', rank: true });
-      fresh.forEach(id => celebrate(BADGES.find(b => b.id === id)));
+      if (fresh.length > 2) celebrate({ name: fresh.length + ' new badges', how: fresh.map(id => BADGES.find(b => b.id === id).name).join(', '), icon: 'spark' });
+      else fresh.forEach(id => celebrate(BADGES.find(b => b.id === id)));
     }
     store.set('rank', ri);
+    drawFlat();
     if (Object.keys(got).length > store.get('seen', 0)) $('badgeDot').hidden = false;
     dirty = true;
   }
@@ -943,6 +955,7 @@
     $('rankBtn').addEventListener('click', () => openBadges());
     $('moreBtn').addEventListener('click', openMore);
     $('shClose').addEventListener('click', closeSheet);
+    $('stage').addEventListener('click', e => { const b = e.target.closest('[data-flat]'); if (b) openTarget(b.dataset.flat); });
     $('shBody').addEventListener('click', async e => {
       const q = s => e.target.closest(s), body = $('shBody');
       let b;

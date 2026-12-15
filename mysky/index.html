@@ -199,7 +199,12 @@ ul.x li{margin:.25em 0}
 .dlg .acts button{flex:1 1 100px}
 .busy{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:24;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;min-width:220px;text-align:center}
 .busy .prog{margin:8px 0 0}
-.nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--dim)}
+.nogl{position:absolute;inset:0;padding:190px 16px 110px;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center;color:var(--dim);font-size:14px}
+.nogl:not(.has){display:flex;align-items:center;justify-content:center;padding-top:120px}
+.flat{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin-top:12px}
+.flat button{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 6px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit}
+.flat .thumb{width:64px;height:64px;border-radius:50%;object-fit:cover}
+.flat b{font-size:13px}.flat span{font-size:11px;color:var(--dim)}
 .tip{position:absolute;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px;color:var(--dim);white-space:nowrap;pointer-events:none;transition:opacity .6s}
 .in-app .tip{bottom:80px}
 </style>
@@ -253,6 +258,6 @@ ul.x li{margin:.25em 0}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
