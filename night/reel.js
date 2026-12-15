@@ -156,7 +156,7 @@
       fragmentShader: `uniform vec3 uSun; uniform vec3 uMoon; uniform float uMoonI; uniform mat3 uInv; uniform vec3 uGN; uniform vec3 uGC; varying vec3 vDir; ${NOISE}
         void main(){
           vec3 d = normalize(vDir); float h = d.y, hp = max(h, 0.0);
-          vec3 c = mix(vec3(0.030,0.036,0.052), vec3(0.004,0.007,0.016), pow(hp, 0.42));
+          vec3 c = mix(vec3(0.075,0.085,0.115), vec3(0.012,0.017,0.034), pow(hp, 0.45));
           float tw = smoothstep(-0.31, -0.02, uSun.y);
           vec2 sd = normalize(uSun.xz + vec2(1e-5)); float az = dot(normalize(d.xz + vec2(1e-5)), sd);
           float glow = pow(max(az, 0.0), 3.0) * exp(-hp*5.0);
@@ -170,7 +170,7 @@
           float band = exp(-b*b/0.020) * (0.35 + 0.9*n) * (0.65 + 1.5*core);
           float lane = smoothstep(0.004, 0.05, abs(b + 0.035*(n2 - 0.5) - 0.01*core));
           float dark = (1.0 - tw) * (1.0 - 0.75*uMoonI*mu);
-          c += dark * band * mix(0.30, 1.0, lane) * vec3(0.050,0.050,0.058) * smoothstep(0.0, 0.2, h);
+          c += dark * band * mix(0.30, 1.0, lane) * vec3(0.085,0.083,0.092) * smoothstep(0.0, 0.2, h);
           gl_FragColor = vec4(c, 1.0);
         }`
     }));
@@ -191,8 +191,8 @@
           float am = 1.0/max(h, 0.035); float ext = exp(-0.16*(min(am, 28.0) - 1.0));
           float b = pow(10.0, -0.4*(mag - 1.0));
           float tw = 1.0 + 0.10*sin(uTime*6.3 + position.x*0.37 + position.z*0.21)*(0.4 + 0.6*(1.0 - h));
-          gl_PointSize = uPx*uZoom*clamp(1.5 + 3.0*sqrt(b), 1.4, 8.0);
-          vA = clamp(0.30 + 1.2*b, 0.0, 1.0)*ext*smoothstep(-0.004, 0.02, h)*tw; vCol = col;
+          gl_PointSize = uPx*uZoom*clamp(2.2 + 3.6*sqrt(b), 2.0, 10.0);
+          vA = clamp(0.55 + 1.4*b, 0.0, 1.0)*ext*smoothstep(-0.004, 0.02, h)*tw; vCol = col;
           gl_Position = projectionMatrix*viewMatrix*wp; }`,
       fragmentShader: `uniform float uAlpha; varying vec3 vCol; varying float vA;
         void main(){ vec2 p = gl_PointCoord*2.0 - 1.0; float r = dot(p,p); if (r > 1.0) discard;
@@ -215,12 +215,12 @@
     });
     const moon = new T3.Mesh(new T3.SphereGeometry(RS * Math.tan(0.26 * D2R), 32, 16), moonMat); scene.add(moon);
     /* ground */
-    const ground = new T3.Mesh(new T3.CircleGeometry(1400, 96), new T3.MeshLambertMaterial({ color: 0x101317 }));
+    const ground = new T3.Mesh(new T3.CircleGeometry(1400, 96), new T3.MeshLambertMaterial({ color: 0x1b2026 }));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
     const pad = new T3.Mesh(new T3.CircleGeometry(4, 48), new T3.MeshLambertMaterial({ color: 0x1a1e23, transparent: true, opacity: 0.55 }));
     pad.rotation.x = -Math.PI / 2; pad.position.y = 0.002; scene.add(pad);
     /* lights */
-    const hemi = new T3.HemisphereLight(0x5a6a8e, 0x0c0d10, 0.9); scene.add(hemi);
+    const hemi = new T3.HemisphereLight(0x7184b0, 0x15171c, 1.25); scene.add(hemi);
     const moonLight = new T3.DirectionalLight(0xc8d6ff, 0); scene.add(moonLight);
     const lamp = new T3.PointLight(0xff3020, 1.4, 3.2, 2); scene.add(lamp);
     const me = buildMe(), scope = buildScope();
@@ -330,13 +330,13 @@
   function lookQ(pos, dir, up) { _m.lookAt(pos, pos.clone().add(dir), up); return new T3.Quaternion().setFromRotationMatrix(_m); }
   function vfov(hdeg, asp) { return 2 * Math.atan(Math.tan(hdeg / 2 * D2R) / asp) * R2D; }
   function shotWide(d, asp) {
+    /* low angle behind the figure, looking up past him toward the target */
     const dh = horizDir(d), right = dh.clone().cross(UP).normalize(), alt = Math.asin(clamp(d.y, -1, 1)) * R2D;
-    const vf = asp < 1 ? 74 : 52;
-    const pos = dh.clone().multiplyScalar(-5.2).add(right.clone().multiplyScalar(1.5)).add(new T3.Vector3(0, 1.9, 0));
-    let aim = clamp(alt * 0.5, 10, 48); aim = Math.max(aim, alt - (vf / 2 - 9)); aim = Math.min(aim, 55);
+    const port = asp < 1, vf = port ? 76 : 58, back = port ? 2.3 : 2.0;
+    const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? 0.35 : 0.9)).add(new T3.Vector3(0, 0.35, 0));
+    let aim = Math.max(16, alt - (vf / 2 - 13)); aim = Math.min(aim, port ? 52 : 60);
     const az = Math.atan2(dh.x, -dh.z), look = new T3.Vector3(Math.cos(aim * D2R) * Math.sin(az), Math.sin(aim * D2R), -Math.cos(aim * D2R) * Math.cos(az));
-    const tgtPt = new T3.Vector3(0, 1.0, 0).add(look.clone().multiplyScalar(30));
-    return { pos, q: lookQ(pos, tgtPt.sub(pos).normalize(), UP), fov: vf };
+    return { pos, q: lookQ(pos, look, UP), fov: vf };
   }
   function shoulderPos(d) { const dh = horizDir(d), right = dh.clone().cross(UP).normalize(); return HEAD.clone().add(dh.clone().multiplyScalar(-0.95)).add(right.multiplyScalar(-0.4)).add(new T3.Vector3(0, 0.14, 0)); }
   function shotClose(f, d, pl, asp) {
@@ -441,13 +441,13 @@
     R.moonMat.uniforms.uSun.value.set(sun.v[0], sun.v[1], sun.v[2]);
     const mUp = clamp(mo.v[1] * 6, 0, 1);
     R.moonLight.position.set(mo.v[0], mo.v[1], mo.v[2]); R.moonLight.intensity = 0.55 * mo.illum * mUp;
-    R.hemi.intensity = 0.75 + 0.35 * mo.illum * mUp;
+    R.hemi.intensity = 1.25 + 0.4 * mo.illum * mUp;
     R.lineMat.opacity = st.lines;
     R.planes.forEach((pl, i) => { if (pl) pl.mesh.material.uniforms.uA.value = st.photoA[i] || 0; });
     applyPose(st);
     /* camera */
     const cam = R.cam; cam.aspect = asp; cam.fov = st.shot.fov; cam.position.copy(st.shot.pos); cam.quaternion.copy(st.shot.q); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const px = Math.min(W, H) / 720; R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
+    const px = Math.max(1, Math.min(W, H) / 560); R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
     R.starMat.uniforms.uZoom.value = 1 + 0.5 * clamp((20 - st.shot.fov) / 15, 0, 1);
     R.renderer.render(R.scene, cam);
     ctx.drawImage(R.gl, 0, 0, W, H);
