@@ -1,5 +1,5 @@
 /* Sky Planner offline copy. Pages and data are fetched fresh when there's a signal and saved for when there isn't. */
-const V = 'sky-3b445501d0', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
+const V = 'sky-5491ecf827', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
 /* Learn and Night Video are tabs of the same app. Their own owners can rename files, so read each page and save what it loads, without failing the rest. */
 const SUB = ['learn/', 'night/', 'mysky/'];
 const subFiles = async c => {

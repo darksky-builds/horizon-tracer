@@ -4859,8 +4859,9 @@ const EMB = (() => {
     const f = fr(t), w = f && f.contentWindow, H = w && w.__hush; if (!H || H.on) return;
     H.on = true;
     try { w.document.querySelectorAll('audio,video').forEach(m => H.media.add(m)); } catch (e) {}
-    H.was = [...H.media].filter(m => { try { return !m.paused && !m.ended; } catch (e) { return false; } });
-    H.was.forEach(m => { try { m.pause(); } catch (e) {} });
+    const on = [...H.media].filter(m => { try { return !m.paused; } catch (e) { return false; } });
+    H.was = on.filter(m => !m.ended || m.loop); /* a track that already finished stays finished */
+    on.forEach(m => { try { m.pause(); } catch (e) {} });
     H.sus = [...H.ctx].filter(c => c.state === 'running');
     H.sus.forEach(c => { try { c.suspend(); } catch (e) {} });
     try { w.speechSynthesis && w.speechSynthesis.cancel(); } catch (e) {}
