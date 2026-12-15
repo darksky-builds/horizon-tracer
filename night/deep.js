@@ -238,18 +238,20 @@
       let st = null, best = null;
       for (let u = j0 + 0.6; u <= j1; u += step) {
         const o = scr(t, pose(dp, u, j0, j1, aEnd, W / H), W, H);
-        const ok = o && o.frac < 0.6 && o.frac > 0.03 && o.sx > 0.1 * W && o.sx < 0.9 * W && o.sy > 0.36 * H && o.sy < 0.9 * H;
+        const ok = o && o.frac < 0.75 && o.frac > 0.03 && o.sx > 0.07 * W && o.sx < 0.93 * W && o.sy > 0.2 * H && o.sy < 0.9 * H;
         if (ok && st == null) st = u;
         if ((!ok || u + step > j1) && st != null) { const en = ok ? u : u - step; if (!best || en - st > best[1] - best[0]) best = [st, en]; st = null; }
       }
-      if (best && best[1] - best[0] >= 1.4) runs.push({ t, a: best[0], b: best[1], score: t.g + (/^(HD|HIP|TYC|BD|Gaia|2MASS)\b/.test(t.name) ? 2 : 0) });
+      if (best && best[1] - best[0] >= 1.2) runs.push({ t, a: best[0], b: best[1], score: t.g + (/^(HD|HIP|TYC|BD|Gaia|2MASS)\b/.test(t.name) ? 2 : 0) });
     });
     runs.sort((x, y) => x.score - y.score);
     const list = [];
     runs.forEach(r => {
       if (list.length >= 6) return;
       const len = Math.min(L, r.b - r.a), u0 = r.b - len;
-      if (list.every(o => u0 + len + 0.5 < o.u0 || u0 > o.u0 + o.len + 0.5)) list.push({ t: r.t, u0, len });
+      /* the caption sits on the side of the screen away from the star, so it never covers it */
+      const m = scr(r.t, pose(dp, u0 + len / 2, j0, j1, aEnd, W / H), W, H), low = !m || m.sy < 0.5 * H;
+      if (list.every(o => u0 + len + 0.5 < o.u0 || u0 > o.u0 + o.len + 0.5)) list.push({ t: r.t, u0, len, low });
     });
     list.sort((x, y) => x.u0 - y.u0);
     dp.lplan = { key, list };
@@ -260,12 +262,12 @@
     if (!L) return;
     const o = scr(L.t, p, W, H); if (!o) return;
     const k = (u - L.u0) / L.len, a = smooth(0, 0.14, k) * smooth(1, 0.82, k);
-    const tx = 0.08 * W, ty = (port ? 0.255 : 0.2) * H;
+    const tx = 0.08 * W, ty = (L.low ? (port ? 0.735 : 0.72) : (port ? 0.255 : 0.2)) * H;
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
     /* a thin pointer from the caption to the star, and a ring on the star */
     ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = 1.6 * U;
-    const r = 20 * U, dx = o.sx - tx, dy = o.sy - (ty + 70 * U), dl = Math.hypot(dx, dy) || 1;
-    ctx.beginPath(); ctx.moveTo(tx, ty + 70 * U); ctx.lineTo(o.sx - dx / dl * r, o.sy - dy / dl * r); ctx.stroke();
+    const r = 20 * U, ay = L.low ? ty - 30 * U : ty + 72 * U, dx = o.sx - tx, dy = o.sy - ay, dl = Math.hypot(dx, dy) || 1;
+    ctx.beginPath(); ctx.moveTo(tx, ay); ctx.lineTo(o.sx - dx / dl * r, o.sy - dy / dl * r); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U;
     ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 14 * U;
