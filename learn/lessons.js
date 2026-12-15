@@ -427,7 +427,7 @@ var LESSONS = [
 ];
 
 var TRACKS = [
-  ["spot", "Tonight's targets"],
+  ["spot", "Target spotlight"],
   ["kind", "What you're shooting"],
   ["gear", "Your Seestar"],
   ["nav", "Finding your way by the stars"]

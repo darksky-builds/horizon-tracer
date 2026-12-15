@@ -452,14 +452,16 @@ function resetAll() {
 function dipperFig() {
   var NS = 'http://www.w3.org/2000/svg';
   function s(tag, a) { var e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); return e; }
-  var svg = s('svg', { viewBox: '0 0 320 210', class: 'fig', role: 'img', 'aria-label': 'The two stars at the end of the Big Dipper cup point up to Polaris' });
-  var stars = [[40, 180], [90, 170], [130, 160], [165, 145], [175, 110], [230, 100], [240, 140]];
-  svg.appendChild(s('polyline', { points: stars.map(function (p) { return p.join(','); }).join(' ') + ' 165,145', fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1.2 }));
-  svg.appendChild(s('line', { x1: 240, y1: 140, x2: 252, y2: 28, stroke: 'var(--acc)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
-  stars.forEach(function (p, i) { svg.appendChild(s('circle', { cx: p[0], cy: p[1], r: i >= 5 ? 4.5 : 3.2, fill: i >= 5 ? 'var(--acc)' : 'var(--text)' })); });
-  svg.appendChild(s('circle', { cx: 253, cy: 22, r: 5, fill: 'var(--text)' }));
+  var svg = s('svg', { viewBox: '0 90 320 225', class: 'fig', role: 'img', 'aria-label': 'Draw a line from Merak through Dubhe and go about five times that gap to reach Polaris' });
+  /* handle end, handle, handle, Megrez, Dubhe, Merak, Phecda. Pointer gap Merak to Dubhe is the vector (6, -26). */
+  var stars = [[40, 282], [80, 262], [110, 256], [145, 250], [206, 246], [200, 272], [150, 280]];
+  svg.appendChild(s('polyline', { points: stars.map(function (p) { return p.join(','); }).join(' ') + ' 145,250', fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1.2 }));
+  svg.appendChild(s('line', { x1: 200, y1: 272, x2: 236, y2: 116, stroke: 'var(--acc)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
+  for (var k = 1; k < 5; k++) svg.appendChild(s('circle', { cx: 206 + 6 * k, cy: 246 - 26 * k, r: 1.8, fill: 'var(--acc)' }));
+  stars.forEach(function (p, i) { svg.appendChild(s('circle', { cx: p[0], cy: p[1], r: (i === 4 || i === 5) ? 4.5 : 3.2, fill: (i === 4 || i === 5) ? 'var(--acc)' : 'var(--text)' })); });
+  svg.appendChild(s('circle', { cx: 236, cy: 116, r: 5, fill: 'var(--text)' }));
   function t(x, y, str) { var e = s('text', { x: x, y: y }); e.textContent = str; svg.appendChild(e); }
-  t(262, 26, 'Polaris'); t(250, 154, 'Merak'); t(240, 96, 'Dubhe'); t(30, 200, 'Big Dipper handle'); t(150, 70, 'about 5 gaps');
+  t(246, 120, 'Polaris'); t(210, 288, 'Merak'); t(216, 250, 'Dubhe'); t(30, 304, 'Big Dipper handle'); t(232, 186, 'about 5 gaps');
   return svg;
 }
 
