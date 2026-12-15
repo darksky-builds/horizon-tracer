@@ -409,6 +409,9 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
   .icbtn{width:38px}
 }
 @media (max-width:380px){.netpill{display:none}}
+.tlkey{display:flex;align-items:center;gap:6px;margin:6px 0 0}
+.tlkey i{display:inline-block;width:16px;height:4px;border-radius:2px;background:var(--moon)}
+.tlkey i.know{width:3px;height:12px;background:var(--acc);margin-left:10px}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -460,6 +463,7 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
       <div class="acts"><button id="autoBtn" type="button" class="pri">Build my night</button><button id="rndBtn" type="button">Random</button><button id="planUndo" type="button" hidden>Undo</button><button id="clrBtn" type="button">Clear</button></div>
     </div>
     <div class="tlz"><button id="tlzOut" type="button" aria-label="Zoom the timeline out">−</button><b id="tlzLvl">Whole night</b><button id="tlzIn" type="button" aria-label="Zoom the timeline in">+</button><p id="tlHelp" class="fine" hidden>Tap a block, then drag its ends or its middle. Pinch to zoom.</p></div>
+<p class="fine tlkey"><i class="kmoon"></i>Moon up <i class="know"></i>Now</p>
     <div class="tlwrap" id="tlWrap"><div class="tl big" id="tlNight"></div><span id="tlTip" hidden></span></div>
     <ol id="planList" class="plan"></ol>
     <p id="planEmpty" class="muted">Nothing planned yet. Tap Build my night, or add targets from the list below.</p>
@@ -2755,7 +2759,8 @@ function renderPlan() {
 /* the words inside a block, sized to fit: full name, then the catalog number, then nothing */
 function blkInner(r, x, px, on) {
   const nm = tName(r.tg), id = r.tg.id, room = px - (on ? 30 : 10);
-  const lab = room >= nm.length * 7.2 ? nm : room >= id.length * 7.2 ? id : '';
+  const sid = id.replace(/^NGC\s*/, 'N').replace(/^IC\s*/, 'IC').replace(/^Sh2-/, 'Sh');
+  const lab = room >= nm.length * 7.2 ? nm : room >= id.length * 7.2 ? id : room >= sid.length * 6.6 ? sid : '';
   const tm = room >= 118 ? fT(x.a) + ' to ' + fT(x.b) : room >= 46 && lab ? fT(x.a).replace(/\s?[ap]m$/i, '') : '';
   return (on ? '<b class="hd l" data-h="a"></b>' : '') + '<span class="bn">' + esc(lab) + (tm ? '<small>' + tm + '</small>' : '') + '</span>' + (on ? '<b class="hd r" data-h="b"></b>' : '');
 }
@@ -2852,7 +2857,7 @@ function matchRows(q) {
   const out = [];
   for (const r of rows) {
     const id = normQ(r.tg.id), nm = normQ(r.tg.name), al = normQ(r.tg.same), kd = normQ(KIND_LABEL[r.tg.kind]);
-    const s = id === q || al === q ? 0 : id.indexOf(q) === 0 || nm.indexOf(q) === 0 ? 1 : nm.indexOf(q) >= 0 || al.indexOf(q) >= 0 ? 2 : kd.indexOf(q) >= 0 ? 3 : -1;
+    const s = id === q ? 0 : al === q || nm === q ? 1 : id.indexOf(q) === 0 || nm.indexOf(q) === 0 ? 2 : nm.indexOf(q) >= 0 || al.indexOf(q) >= 0 ? 3 : kd.indexOf(q) >= 0 ? 4 : -1;
     if (s >= 0) out.push([s, r]);
   }
   return out.sort((a, b) => a[0] - b[0] || b[1].hrs - a[1].hrs).map(x => x[1]);
@@ -2889,7 +2894,7 @@ function zvLoad() {
   const r = rowById(ZV.id); if (!r) return;
   const im = $('#zvImg'), lo = ZV.mode === 'close' ? picUrl(r.tg, 520) : framedUrl(r.tg), hi = ZV.mode === 'close' ? picUrl(r.tg, 1000) : lo;
   ZV.s = 1; ZV.x = 0; ZV.y = 0; zvApply();
-  im.src = lo; $('#zvMsg').textContent = ZV.mode === 'close' ? tName(r.tg) + ', close up' : tName(r.tg) + ' in the ' + FRAME.name + ' frame, about ' + FRAME.w + '° by ' + FRAME.h + '°';
+  im.src = lo; $('#zvMsg').textContent = ZV.mode === 'close' ? tName(r.tg) + ', close up. Pinch or double tap to zoom in.' : tName(r.tg) + ' in the ' + FRAME.name + ' frame, about ' + FRAME.w + '° by ' + FRAME.h + '°. This is about what one Seestar shot covers.';
   if (hi !== lo) { const pre = new Image(); pre.onload = () => { if (ZV.id === r.tg.id && ZV.mode === 'close') im.src = hi; }; pre.src = hi; }
   $$('#zvMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === ZV.mode));
 }
