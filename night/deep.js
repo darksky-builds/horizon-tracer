@@ -50,12 +50,21 @@
       let r = 1; const lim = bg + Math.max(0.04 * (peak - bg), 1.2 * sd);
       while (r < rMax - 3 && prof[r] > lim) r++;
       const Rf = Math.min(rMax - 2, r * 1.3 + 1.5 * k), Rs = Rf + 1.5, feather = Math.max(1.2, 1.5 * k);
+      /* fill from a ring just outside the star. Ring samples that land on a neighbouring star are swapped for the
+         ring's typical colour, so a bright neighbour can't paint spokes across the patch */
+      const NA = 64, rc = [new Float32Array(NA), new Float32Array(NA), new Float32Array(NA)], rl = new Float32Array(NA);
+      for (let a = 0; a < NA; a++) { const t = a / NA * 2 * Math.PI, X = cx + Math.cos(t) * Rs, Y = cy + Math.sin(t) * Rs; for (let ch = 0; ch < 3; ch++) rc[ch][a] = smp(X, Y, ch); rl[a] = 0.3 * rc[0][a] + 0.59 * rc[1][a] + 0.11 * rc[2][a]; }
+      const ls = Array.from(rl).sort((a, b) => a - b), med = ls[NA >> 1], rsd = Math.max(1.2, (ls[Math.round(NA * 0.75)] - ls[Math.round(NA * 0.25)]) / 1.35), cut = med + 2.2 * rsd;
+      const mc = [0, 1, 2].map(ch => { const v = []; for (let a = 0; a < NA; a++) if (rl[a] <= cut) v.push(rc[ch][a]); v.sort((a, b) => a - b); return v.length ? v[v.length >> 1] : rc[ch][0]; });
+      for (let a = 0; a < NA; a++) if (rl[a] > cut) for (let ch = 0; ch < 3; ch++) rc[ch][a] = mc[ch];
+      const sm = [0, 1, 2].map(ch => { const o = new Float32Array(NA); for (let a = 0; a < NA; a++) o[a] = (rc[ch][(a + NA - 2) % NA] + 2 * rc[ch][(a + NA - 1) % NA] + 3 * rc[ch][a] + 2 * rc[ch][(a + 1) % NA] + rc[ch][(a + 2) % NA]) / 9; return o; });
       const x0 = Math.max(0, Math.floor(cx - Rf)), x1 = Math.min(w - 1, Math.ceil(cx + Rf)), y0 = Math.max(0, Math.floor(cy - Rf)), y1 = Math.min(h - 1, Math.ceil(cy + Rf));
       for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
         const dx = X - cx, dy = Y - cy, dd = Math.hypot(dx, dy); if (dd > Rf) continue;
-        const ux = dd > 1e-3 ? dx / dd : 1, uy = dd > 1e-3 ? dy / dd : 0, wA = (Rs + dd) / (2 * Rs), wB = 1 - wA;
-        const bl = 1 - smooth(Rf - feather, Rf, dd), i = (Y * w + X) * 4, nz = (rnd() + rnd() - 1) * sd * 0.7;
-        for (let ch = 0; ch < 3; ch++) { const v = smp(cx + ux * Rs, cy + uy * Rs, ch) * wA + smp(cx - ux * Rs, cy - uy * Rs, ch) * wB + nz; d[i + ch] = lerp(d[i + ch], v, bl); }
+        const t = Math.atan2(dy, dx), ia = ((Math.round(t / (2 * Math.PI) * NA) % NA) + NA) % NA, ib = (ia + (NA >> 1)) % NA;
+        const wA = (Rs + dd) / (2 * Rs), wB = 1 - wA;
+        const bl = 1 - smooth(Rf - feather, Rf, dd), i = (Y * w + X) * 4, nz = (rnd() + rnd() - 1) * rsd * 0.7;
+        for (let ch = 0; ch < 3; ch++) { const v = sm[ch][ia] * wA + sm[ch][ib] * wB + nz; d[i + ch] = lerp(d[i + ch], v, bl); }
       }
       n++;
     });
