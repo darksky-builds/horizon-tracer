@@ -105,10 +105,22 @@ function canvas(w, hgt, label) {
   c._s = s; c._w = w; c._h = hgt;
   return c;
 }
-function onRedChange(fn) {
-  var mo = new MutationObserver(fn);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  return mo;
+/* one shared watcher for red mode. Each drawing is dropped once its canvas leaves the page, so nothing piles up */
+var RED_FNS = [], RED_MO = null;
+function onRedChange(fn, el) {
+  RED_FNS.push({ fn: fn, el: el });
+  if (!RED_MO) {
+    RED_MO = new MutationObserver(function () {
+      RED_FNS = RED_FNS.filter(function (x) { return !x.el || x.el.isConnected; });
+      RED_FNS.forEach(function (x) { x.fn(); });
+    });
+    RED_MO.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  }
+}
+/* redraw at most once per screen frame while a slider moves */
+function soon(fn) {
+  var q = 0;
+  return function () { if (!q) q = requestAnimationFrame(function () { q = 0; fn(); }); };
 }
 
 /* stacking: the same faint cloud with noise that shrinks with the square root of the frames */
@@ -144,8 +156,8 @@ function stackDemo() {
     var t = mins < 1 ? n * 10 + ' seconds' : (mins < 10 ? mins.toFixed(1) : Math.round(mins)) + ' minutes';
     out.textContent = n + (n === 1 ? ' frame' : ' frames') + ', about ' + t + ' at 10 seconds each. Grain is ' + (n === 1 ? 'full strength' : 'down to 1 in ' + (Math.sqrt(n) % 1 ? Math.sqrt(n).toFixed(1) : Math.sqrt(n)) + ' of one frame') + '.';
   }
-  r.addEventListener('input', draw);
-  onRedChange(draw);
+  r.addEventListener('input', soon(draw));
+  onRedChange(draw, c);
   draw();
   return panel('Stack it yourself', 'Slide to add frames. Watch how fast it cleans up at first, then how slowly later.', [c, r, out,
     h('p', { class: 'fine', text: 'Each jump doubles the frames. It takes 4 times the frames to halve the grain.' })]);
@@ -215,8 +227,8 @@ function skyTurn(withNights) {
     out.textContent = when + '. The sky has turned ' + Math.round(turned) + ' degrees counterclockwise' + (nights ? '. Same clock time, but the stars are about ' + Math.round(nights * 3.94) + ' minutes ahead.' : '.');
     void red;
   }
-  hr.addEventListener('input', draw); if (ng) ng.addEventListener('input', draw);
-  onRedChange(draw); draw();
+  var dq = soon(draw); hr.addEventListener('input', dq); if (ng) ng.addEventListener('input', dq);
+  onRedChange(draw, c); draw();
   var kids = [c, h('label', { class: 'fine', text: 'Hours from now' }), hr];
   if (ng) kids.push(h('label', { class: 'fine', text: 'Nights later, same clock time' }), ng);
   kids.push(out, h('p', { class: 'fine', text: 'You’re facing north. Real star positions, turned to your spot’s time. Polaris barely moves while everything else circles it.' }));
