@@ -485,9 +485,12 @@ button.big{min-height:52px;font-size:18px}
 .afacts small{display:block;color:var(--faint);font-size:12.5px;margin-top:2px}
 .afx{margin:0;padding-left:18px;line-height:1.5}.afx li{margin:.3em 0}
 .aflag{border-left:3px solid var(--maybe);padding:6px 10px;background:var(--panel);border-radius:0 6px 6px 0;font-size:14px}
-.tabs .tablink{flex:0 0 auto;color:var(--dim);padding:8px 14px 10px;min-height:42px;font-weight:650;display:flex;align-items:center;gap:7px;text-decoration:none;border-bottom:2px solid transparent;margin-left:auto}
-.tabs .tablink svg{width:18px;height:18px}
-@media (max-width:699px){.tabs .tablink{flex:1;flex-direction:column;justify-content:center;gap:2px;font-size:10.5px;letter-spacing:.04em;padding:7px 0 6px;min-height:var(--tabH);border-bottom:0;border-top:2px solid transparent;margin-left:0}.tabs .tablink svg{width:22px;height:22px}}
+/* Learn and Night Reel tabs: the page fills the space under the bar */
+.embp{margin:0 calc(-1 * max(14px,env(safe-area-inset-left)));padding:0}
+.embp iframe{display:block;width:100%;border:0;background:var(--bg);height:70vh}
+:root.emb main{padding-bottom:0}
+:root.emb .foot,:root.emb footer{display:none}
+@media (max-width:420px){.tabs button{font-size:10px;letter-spacing:.02em}}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -514,7 +517,8 @@ button.big{min-height:52px;font-size:18px}
   <button role="tab" id="tSky" data-tab="sky" aria-controls="pSky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 18a9 9 0 0 1 18 0"/><path d="M2 18h20"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15.5" cy="8" r=".9" fill="currentColor"/><circle cx="17" cy="13" r=".9" fill="currentColor"/></svg>Sky</button>
   <button role="tab" id="tTrace" data-tab="trace" aria-controls="pTrace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Trace</button>
   <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19l5-6 3 3 4-6 4 5 4-3"/><path d="M2 21h20"/></svg>Spots</button>
-  <a class="tablink" href="../learn/" aria-label="Learn while you shoot, opens with tonight's targets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Learn</a>
+  <button role="tab" id="tLearn" data-tab="learn" aria-controls="pLearn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Learn</button>
+  <button role="tab" id="tNight" data-tab="night" aria-controls="pNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>Night Reel</button>
 </nav>
 </div>
 <main id="main">
@@ -692,6 +696,13 @@ button.big{min-height:52px;font-size:18px}
    </details>
   </div>
  </div>
+</section>
+
+<section id="pLearn" role="tabpanel" aria-labelledby="tLearn" class="embp" hidden>
+  <iframe title="Learn while you shoot" allow="fullscreen; web-share"></iframe>
+</section>
+<section id="pNight" role="tabpanel" aria-labelledby="tNight" class="embp" hidden>
+  <iframe title="Night Reel" allow="fullscreen; web-share"></iframe>
 </section>
 
 <section id="pSpot" role="tabpanel" aria-labelledby="tSpot" hidden>
@@ -2390,7 +2401,7 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite();
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite(); EMB.bind();
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
@@ -3289,14 +3300,16 @@ const WX = (() => {
 })();
 /* ---------- the merged app: four tabs, backups, offline ---------- */
 function setTab(t) {
-  if (['plan', 'sky', 'trace', 'spot'].indexOf(t) < 0) t = 'plan';
+  if (['plan', 'sky', 'trace', 'spot', 'learn', 'night'].indexOf(t) < 0) t = 'plan';
   const prev = S.tab; S.tab = t; store.set('tab', t);
-  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
+  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot'], ['learn', 'tLearn', 'pLearn'], ['night', 'tNight', 'pNight']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
   if (prev === 'trace' && t !== 'trace') TRC.hide();
   if (t === 'trace') TRC.show();
   if (t === 'sky' && S.spot) renderSky();
   if (t === 'spot' && $('#wiz').hidden) renderSpots();
   window.scrollTo(0, 0);
+  document.documentElement.classList.toggle('emb', t === 'learn' || t === 'night');
+  if (t === 'learn' || t === 'night') EMB.show(t);
 }
 function heroExtra() {
   const s = S.spot, nt = getNight();
@@ -3789,6 +3802,79 @@ const NV = (() => {
   return { bind, lock, renderCard };
 })();
 function bindNite() { PF.bind(); GOW.bind(); NV.bind(); }
+/* ---------- Learn and Night Reel live inside the app as tabs ----------
+   Each page keeps its own folder and owner. The app loads it once in a frame, keeps it alive
+   across tab switches, and handles the shared parts here: red light, sizing, and the way back. */
+const EMB = (() => {
+  const PAGES = { learn: { path: 'learn/', panel: 'pLearn' }, night: { path: 'night/', panel: 'pNight' } };
+  const st = {};
+  const fr = t => $('#' + PAGES[t].panel + ' iframe');
+  const isRedNow = () => document.documentElement.classList.contains('red');
+  const mob = () => matchMedia('(max-width:699px)').matches;
+  const stamp = () => (S.spot ? S.spot.id : '') + '|' + S.date;
+
+  /* does the page bring its own red light styles? look for a .red rule in its sheets */
+  function nativeRed(d) {
+    try {
+      for (const sh of d.styleSheets) for (const r of sh.cssRules) if (r.selectorText && /(^|[\s,]):root\.red|html\.red|\.red\s/.test(r.selectorText)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function paintRed(t) {
+    const f = fr(t); if (!f) return;
+    const on = isRedNow(), d = f.contentDocument;
+    if (d && d.documentElement) {
+      d.documentElement.classList.toggle('red', on);
+      if (t === 'learn') { try { localStorage.setItem('learn1:red', JSON.stringify(on)); } catch (e) {} }
+    }
+    const nat = st[t] && st[t].native;
+    f.style.filter = on && !nat ? 'grayscale(1) sepia(1) saturate(6) hue-rotate(-38deg) brightness(.62)' : '';
+  }
+  function size(t) {
+    const f = fr(t); if (!f || $('#' + PAGES[t].panel).hidden) return;
+    const top = f.getBoundingClientRect().top + window.scrollY;
+    const tabs = mob() ? ($('.tabs').getBoundingClientRect().height || 58) : 0;
+    f.style.height = Math.max(320, window.innerHeight - top - tabs) + 'px';
+  }
+  /* a link or button inside the page that points back at the app goes to the Tonight tab instead */
+  function homeUrl(href, w) {
+    try { const u = new URL(href, w.location.href); const base = new URL(P || './', location.href); return u.origin === location.origin && (u.pathname === base.pathname || u.pathname === base.pathname + 'index.html' || /\/planner\/(index\.html)?$/.test(u.pathname)); } catch (e) { return false; }
+  }
+  function wire(t) {
+    const f = fr(t), w = f.contentWindow, d = f.contentDocument; if (!d || !d.documentElement) return;
+    const here = w.location.pathname;
+    if (here.indexOf('/' + PAGES[t].path) < 0) { /* it wandered off its own page, bring it back */
+      f.src = P + PAGES[t].path; setTab('plan'); return;
+    }
+    d.documentElement.classList.add('in-app');
+    if (!d.getElementById('inAppCss')) {
+      const s = d.createElement('style'); s.id = 'inAppCss';
+      /* the app already shows the title, the red light button and the way back */
+      s.textContent = t === 'night' ? '.in-app body>.bar{display:none!important}.in-app main{padding-top:12px}' : '.in-app #redBtn{display:none!important}';
+      d.head.appendChild(s);
+    }
+    d.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (a && homeUrl(a.getAttribute('href'), w)) { e.preventDefault(); e.stopImmediatePropagation(); setTab('plan'); return; }
+      const b = e.target.closest && e.target.closest('#back');
+      const bt = d.getElementById('backTxt');
+      if (b && bt && /Sky Planner/.test(bt.textContent)) { e.preventDefault(); e.stopImmediatePropagation(); setTab('plan'); }
+    }, true);
+    st[t] = { native: nativeRed(d), at: stamp() };
+    paintRed(t); size(t);
+  }
+  function show(t) {
+    const f = fr(t); if (!f) return;
+    if (!f.getAttribute('src')) { f.addEventListener('load', () => wire(t)); f.src = P + PAGES[t].path; }
+    else if (t === 'learn' && st[t] && st[t].at !== stamp()) { st[t].at = stamp(); try { f.contentWindow.location.reload(); } catch (e) {} } /* new spot or night, fresh lessons */
+    requestAnimationFrame(() => size(t));
+  }
+  function bind() {
+    new MutationObserver(() => Object.keys(PAGES).forEach(paintRed)).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', () => Object.keys(PAGES).forEach(size));
+  }
+  return { show, bind, size };
+})();
 boot();
 
 </script>

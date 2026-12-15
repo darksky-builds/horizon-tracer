@@ -1,6 +1,19 @@
 /* Sky Planner offline copy. Pages and data are fetched fresh when there's a signal and saved for when there isn't. */
-const V = 'sky-2189dc465e', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
+const V = 'sky-f8d6696655', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
+/* Learn and Night Reel are tabs of the same app. Their own owners can rename files, so read each page and save what it loads, without failing the rest. */
+const SUB = ['learn/', 'night/'];
+const subFiles = async c => {
+  for (const p of SUB) {
+    try {
+      const r = await fetch(p, { cache: 'no-cache' }); if (!r.ok) continue;
+      await c.put(p, r.clone());
+      const html = await r.text(), base = new URL(p, location.href);
+      const refs = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"#]+)"/g)].map(m => new URL(m[1], base)).filter(u => u.origin === location.origin);
+      await Promise.all(refs.map(u => c.add(u.href).catch(() => {})));
+    } catch (e) {}
+  }
+};
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE).then(() => subFiles(c))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('sky-') === 0 && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -10,7 +23,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; /* forecasts go straight to the network */
   const fixed = /\/vendor\/|\/icons\//.test(u.pathname);
   if (fixed) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); return n; }))); return; }
-  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match(u.pathname.indexOf('/planner/') >= 0 ? 'planner/' : './') : undefined));
+  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match(u.pathname.indexOf('/planner/') >= 0 ? 'planner/' : u.pathname.indexOf('/learn/') >= 0 ? 'learn/' : u.pathname.indexOf('/night/') >= 0 ? 'night/' : './') : undefined));
   const net = fetch(e.request).then(n => { if (n.ok) { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); } return n; });
   const slow = new Promise(ok => setTimeout(ok, 4000)).then(saved).then(r => r || net); /* a weak signal in the field: after 4 s use the saved copy */
   e.respondWith(Promise.race([net, slow]).catch(() => saved().then(r => r || Response.error())));
