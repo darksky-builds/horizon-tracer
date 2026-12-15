@@ -228,9 +228,9 @@
   let ocrUsers = 0;
   async function markOf(src, w, h) {
     const S = window.MySkySort; if (!S) return null;
-    let txt = null; try { txt = await S.readMark(src, w, h, t => S.targetsIn(t, findTarget, CAT).length > 0); } catch (e) { txt = null; }
-    if (txt == null) return null;
-    return { hits: S.targetsIn(txt, findTarget, CAT), date: S.dateIn(txt) };
+    let r = null; try { r = await S.readMark(src, w, h, t => S.targetsIn(t, findTarget, CAT)); } catch (e) { r = null; }
+    if (!r) return null;
+    return { hits: r.hits || [], unsure: !!r.unsure, date: S.dateIn(r.text) };
   }
   function canvasBlob(c, q) { return new Promise(ok => { if (c.toBlob) c.toBlob(b => ok(b), 'image/jpeg', q); else { const d = c.toDataURL('image/jpeg', q); fetch(d).then(r => r.blob()).then(ok); } }); }
   function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
@@ -260,8 +260,8 @@
       const mk = await markOf(c, c.width, c.height);
       if (mk) {
         readOk = true;
-        if (mk.hits.length === 1) { tg = mk.hits[0]; by = 'mark'; }
-        else if (mk.hits.length > 1) { opts.hits = mk.hits; if (fileT && mk.hits.includes(fileT)) { tg = fileT; by = 'mark'; } }
+        if (mk.hits.length === 1 && !mk.unsure) { tg = mk.hits[0]; by = 'mark'; }
+        else if (mk.hits.length) { opts.hits = mk.hits; if (fileT && mk.hits.includes(fileT)) { tg = fileT; by = 'mark'; } }
         if (!taken && mk.date) { taken = mk.date; how = 'mark'; }
       }
     }
@@ -1337,17 +1337,18 @@
   }
   /* the words printed on a saved picture, read on this device. null when the reader could not start */
   async function readWords(p) {
-    const u = urlOf(p, 'full'), img = await loadImg(u); if (!img) return [];
+    const u = urlOf(p, 'full'), img = await loadImg(u); if (!img) return { hits: [] };
     const mk = await markOf(img, img.naturalWidth, img.naturalHeight); if (!mk) return null;
     if (!p.taken && mk.date) { p.taken = mk.date; p.how = 'mark'; }
-    return mk.hits;
+    return mk;
   }
   let starGroups = [];
   let lastSort = null;
-  /* Version 3: the name printed on the picture comes first. Every picture you didn't name yourself is read once more,
-     quietly, one at a time, and filed under what its printed words say. Names a phone made up, like 84CDAF0A-BC17,
-     are no longer read for a catalog number. Anything you picked yourself stays as you set it. */
-  const NAMES_V = 3;
+  /* Version 4: the name printed on the picture comes first, and is taken only when two reads of it agree.
+     Every picture you didn't name yourself is read once more, quietly, one at a time. When the reads differ the
+     picture waits for you to pick. Names a phone made up, like 84CDAF0A-BC17, are not read for a catalog number.
+     Anything you picked yourself stays as you set it. */
+  const NAMES_V = 4;
   let checking = false;
   async function recheckNames() {
     if (checking) return;
@@ -1360,13 +1361,14 @@
     for (const p of old) {
       n++; if (!PICS.includes(p)) continue;
       busy('Checking the printed name on picture ' + n + ' of ' + old.length, n / old.length);
-      let hit; try { hit = await readWords(p); } catch (e) { hit = null; }
-      if (hit === null) break; /* the reader didn't start; try again next time */
+      let mk; try { mk = await readWords(p); } catch (e) { mk = null; }
+      if (mk === null) break; /* the reader didn't start; try again next time */
+      const hit = mk.hits || [], two = hit.length > 1 || (hit.length && mk.unsure);
       let t = null;
-      if (hit.length === 1) t = hit[0];
-      else if (hit.length > 1) { const cur = p.tid && BY[norm(p.tid)]; if (cur && hit.includes(cur)) t = cur; else { p.guess = hit.map(x => x.id).join(' or '); p.hits = hit.map(x => x.id); } }
+      if (hit.length === 1 && !mk.unsure) t = hit[0];
+      else if (two) { const cur = p.tid && BY[norm(p.tid)]; if (cur && hit.includes(cur)) t = cur; else { p.guess = hit.map(x => x.id).join(' or '); p.hits = hit.map(x => x.id); } }
       if (t) { if (t.id !== p.tid) { moved.push([p, p.tid]); p.tid = t.id; p.m3d = null; } p.by = 'mark'; }
-      else if (hit.length > 1 || (p.by === 'name' && !targetFromName(p.fname))) { /* two names, or a name read from a made-up file name: ask */
+      else if (two || (p.by === 'name' && !targetFromName(p.fname))) { /* two names, or a name read from a made-up file name: ask */
         if (p.tid) unsure.push(p); p.tid = null; p.by = ''; p.m3d = null;
       }
       p.idv = NAMES_V;
