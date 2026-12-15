@@ -121,6 +121,13 @@ details.more .card{margin-top:6px}
 .shTop p{margin:2px 0 0}
 .shQ{padding:10px max(16px,env(safe-area-inset-left)) 6px}
 #shList{padding:0 max(16px,env(safe-area-inset-left)) 24px}
+.shQrow{display:flex;gap:8px;align-items:stretch}
+.shQrow input{flex:1;min-width:0;-webkit-appearance:none;appearance:none}
+#padBtn{flex:none;min-width:64px;font-weight:650}
+.pad{margin-top:8px;display:grid;gap:6px}
+.pad .r{display:flex;gap:5px;justify-content:center}
+.pad button{flex:1 1 0;max-width:48px;min-width:0;min-height:44px;padding:0;font-weight:650;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.pad button.w{max-width:none;flex:1.6 1 0}
 #shList .lbl{margin:16px 0 6px}
 button.tg{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;min-height:64px;font-weight:400}
 button.tg img{width:56px;height:56px;border-radius:8px;background:#000;flex:none;object-fit:cover}
@@ -184,13 +191,13 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
 </main>
 <section class="sheet" id="sheet" hidden aria-labelledby="shH">
   <div class="shTop"><canvas id="shCv" width="112" height="112"></canvas><div><h2 id="shH">Which target is this?</h2><p class="fine" id="shWhen"></p></div><button type="button" id="shX">Done</button></div>
-  <div class="shQ"><input type="text" id="shQ" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search, like M42 or Veil" aria-label="Search targets"></div>
+  <div class="shQ"><div class="shQrow"><input type="search" id="shQ" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Search, like M42 or Witch's Broom" aria-label="Search targets"><button type="button" id="padBtn" aria-expanded="false" aria-controls="pad" aria-label="Letter keys">ABC</button></div><div id="pad" class="pad" hidden></div></div>
   <div id="shList"></div>
   <p class="fine credit">Small pictures from the Digitized Sky Survey via CDS Strasbourg. They need a signal.</p>
 </section>
 <script src="../vendor/three.min.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
-<script src="sky.js?v=16"></script>
-<script src="reel.js?v=16"></script>
+<script src="sky.js?v=17"></script>
+<script src="reel.js?v=17"></script>
 </body>
 </html>

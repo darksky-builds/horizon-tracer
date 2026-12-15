@@ -35,9 +35,24 @@
   function fmtDay(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12))); }
   function nightStart(ymd, tz) { const [y, m, d] = ymd.split('-').map(Number); return localToUtc(y, m, d, 12, 0, tz); }
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /* loose form for search: drops apostrophes and a plural or possessive s on each word, so "witches broom" finds "Witch's Broom" */
+  const fz = s => String(s || '').toUpperCase().replace(/['’]/g, '').split(/[^A-Z0-9]+/).map(w => w.length > 3 ? w.replace(/(ES|S)$/, '') : w).join('');
+  /* common nicknames people search by. The first one shows under the name when it is the better known name */
+  const NICK = {
+    'NGC 6960': ["Witch's Broom", 'Witches Broom', 'Witch Broom', 'Western Veil', 'Veil', 'Cygnus Loop'],
+    'NGC 6992': ['Network Nebula', 'Eastern Veil', 'Veil', 'Cygnus Loop'],
+    'M42': ['Great Orion Nebula'], 'M16': ['Pillars of Creation'], 'M17': ['Swan Nebula', 'Checkmark Nebula', 'Horseshoe Nebula'],
+    'M27': ['Apple Core'], 'M45': ['Seven Sisters', 'Subaru'], 'M44': ['Praesepe'], 'M13': ['Great Hercules Cluster'], 'M64': ['Sleeping Beauty'],
+    'IC 1848': ['Embryo Nebula'], 'IC 1396': ["Elephant's Trunk", 'Elephants Trunk'], 'NGC 2264': ['Cone Nebula', 'Christmas Tree Cluster'],
+    'NGC 7293': ['Eye of God'], 'NGC 2392': ['Clown Face'], 'NGC 253': ['Silver Dollar'], 'M76': ['Cork Nebula'],
+    'NGC 869': ['Double Cluster'], 'NGC 884': ['Double Cluster'], 'NGC 457': ['ET Cluster'], 'NGC 7789': ['White Rose'],
+    'M65': ['Leo Triplet'], 'M66': ['Leo Triplet'], 'NGC 3628': ['Leo Triplet'], 'IC 1318': ['Sadr Region', 'Butterfly Nebula']
+  };
+  const NICKSHOW = { 'NGC 6960': "Witch's Broom", 'NGC 6992': 'Network Nebula' };
   const short = n => String(n || '').split(',')[0];
 
   /* ---------- data ---------- */
+  let PADSET = () => {};
   let CAT = [], BYKEY = {}, STARS = null, SPOTS = [], ABOUT = {};
   const P = { spot: null, date: '', photos: [], fmt: store.get('fmt', 'v'), pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), music: store.get('music', true), title: '', dateTouched: false };
 
@@ -981,7 +996,7 @@
     SH = { ph, f, alt, plan, up };
     const cv = $('shCv'), c = cv.getContext('2d'), k = Math.max(cv.width / ph.w, cv.height / ph.h); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(ph.cv, (cv.width - ph.w * k) / 2, (cv.height - ph.h * k) / 2, ph.w * k, ph.h * k);
     $('shWhen').textContent = `Taken at ${fmtTime(ph.t, P.spot.tz)}`;
-    $('shQ').value = ''; fillPick();
+    $('shQ').value = ''; PADSET(false); fillPick();
     /* the picker is part of the page, not a layer on top of it. iPad Safari can refuse the keyboard
        for a text box inside a fixed layer in an embedded page, so nothing here is fixed or locked. */
     SH.back = ['s1', 's2', 's3'].find(id => !$(id).hidden) || 's2'; SH.y = window.scrollY;
@@ -996,7 +1011,7 @@
     const a = SH.alt(tg), b = document.createElement('button'); b.type = 'button'; b.className = 'tg';
     const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = picUrl(tg, 56); im.onerror = () => { im.style.visibility = 'hidden'; };
     const tx = document.createElement('span'), n = document.createElement('b'), d = document.createElement('span');
-    n.textContent = nameOf(tg); d.textContent = (nameOf(tg) !== tg.id ? tg.id + ' · ' : '') + (a > 0 ? `${Math.round(a)}° up then` : 'below the horizon then');
+    n.textContent = nameOf(tg); d.textContent = (nameOf(tg) !== tg.id ? tg.id + ' · ' : '') + (NICKSHOW[tg.id] ? NICKSHOW[tg.id] + ' · ' : '') + (a > 0 ? `${Math.round(a)}° up then` : 'below the horizon then');
     tx.append(n, d); b.append(im, tx);
     b.onclick = () => { SH.ph.tid = norm(tg.id); SH.ph.tsrc = 'you'; SH.ph.open = false; closePick(); changed(); };
     return b;
@@ -1009,10 +1024,11 @@
       group(`Up at ${fmtTime(SH.ph.t, P.spot.tz)}`, SH.up.filter(t => SH.plan.indexOf(t) < 0));
       return;
     }
-    const hit = t => norm(t.id).indexOf(q) === 0 || norm(t.name).indexOf(q) >= 0 || norm(t.id + t.name).indexOf(q) >= 0 || norm(t.type).indexOf(q) === 0;
+    const qz = fz($('shQ').value), has = (txt) => norm(txt).indexOf(q) >= 0 || (qz && fz(txt).indexOf(qz) >= 0);
+    const hit = t => norm(t.id).indexOf(q) === 0 || has(t.name) || norm(t.id + t.name).indexOf(q) >= 0 || norm(t.type).indexOf(q) === 0 || (NICK[t.id] || []).some(has);
     const all = CAT.filter(t => !t.same && hit(t)), upHits = all.filter(t => SH.alt(t) > 0), down = all.filter(t => SH.alt(t) <= 0);
     group('Matches', upHits.concat(down).slice(0, 40));
-    if (!all.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nothing matches. Try a number like M42 or NGC 7000, or a name like Veil.'; box.appendChild(p); }
+    if (!all.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nothing matches. Try a number like M42 or NGC 7000, or a name like Veil or Witch\'s Broom.'; box.appendChild(p); }
   }
   function problem(ph) {
     const tgt = BYKEY[ph.tid];
@@ -1069,8 +1085,30 @@
     $('files2').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
     $('shX').onclick = closePick; $('shQ').oninput = () => { if (SH) fillPick(); };
     /* focus the box inside the tap itself, so the keyboard is allowed to open. No preventDefault, the tap stays a normal tap. */
-    const sq = $('shQ'), wantKb = () => { if (document.activeElement !== sq) sq.focus(); };
-    sq.addEventListener('touchend', wantKb); sq.parentNode.addEventListener('click', e => { if (e.target !== sq) wantKb(); });
+    const sq = $('shQ');
+    /* iPad Safari 15 has a known bug where a box inside an embedded page gets the cursor but no keyboard
+       (WebKit bug 243480). Our own letter keys always work, and open by themselves when no keyboard shows up. */
+    const pad = $('pad'), pb = $('padBtn');
+    const ROWS = ['QWERTYUIOP', "ASDFGHJKL'", 'ZXCVBNM', '1234567890'];
+    ROWS.forEach((r, i) => { const row = document.createElement('div'); row.className = 'r'; [...r].forEach(ch => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = ch.toLowerCase(); b.textContent = ch; row.appendChild(b); }); if (i === 2) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = 'del'; b.className = 'w'; b.textContent = '⌫'; b.setAttribute('aria-label', 'Delete'); row.appendChild(b); } pad.appendChild(row); });
+    const last = document.createElement('div'); last.className = 'r';
+    [['clr', 'Clear'], [' ', 'Space'], ['hide', 'Hide']].forEach(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.className = 'w'; b.textContent = t; last.appendChild(b); });
+    pad.appendChild(last);
+    PADSET = on => { pad.hidden = !on; pb.setAttribute('aria-expanded', on ? 'true' : 'false'); pb.textContent = on ? 'Hide' : 'ABC'; };
+    pb.onclick = () => PADSET(pad.hidden);
+    pad.addEventListener('click', e => {
+      const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k;
+      if (k === 'hide') { PADSET(false); return; }
+      sq.value = k === 'del' ? sq.value.slice(0, -1) : k === 'clr' ? '' : (sq.value + k).replace(/^\s+/, '');
+      if (SH) fillPick();
+    });
+    const topVV = () => { try { return window.top.visualViewport || window.visualViewport; } catch (e) { return window.visualViewport; } };
+    sq.addEventListener('focus', () => {
+      if (!matchMedia('(pointer: coarse)').matches || !pad.hidden) return;
+      const vv = topVV(); if (!vv) return; const h0 = vv.height;
+      setTimeout(() => { if (document.activeElement === sq && pad.hidden && vv.height > h0 - 120) PADSET(true); }, 900);
+    });
+    sq.parentNode.addEventListener('click', e => { if (e.target === sq.parentNode) sq.focus(); });
     sq.addEventListener('keydown', e => { if (e.key === 'Enter') sq.blur(); });
     $('sheet').addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
     $('restart').onclick = () => { if (playing) play(); P.photos = []; P.dateTouched = false; go(1); changed(); };
