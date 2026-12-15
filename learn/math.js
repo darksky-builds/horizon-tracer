@@ -18,7 +18,9 @@ var H2F = ['CDS hips2fits picture service', 'https://alasky.cds.unistra.fr/hips-
 var D3C = ['d3-celestial by Olaf Frohn (BSD 3-clause)', 'https://github.com/ofrohn/d3-celestial'];
 var IANA = ['IANA time zone database', 'https://www.iana.org/time-zones'];
 var KARNEY = ['C. F. F. Karney, Transverse Mercator with an accuracy of a few nanometers (2011)', 'https://arxiv.org/abs/1002.1417'];
-var SEESTAR = ['Seestar S30 Pro product page (160 mm, Sony IMX585, 3840 x 2160)', 'https://eu.seestar.com/collections/seestar-smart-telescope/products/seestar-s30-pro'];
+var SC = window.SCOPE || { name: 'Seestar S30 Pro', fl: 160, w: 3840, h: 2160, px: 2.9, sensor: 'Sony IMX585', maker: '4.6° corner to corner', src: 'https://eu.seestar.com/collections/seestar-smart-telescope/products/seestar-s30-pro' };
+var SC_W = SC.w * SC.px / 1000, SC_H = SC.h * SC.px / 1000, SC_FW = 2 * Math.atan(SC_W / 2 / SC.fl) * 180 / Math.PI, SC_FH = 2 * Math.atan(SC_H / 2 / SC.fl) * 180 / Math.PI;
+var SEESTAR = [SC.name + ' specs from ZWO (' + SC.fl + ' mm, ' + SC.sensor + ', ' + SC.w + ' x ' + SC.h + ')', SC.src];
 
 /* Each topic: what it is in plain words, the formulas exactly as the code runs them, where you see the
    result in the app, how far to trust it, and the sources. */
@@ -69,7 +71,7 @@ var T = [
       'direction = atan2(−cos Dec × sin H, sin Dec × cos lat − cos Dec × sin lat × cos H)',
       '            measured from true north, through east'
     ],
-    where: 'Plan, Sky, Point to find, Build my night, My Sky.', sure: 'Within about 1 arcminute for these years. The Seestar frame is 240 arcminutes wide, so this is far finer than you need.',
+    where: 'Plan, Sky, Point to find, Build my night, My Sky.', sure: 'Within about 1 arcminute for these years. The Seestar frame is at least 76 arcminutes wide, so this is far finer than you need.',
     src: [MEEUS, SIMBAD] },
 
   { id: 'sun', title: 'Sunset, twilight and real dark', sub: 'The Sun’s position and the night grid',
@@ -163,7 +165,7 @@ var T = [
     body: [
       'Every 5 minutes each target gets one of four states. Below the horizon. Blocked, if it is behind your skyline or under your lowest height (20° unless you changed it). Too high, over 85°, where the Seestar mount struggles to track straight overhead. Or clear.',
       'Only clear steps in real dark count. Each one adds to the score. Higher targets score more because you look through less air. The Moon takes points off when it is up, lit, and close to the target. Targets the Seestar’s light pollution filter helps (emission nebulas, supernova remnants, planetary nebulas) lose less to the Moon.',
-      'The best window is the longest unbroken run of clear dark steps. These weights are my own judgment calls tuned for the S30 Pro, not from a paper.'
+      'The best window is the longest unbroken run of clear dark steps. These weights are my own judgment calls tuned for the S30 Pro, not from a paper. The app uses the same weights for every Seestar model.'
     ],
     f: [
       'each clear dark step adds (0.45 + 0.55 × sin height) × (1 − moon) × 5 min',
@@ -177,20 +179,20 @@ var T = [
 
   { id: 'scope', title: 'Seestar framing and time', sub: 'Field of view, pixel scale, mosaics and minutes',
     body: [
-      'The S30 Pro has a 160 mm lens and a Sony IMX585 sensor, 3840 by 2160 pixels at 2.9 microns each. From that the app works out the frame and how much sky each pixel covers.',
+      'The ' + SC.name.replace('Seestar ', '') + ' has a ' + SC.fl + ' mm lens and a ' + SC.sensor + ' sensor, ' + SC.w + ' by ' + SC.h + ' pixels at ' + SC.px + ' microns each. From that the app works out the frame and how much sky each pixel covers. You can pick your model in Sky Planner’s Settings.',
       'Then it compares the target’s size from the catalog. Under 7.5% of the frame height reads as small. Over 85% reads as tight. Longer than the frame height but shorter than its width fits only when turned right. Bigger than that gets a mosaic estimate, assuming 15% overlap between panels.',
       'The minutes are rules of thumb for this scope from experience, not from a paper, so they are labelled as estimates in the app.'
     ],
     f: [
-      'sensor = 3840 × 2.9 µm = 11.14 mm by 2160 × 2.9 µm = 6.26 mm',
-      'field = 2 × atan(size ÷ (2 × 160 mm)) = 3.99° × 2.24° (4.6° corner to corner)',
-      'pixel scale = 206.265 × 2.9 ÷ 160 = 3.74 arcsec per pixel',
+      'sensor = ' + SC.w + ' × ' + SC.px + ' µm = ' + SC_W.toFixed(2) + ' mm by ' + SC.h + ' × ' + SC.px + ' µm = ' + SC_H.toFixed(2) + ' mm',
+      'field = 2 × atan(size ÷ (2 × ' + SC.fl + ' mm)) = ' + SC_FW.toFixed(2) + '° × ' + SC_FH.toFixed(2) + '° (ZWO lists ' + SC.maker + ')',
+      'pixel scale = 206.265 × ' + SC.px + ' ÷ ' + SC.fl + ' = ' + (206.265 * SC.px / SC.fl).toFixed(2) + ' arcsec per pixel',
       'mosaic panels = ceil(long side ÷ (width × 0.85)) × ceil(short side ÷ (height × 0.85))',
       'minutes (least, good): emission 60, 120   remnant 90, 150   planetary 30, 60',
       '   galaxy 90, 150 (60, 120 if bright and big)   cluster 20, 45   reflection 60, 120',
       '   own picks: M42 and M45 20, 45   M31 40, 90   M27 30, 60'
     ],
-    where: 'Target cards, Build my night, the Sky tab frame box.', sure: 'Field of view matches the maker’s 4.6° figure. Minutes are estimates (6/10), because sky darkness changes them a lot.',
+    where: 'Target cards, Build my night, the Sky tab frame box.', sure: 'Field of view matches the maker’s figure of ' + SC.maker + '. Minutes are estimates (6/10), tuned for the S30 Pro, and sky darkness changes them a lot.',
     src: [SEESTAR, ONGC] },
 
   { id: 'wx', title: 'GO, MAYBE or NO', sub: 'How the weather call is made',

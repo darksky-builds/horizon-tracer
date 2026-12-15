@@ -134,6 +134,7 @@ function render() {
   else if (VIEW === 'quiz') LX.quizView(main);
   else if (VIEW === 'find') LX.findView(main);
   else if (VIEW === 'math') { if (VIEW_ARG) MV.topic(main, VIEW_ARG); else MV.home(main); }
+  else if (VIEW === 'first') FIRST.view(main, h, get, set, toast);
 }
 
 function home() {
@@ -150,6 +151,16 @@ function home() {
     ]),
     h('div', { class: 'prog' }, [h('i', { style: 'width:' + Math.round(100 * learned / LESSONS.length) + '%' })])
   ]));
+
+  /* first night guide: shown to anyone with beginner help on, and reachable from Sky Planner's Settings for everyone */
+  if (peek('beginner')) {
+    var fd = get('first:' + ((window.SCOPE || {}).key || 's30pro'), {}) || {}, fn = Object.keys(fd).length;
+    main.appendChild(h('section', { class: 'sect' }, [
+      h('h2', { text: 'Your first night' }),
+      h('p', { class: 'muted', text: 'Step by step with your ' + ((window.SCOPE || {}).name || 'Seestar') + ', from charging it to saving your picture.' }),
+      h('div', { class: 'list' }, [h('button', { type: 'button', class: 'row', onclick: function () { go('first'); } }, [h('span', { class: 't' }, ['First shoot guide', h('small', { text: fn ? fn + ' steps ticked so far' : 'With a checklist' })]), h('span', { class: 'mk', text: 'OPEN' })])])
+    ]));
+  }
 
   /* targets */
   var tsec = h('section', { class: 'sect' }, [h('div', { class: 'head' }, [h('h2', { text: 'Tonight’s targets' }), h('button', { type: 'button', class: 'link', text: ts.length ? 'Change' : 'Add targets', onclick: function () { go('pick'); } })])]);
@@ -389,14 +400,14 @@ setRed(document.documentElement.classList.contains('red'));
 redBtn.addEventListener('click', function () { var on = !document.documentElement.classList.contains('red'); setRed(on); set('red', on); });
 
 /* ---------- start ---------- */
-(function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) { VIEW = 'math'; VIEW_ARG = m[1] || null; } })();
+(function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) { VIEW = 'math'; VIEW_ARG = m[1] || null; } else if (location.hash === '#first') VIEW = 'first'; })();
 render();
 fetch('../catalog.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (c) {
   CAT = {}; CAT_LIST = c.targets || [];
   CAT_LIST.forEach(function (t) { CAT[t.id] = t; });
   if (VIEW === 'home' || VIEW === 'pick' || (VIEW === 'math' && !VIEW_ARG)) render();
 }).catch(function () {});
-window.addEventListener('hashchange', function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) go('math', m[1] || null); });
+window.addEventListener('hashchange', function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) go('math', m[1] || null); else if (location.hash === '#first') go('first'); });
 window.addEventListener('pageshow', function (e) { if (e.persisted) { NIGHT = nightKey(); render(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && nightKey() !== NIGHT) { NIGHT = nightKey(); if (VIEW === 'home') render(); } });
 /* offline saving now comes from Sky Planner itself, so retire the old Learn-only worker */
