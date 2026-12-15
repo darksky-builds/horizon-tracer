@@ -3483,6 +3483,7 @@ const PF = (() => {
     closeSheets(); fillSel(id || null);
     $('#pf').hidden = false; $('#pfClose').focus({ preventScroll: true });
     if (!P.id) { say('Pick a target first. Build a plan, or pick one on the Sky tab or in Find a target.'); return; }
+    if (!P.raf) P.raf = requestAnimationFrame(tick);
     if (P.started) go(); else { $('#pfStart').hidden = false; say('Tap Start, then allow motion access if your phone asks.'); }
   }
   async function start() {
@@ -3507,9 +3508,10 @@ const PF = (() => {
   }
   function say(m, bad) { const e = $('#pfMsg'); e.textContent = m; e.className = 'pfmsg' + (bad ? ' bad' : ''); }
   function tick() {
-    P.raf = 0; if (!P.on) return;
+    P.raf = 0; if ($('#pf').hidden) return;
     const r = P.id && rowById(P.id);
-    if (r && P.mag != null) {
+    if (r) { const t0 = where(r.tg, Date.now()); $('#pfTgt').textContent = Math.round(t0.az) + '° ' + dirName(t0.az) + ', ' + Math.round(t0.alt) + '° up'; }
+    if (r && P.on && P.mag != null) {
       const t = where(r.tg, Date.now()), az = wrap360(P.mag + decl()), al = P.alt;
       const dAz = w180(t.az - az), dAl = t.alt - al, cosA = Math.cos(clamp((t.alt + al) / 2, -80, 80) * R), off = Math.hypot(dAz * cosA, dAl);
       $('#pfTgt').textContent = Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up';
