@@ -578,7 +578,7 @@
   }
   function fitScreen() {
     const [w, h] = sizes('prev'); out.width = w; out.height = h;
-    const sc = $('screen'); sc.style.aspectRatio = w + ' / ' + h; sc.style.maxWidth = P.fmt === 'v' ? '420px' : '100%';
+    const sc = $('screen'); sc.style.aspectRatio = w + ' / ' + h; sc.style.maxWidth = P.fmt === 'v' ? 'min(340px, calc(54vh * 9 / 16))' : '100%';
     if (!('aspectRatio' in sc.style)) sc.style.height = (sc.clientWidth * h / w) + 'px';
   }
   let playing = null;
@@ -586,13 +586,14 @@
     if (!R || !P.spot) return; buildTimeline(); fitScreen();
     const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
     renderFrame(t, out); $('ov').hidden = true;
-    $('play').disabled = false; $('make').disabled = !TL.segs.length;
-    $('how').textContent = TL.segs.length ? `${Math.round(TL.dur)} seconds long.` : 'Add a picture with a target to make a video.';
+    $('play').disabled = !TL.segs.length; $('make').disabled = !TL.segs.length;
+    $('how').textContent = TL.segs.length ? `${P.spot.name} · ${fmtDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap a picture below and pick its target.';
   }
   function play() {
-    if (playing) { cancelAnimationFrame(playing.raf); playing = null; $('play').textContent = 'Play'; poster(); return; }
-    buildTimeline(); fitScreen(); const t0 = performance.now(); $('play').textContent = 'Stop';
-    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { playing = null; $('play').textContent = 'Play'; poster(); return; } renderFrame(t, out); playing.raf = requestAnimationFrame(step); };
+    const pb = $('play');
+    if (playing) { cancelAnimationFrame(playing.raf); playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; }
+    buildTimeline(); if (!TL.segs.length) return; fitScreen(); const t0 = performance.now(); pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
+    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { playing = null; pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview'); poster(); return; } renderFrame(t, out); playing.raf = requestAnimationFrame(step); };
     playing = { raf: requestAnimationFrame(step) };
   }
 
@@ -618,7 +619,7 @@
       const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
       enc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
       while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 2));
-      if (i % 3 === 0) { progress(i / N, `Making frame ${i + 1} of ${N}`); await new Promise(r => setTimeout(r, 0)); if (i % 30 === 0) { const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height); } }
+      if (i % 3 === 0) { progress(i / N, left(i / N)); await new Promise(r => setTimeout(r, 0)); if (i % 30 === 0) { const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height); } }
     }
     if (err) throw err;
     if (stopFlag) { try { enc.close(); } catch (e) {} return null; }
@@ -640,7 +641,7 @@
         const t = (performance.now() - t0) / 1000;
         if (stopFlag || t > TL.dur) { ok(); return; }
         renderFrame(t, cv); const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height);
-        progress(t / TL.dur, 'Recording as it plays. Keep this screen open.'); requestAnimationFrame(step);
+        progress(t / TL.dur, 'Keep this screen open while it plays through.'); requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     });
@@ -648,11 +649,14 @@
     if (stopFlag) return null;
     return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
   }
+  let t0Make = 0;
+  function left(k) { if (k < 0.04) return 'Getting started'; const s = (performance.now() - t0Make) / 1000 * (1 - k) / k; return s < 8 ? 'Almost done' : `About ${s < 60 ? Math.ceil(s / 5) * 5 + ' seconds' : Math.ceil(s / 60) + ' minute' + (s > 60 ? 's' : '')} left`; }
+  function go(n) { ['s1', 's2', 's3'].forEach((id, i) => { $(id).hidden = i !== n - 1; }); window.scrollTo(0, 0); }
   function progress(k, msg) { $('bar').style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; if (msg) $('busyMsg').textContent = msg; }
   async function make() {
     if (playing) play();
     buildTimeline(); if (!TL.segs.length) return;
-    stopFlag = false; $('busy').hidden = false; $('done').hidden = true; $('make').disabled = true; $('play').disabled = true; progress(0, 'Getting ready');
+    stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, 'Getting started');
     let blob = null, how = '';
     try {
       let [W, H] = sizes('full'); const codec = await pickCodec(W, H);
@@ -660,14 +664,14 @@
       else { [W, H] = sizes('rec'); blob = await makeRec(W, H); how = 'rec'; }
       if (!blob && !stopFlag) throw new Error('This browser can\'t make video files.');
     } catch (e) {
-      $('busyMsg').textContent = ''; $('how').textContent = `The video couldn't be made here (${e && e.message ? e.message : e}). You can press Play and use the screen recorder instead.`;
+      blob = null; go(2); poster(); $('how').textContent = `This browser couldn't make the video. You can play the preview and use the screen recorder instead.`; return;
     }
-    $('busy').hidden = true; $('make').disabled = false; $('play').disabled = false;
+    $('busy').hidden = true;
     if (blob) {
       lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-reel-${P.date}.${ext}`;
       const v = $('vid'); if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(blob); $('done').hidden = false;
-      $('doneMsg').textContent = `${(blob.size / 1048576).toFixed(1)} MB, ${how === 'full' ? (P.fmt === 'v' ? '1080 by 1920' : '1920 by 1080') : (P.fmt === 'v' ? '720 by 1280, recorded live' : '1280 by 720, recorded live')}. Save it, then add music in Instagram or CapCut if you like.`;
-    }
+      $('doneMsg').textContent = 'It goes to your Photos or Files. Add music in Instagram or CapCut if you like.';
+    } else { go(2); }
     poster();
   }
   async function saveVid() {
@@ -690,9 +694,11 @@
   async function addFiles(list) {
     const files = Array.from(list || []).filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name));
     if (!files.length) return;
-    $('ov').hidden = false; $('ov').textContent = 'Reading your pictures';
+    if (!P.spot || !R) { await ready; if (!P.spot || !R) return; }
+    go(2); $('ov').hidden = false; $('ov').textContent = 'Reading your pictures';
     for (const f of files) { if (P.photos.length >= MAXPH) break; const ph = await loadPhoto(f); if (ph) { guess(ph); P.photos.push(ph); } }
     if (!P.dateTouched && P.photos.length) { const nights = P.photos.map(p => nightOf(P.spot.tz, p.t)); const n0 = nights[0]; if (nights.every(n => n === n0) && n0 !== P.date) { P.date = n0; $('date').value = n0; $('planNote').hidden = false; $('planNote').textContent = `Set to the night of ${fmtDay(n0)} from your pictures.`; } }
+    if (!P.photos.length) go(1);
     P.photos.forEach(fromPlan);
     changed();
   }
@@ -712,35 +718,40 @@
     };
     inp.oninput = show; inp.onfocus = show; inp.onblur = () => setTimeout(() => { ul.hidden = true; }, 150);
   }
+  function problem(ph) {
+    const tgt = BYKEY[ph.tid];
+    if (!tgt) return 'Which target is this?';
+    if (altAzOf(dirOf(frameAt(ph.t), tgt)).alt < 0) return `Below the horizon at ${fmtTime(ph.t, P.spot.tz)}. Check the time.`;
+    if (nightOf(P.spot.tz, ph.t) !== P.date) return 'From another night';
+    return '';
+  }
   function renderList() {
     const box = $('list'); box.innerHTML = '';
+    const n = P.photos.length; $('countH').textContent = n === 1 ? '1 picture' : `${n} pictures`;
     P.photos.forEach(ph => {
       const row = document.createElement('div'); row.className = 'ph';
-      const th = document.createElement('canvas'); th.width = 192; th.height = 192; const c = th.getContext('2d'), s = Math.max(192 / ph.w, 192 / ph.h); c.drawImage(ph.cv, (192 - ph.w * s) / 2, (192 - ph.h * s) / 2, ph.w * s, ph.h * s);
-      const f = document.createElement('div'); f.className = 'f';
+      const th = document.createElement('canvas'); th.width = 128; th.height = 128; const c = th.getContext('2d'), s = Math.max(128 / ph.w, 128 / ph.h); c.drawImage(ph.cv, (128 - ph.w * s) / 2, (128 - ph.h * s) / 2, ph.w * s, ph.h * s);
+      const tgt = BYKEY[ph.tid], bad = problem(ph);
+      const txt = document.createElement('div');
+      const t1 = document.createElement('div'); t1.className = 't' + (tgt ? '' : ' ask'); t1.textContent = tgt ? (nameOf(tgt) !== tgt.id ? `${nameOf(tgt)} (${tgt.id})` : tgt.id) : 'Which target is this?';
+      const t2 = document.createElement('div'); t2.className = 's';
+      if (bad && tgt) { t2.style.color = 'var(--warn)'; t2.textContent = bad; }
+      else { const b = [fmtTime(ph.t, P.spot.tz)]; if (ph.nm.frames) b.push(`${ph.nm.frames} frames`); t2.textContent = b.join(' · '); }
+      txt.append(t1, t2);
+      const fix = document.createElement('button'); fix.textContent = bad ? 'Fix' : 'Edit'; if (bad) fix.className = 'pri';
+      const ed = document.createElement('div'); ed.className = 'ed'; ed.hidden = !(bad && ph.open !== false);
+      fix.onclick = () => { ed.hidden = !ed.hidden; ph.open = !ed.hidden; };
       const two = document.createElement('div'); two.className = 'two';
       const pk = document.createElement('div'); pk.className = 'pick'; targetPicker(ph, pk);
       const tm = document.createElement('input'); tm.type = 'time'; tm.value = hhmm(ph.t, P.spot.tz); tm.setAttribute('aria-label', 'Time');
-      tm.onchange = () => { const m = /^(\d\d):(\d\d)/.exec(tm.value); if (!m) return; const [y, mo, d] = P.date.split('-').map(Number); let t = localToUtc(y, mo, d, +m[1], +m[2], P.spot.tz); if (+m[1] < 12) t += 86400000; ph.t = t; ph.how = 'you'; changed(); };
+      tm.onchange = () => { const m = /^(\d\d):(\d\d)/.exec(tm.value); if (!m) return; const [y, mo, d] = P.date.split('-').map(Number); let t = localToUtc(y, mo, d, +m[1], +m[2], P.spot.tz); if (+m[1] < 12) t += 86400000; ph.t = t; ph.how = 'you'; ph.open = true; changed(); };
       two.append(pk, tm);
-      const note = document.createElement('input'); note.type = 'text'; note.placeholder = 'Your own line (optional)'; note.value = ph.note; note.maxLength = 140; note.setAttribute('aria-label', 'Your own line');
+      const note = document.createElement('input'); note.type = 'text'; note.placeholder = 'Add your own line (optional)'; note.value = ph.note; note.maxLength = 140; note.setAttribute('aria-label', 'Your own line');
       note.onchange = () => { ph.note = note.value.trim(); poster(); };
       const acts = document.createElement('div'); acts.className = 'acts';
-      const info = document.createElement('p'); info.className = 'fine';
-      const bits = []; if (ph.nm.frames) bits.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`); bits.push(ph.how === 'name' ? 'time from file name' : ph.how === 'photo' ? 'time from the picture' : ph.how === 'you' ? 'time set by you' : 'time from the file date, check it');
-      if (ph.tsrc === 'plan') bits.push('target from your plan');
-      info.textContent = bits.join(' · ');
-      const del = document.createElement('button'); del.textContent = 'Remove'; del.onclick = () => { P.photos = P.photos.filter(x => x !== ph); changed(); };
-      acts.append(info, del);
-      f.append(two, note, acts);
-      const tgt = BYKEY[ph.tid];
-      if (!tgt) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = 'Pick the target so it can find it in the sky.'; f.appendChild(w); }
-      else {
-        const a = altAzOf(dirOf(frameAt(ph.t), tgt));
-        if (a.alt < 0) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = `${tgt.id} was below the horizon at ${fmtTime(ph.t, P.spot.tz)}. Check the time.`; f.appendChild(w); }
-        else if (nightOf(P.spot.tz, ph.t) !== P.date) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = 'This picture is from another night.'; f.appendChild(w); }
-      }
-      row.append(th, f); box.appendChild(row);
+      const del = document.createElement('button'); del.textContent = 'Remove picture'; del.onclick = () => { P.photos = P.photos.filter(x => x !== ph); if (!P.photos.length) { go(1); } changed(); };
+      acts.append(del); ed.append(two, note, acts);
+      row.append(th, txt, fix, ed); box.appendChild(row);
     });
   }
   function fillSpots() {
@@ -758,6 +769,12 @@
   function planNote() { const b = planBlocks(), el = $('planNote'); if (b.length) { el.hidden = false; el.textContent = `Your saved plan for this night has ${b.length} target${b.length > 1 ? 's' : ''}. Pictures without a target in the name get matched to it by time.`; } }
   function bindUi() {
     $('files').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+    $('files2').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+    $('restart').onclick = () => { if (playing) play(); P.photos = []; P.dateTouched = false; go(1); changed(); };
+    $('edit').onclick = () => { go(2); poster(); };
+    const rb = $('redBtn'), setRed = on => { document.documentElement.classList.toggle('red', on); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#060000' : '#08090b'; };
+    setRed(document.documentElement.classList.contains('red'));
+    rb.onclick = () => { const on = !document.documentElement.classList.contains('red'); setRed(on); store.set('red', on); };
     const drop = $('drop');
     drop.addEventListener('dragover', e => { e.preventDefault(); });
     drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
@@ -769,6 +786,7 @@
     const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
     $('play').onclick = play; $('make').onclick = make; $('stop').onclick = () => { stopFlag = true; }; $('save').onclick = saveVid;
   }
+  function fail(m) { $('ov').textContent = m; $('ov').hidden = false; const e = $('err'); e.textContent = m; e.hidden = false; }
   async function boot() {
     bindUi();
     try {
@@ -778,15 +796,15 @@
       const mine = await idbSpots();
       SPOTS = mine.filter(s => s && s.mask && isFinite(s.lat)).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => Object.assign({ mine: true }, s)).concat(ex);
       for (const u of ['../about.json', '../descriptions.json', '../targets.json']) { try { absorbAbout(await getJ(u)); } catch (e) {} }
-    } catch (e) { $('ov').textContent = 'The sky data didn\'t load. Check the signal and reload.'; return; }
-    if (!SPOTS.length) { $('ov').textContent = 'No spots found.'; return; }
+    } catch (e) { fail('The sky data didn\'t load. Check the signal and reload.'); return; }
+    if (!SPOTS.length) { fail('No spots found.'); return; }
     const want = store.main('spot', null); P.spot = SPOTS.find(s => s.id === want) || SPOTS[0];
     P.date = nightOf(P.spot.tz, Date.now()); $('date').value = P.date;
     fillSpots();
-    try { buildScene(); } catch (e) { $('ov').textContent = 'This device couldn\'t start the 3D view.'; return; }
+    try { buildScene(); } catch (e) { fail('This device couldn\'t start the 3D view.'); return; }
     buildSkyline(P.spot); planNote(); changed();
     if (/#test/.test(location.hash)) window.__nreel = { P, TL: () => (buildTimeline(), TL), show: t => renderFrame(t, out), stateAt, pickCodec };
     if (window.NREEL_TEST) window.NREEL_TEST({ P, R, TL: () => TL, renderFrame, addFiles, make, pickCodec, stateAt, buildTimeline, BYKEY, changed });
   }
-  boot();
+  const ready = boot();
 })();
