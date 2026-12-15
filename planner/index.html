@@ -344,6 +344,71 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
 .sheetin.tall{max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .date,.date .ic,.dlbl{flex:none}
 .wxg .c.nd{background:transparent!important}
+/* round 4: picking and dragging blocks, search, saved plans, offline checklist, full screen pictures */
+.tl.big .blk{touch-action:pan-x}
+.tl.big .blk.on{touch-action:none;cursor:grab;z-index:2}
+.blk .bn:empty{display:none}
+.blk .hd{width:16px;background:rgba(0,0,0,.18)}
+.tlwrap{scrollbar-width:none}.tlwrap::-webkit-scrollbar{display:none}
+.icbtn{width:42px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.icbtn svg{width:19px;height:19px}
+.netpill{flex:none;font:700 11px var(--mono);letter-spacing:.04em;color:var(--warn);border:1px solid var(--warn);border-radius:20px;padding:3px 8px;white-space:nowrap}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.quick button{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;font-size:14.5px}
+.quick svg{width:18px;height:18px;flex:none}
+.offbtn em{font-style:normal;font:600 12px var(--mono);color:var(--warn);margin-left:2px}
+.offbtn.ready em{color:var(--clear)}
+.ptext{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.thb{padding:0;border:0;background:none;min-height:0;border-radius:4px;line-height:0}
+.bigb{display:block;position:relative;width:100%;max-width:520px;margin:0 auto 10px;padding:0;border:0;background:#000;border-radius:6px;overflow:hidden;min-height:0}
+.bigb img.big{margin:0!important;border-radius:0!important}
+.zhint{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:650;padding:3px 8px;border-radius:12px;line-height:1.4}
+.zv{position:fixed;inset:0;z-index:14;background:#000;display:flex;flex-direction:column}
+.zvst{flex:1;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:grab}
+.zvst img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+:root.red .zvst img,:root.red .srl img{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.55)}
+.zvbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.zvbar p{flex:1 1 100%;margin:0;font-size:13.5px;color:var(--dim)}
+.zvbar .vsw{margin-left:0}
+.zvbar #zvClose{margin-left:auto}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.shead h2{margin:0}
+#srchQ{width:100%;font-size:17px}
+.srl,.svl{list-style:none;margin:8px 0 0;padding:0}
+.srl li{border-top:1px solid var(--line)}
+.srl button{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:8px 2px;border:0;border-radius:0;background:none;font-weight:400;min-height:0}
+.srl img{width:48px;height:48px;border-radius:4px;object-fit:cover;background:#000}
+.srl .t b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srl .t span{display:block;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srl em{font-style:normal;font:12px var(--mono);color:var(--faint);text-align:right}
+.srl em.up{color:var(--clear)}
+.svrow{display:flex;gap:8px}
+.svrow input{flex:1;min-width:0}
+.svl li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.svl .t{min-width:0}
+.svl .t b{display:block;font-weight:650}
+.svl .t span{display:block;font-size:13px;color:var(--dim)}
+.svl .btns{display:flex;gap:6px;flex:none}
+button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
+.odots{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
+.odots button{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;font:700 13px var(--mono);color:var(--dim)}
+.odots button.ok{border-color:var(--clear);color:var(--clear)}
+.odots button.cur{background:var(--panel2);color:var(--text);border-width:2px}
+.ostep h3{margin:2px 0 8px;font-size:20px}
+.ostep .ostate{font-size:16px;margin:0 0 8px}
+.ostep .ostate.ok{color:var(--clear)}
+.ostep .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.resume{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:11;box-shadow:0 4px 18px rgba(0,0,0,.5);background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+.spots li.grp{background:none;border:0;grid-column:1/-1;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700;margin:8px 0 -4px}
+.spots li.grp.none{text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;margin:0}
+.read .hmag{display:block;font:600 12px var(--mono);color:#cfd3d9;margin-top:2px}
+:root.red .read .hmag{color:var(--dim)}
+@media (max-width:699px){
+  .resume{bottom:calc(var(--tabH) + 14px + env(safe-area-inset-bottom))}
+  .spotbtn{max-width:36vw}
+  .icbtn{width:38px}
+}
+@media (max-width:380px){.netpill{display:none}}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -361,6 +426,8 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
     <label class="dlbl"><span id="dLbl">Tonight</span><input id="dIn" type="date" aria-label="Pick a night"></label>
     <button id="dNext" type="button" class="ic" aria-label="Next night">›</button>
   </div>
+  <span id="netPill" class="netpill" hidden>No signal</span>
+  <button id="findBtn" type="button" class="icbtn" aria-label="Find a target" title="Find a target"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
   <button id="redBtn" type="button" class="redbtn" aria-pressed="false" aria-label="Red light" title="Red light keeps your night vision"><i></i></button>
 </header>
 <nav class="tabs" role="tablist" aria-label="Sections">
@@ -384,6 +451,7 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
       <div class="wxbar"><p class="fine" id="wxSrc"></p><button id="wxRef" type="button" class="tight">Refresh</button></div>
     </div>
     <p id="wxMsg" class="fine" hidden></p>
+    <div class="quick"><button id="offBtn" type="button" class="offbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>Offline checklist</span><em id="offCount"></em></button><button id="findBtn2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Find a target</span></button></div>
   </div>
   <div class="plangrid">
   <div class="sect" id="nightCard">
@@ -391,11 +459,11 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
       <h2>Your night</h2>
       <div class="acts"><button id="autoBtn" type="button" class="pri">Build my night</button><button id="rndBtn" type="button">Random</button><button id="planUndo" type="button" hidden>Undo</button><button id="clrBtn" type="button">Clear</button></div>
     </div>
-    <div class="tlz"><button id="tlzOut" type="button" aria-label="Zoom the timeline out">−</button><b id="tlzLvl">Whole night</b><button id="tlzIn" type="button" aria-label="Zoom the timeline in">+</button><p id="tlHelp" class="fine" hidden>Drag a block's ends to change its times. Pinch to zoom.</p></div>
+    <div class="tlz"><button id="tlzOut" type="button" aria-label="Zoom the timeline out">−</button><b id="tlzLvl">Whole night</b><button id="tlzIn" type="button" aria-label="Zoom the timeline in">+</button><p id="tlHelp" class="fine" hidden>Tap a block, then drag its ends or its middle. Pinch to zoom.</p></div>
     <div class="tlwrap" id="tlWrap"><div class="tl big" id="tlNight"></div><span id="tlTip" hidden></span></div>
     <ol id="planList" class="plan"></ol>
     <p id="planEmpty" class="muted">Nothing planned yet. Tap Build my night, or add targets from the list below.</p>
-    <div id="planText" class="ptext" hidden><button id="copyBtn" type="button">Copy plan</button><span id="copyMsg" role="status"></span></div>
+    <div class="ptext"><button id="copyBtn" type="button">Copy plan</button><button id="savedBtn" type="button">Saved plans</button><span id="copyMsg" role="status"></span></div>
   </div>
 
   <div class="sect">
@@ -451,6 +519,7 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
   <div class="skybar">
     <label>Show path of <select id="skySel"></select></label>
     <button id="aimBtn" type="button" class="pri">Look at it</button>
+    <button id="skyFind" type="button">Find a target</button>
   </div>
   <p id="skyInfo" class="skyinfo"></p>
 </section>
@@ -467,7 +536,7 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
    <div class="cam" id="hCam" style="margin-top:12px">
     <video id="hVid" playsinline muted autoplay></video>
     <div class="x"></div><div class="ring"></div>
-    <div class="read"><div><span>Bearing</span><b id="hBear">---</b></div><div style="text-align:right"><span>Height</span><b id="hAlt">---</b></div></div>
+    <div class="read"><div><span>True bearing</span><b id="hBear">---</b><small id="hMag" class="hmag"></small></div><div style="text-align:right"><span>Height</span><b id="hAlt">---</b></div></div>
     <div class="arm" id="hArm" hidden></div>
     <div class="hint"><span id="hDot" class="steady"></span><span id="hHintT">Waiting for the compass</span></div>
     <div class="start" id="hStart">
@@ -631,6 +700,40 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
 <div id="pic" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="picH">
   <div class="sheetin tall"><div id="picBody"></div><div class="wnav"><button id="picClose" type="button">Close</button></div></div>
 </div>
+<div id="zv" class="zv" hidden role="dialog" aria-modal="true" aria-label="Full screen picture">
+  <div id="zvStage" class="zvst"><img id="zvImg" alt="" draggable="false"></div>
+  <div class="zvbar">
+    <p id="zvMsg"></p>
+    <div class="vsw" id="zvMode" role="group" aria-label="Framing"><button type="button" data-m="close" aria-pressed="true">Close up</button><button type="button" data-m="frame" aria-pressed="false">Seestar frame</button></div>
+    <button id="zvClose" type="button">Close</button>
+  </div>
+</div>
+<div id="srch" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="srchH">
+  <div class="sheetin tall">
+    <div class="shead"><h2 id="srchH">Find a target</h2><button id="srchClose" type="button">Close</button></div>
+    <input id="srchQ" type="search" placeholder="M31, Orion, NGC 7000, galaxy" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search all targets">
+    <p id="srchNote" class="muted"></p>
+    <ul id="srchList" class="srl"></ul>
+  </div>
+</div>
+<div id="saved" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="svH">
+  <div class="sheetin tall">
+    <div class="shead"><h2 id="svH">Saved plans</h2><button id="svClose" type="button">Close</button></div>
+    <div class="svrow"><input id="svName" type="text" maxlength="48" aria-label="Name for this plan"><button id="svSave" type="button" class="pri">Save this plan</button></div>
+    <p id="svHint" class="muted"></p>
+    <ul id="svList" class="svl"></ul>
+    <p class="fine">Loading puts the same targets at the same clock times on the night you're looking at, trimmed to full darkness. Anything not up and clear then is left out.</p>
+  </div>
+</div>
+<div id="off" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="offH">
+  <div class="sheetin tall">
+    <div class="shead"><h2 id="offH">Get ready for no signal</h2><button id="offClose" type="button">Close</button></div>
+    <div id="offDots" class="odots"></div>
+    <div id="offStep" class="ostep" aria-live="polite"></div>
+    <div class="wnav"><button id="offBack" type="button">Back</button><button id="offNext" type="button">Next</button></div>
+  </div>
+</div>
+<button id="offResume" type="button" class="resume" hidden>Back to the checklist</button>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script src="../vendor/three.min.js"></script>
@@ -1152,14 +1255,7 @@ function renderHero() {
   $('#sumSub').textContent = tonight + ' at ' + s.name + '. ' + moon + '. ' + openPct() + '% of your sky is open above ' + S.minAlt + '°. Times are ' + tzAbbr(nt.t0 + 6 * 3600000, s.tz) + '.';
 }
 
-function filtered() {
-  const q = S.q.trim().toLowerCase().replace(/\s+/g, '');
-  return getNight().rows.filter(r => {
-    if (S.kind !== 'all' && kgroup(r.tg.kind) !== S.kind) return false;
-    if (q) return (r.tg.id + r.tg.name + (KIND_LABEL[r.tg.kind] || '')).toLowerCase().replace(/\s+/g, '').includes(q);
-    return r.hrs > 0;
-  });
-}
+function filtered() { const q = S.q.trim(); return matchRows(q).filter(r => (S.kind === 'all' || kgroup(r.tg.kind) === S.kind) && (q || r.hrs > 0)); }
 function renderList() {
   if (VIEW === 'pics') { renderGallery(); return; }
   const w = win(), rows = filtered(), list = $('#list'), pl = planNow();
@@ -1934,8 +2030,10 @@ function skyInfo() {
 function fillSkySel() {
   const rows = getNight().rows, sel = $('#skySel'), good = rows.filter(r => r.good.length), rest = rows.filter(r => !r.good.length);
   const opt = r => '<option value="' + esc(r.tg.id) + '">' + esc(tName(r.tg) + (r.tg.id !== tName(r.tg) ? ' (' + r.tg.id + ')' : '')) + '</option>';
+  const best = good[0] || rows[0], az = (x, y) => tName(x.tg).localeCompare(tName(y.tg), undefined, { numeric: true, sensitivity: 'base' });
+  good.sort(az); rest.sort(az);
   sel.innerHTML = '<optgroup label="Clear and dark ' + nightWord() + '">' + good.map(opt).join('') + '</optgroup><optgroup label="Not clear ' + nightWord() + '">' + rest.map(opt).join('') + '</optgroup>';
-  if (!S.sel || !rowById(S.sel)) S.sel = (good[0] || rows[0]).tg.id;
+  if (!S.sel || !rowById(S.sel)) S.sel = best.tg.id;
   sel.value = S.sel;
 }
 function aimAt(id) {
@@ -1964,7 +2062,7 @@ async function getBlob(u) { const r = await fetch(u); if (!r.ok) throw new Error
 
 async function refreshSpots() {
   let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
-  mine.sort((a, b) => (b.made || 0) - (a.made || 0));
+  mine.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   SPOTS = mine.map(s => Object.assign({ mine: true }, s)).concat(BUILTIN);
   renderSpots();
 }
@@ -1981,14 +2079,15 @@ function spotThumb(s) { /* a small drawing of the skyline */
 }
 function spotRow(s, inPicker) {
   const on = S.spot && S.spot.id === s.id, open = Math.round(C.openFraction({ N: MN, step: MSTEP, lo: s.mask, hi: new Float32Array(MN).fill(90) }, S.minAlt, 90) * 100);
-  const sub = (s.mine ? (s.how === 'trace' ? 'Your trace' : 'Your scan') : 'Saved spot') + ' · ' + open + '% open above ' + S.minAlt + '°';
+  const sub = (s.mine ? (s.how === 'trace' ? 'Traced' : 'Scanned') + (s.made ? ' ' + fmtDate(ymdIn(s.tz || 'UTC', s.made)).split(', ').pop() : '') : 'Example') + ' · ' + open + '% open above ' + S.minAlt + '°';
   return '<li class="' + (on ? 'on' : '') + '" data-spot="' + esc(s.id) + '"><img class="sk" alt="" src="' + spotThumb(s) + '"><div class="info"><b>' + esc(s.name) + '</b><span>' + esc(sub) + '</span></div><div class="btns">' +
     (on ? '<button type="button" disabled>In use</button>' : '<button type="button" class="pri" data-use="' + esc(s.id) + '">Use</button>') +
     (!inPicker && s.mine ? '<button type="button" data-del="' + esc(s.id) + '">Delete</button>' : '') + '</div></li>';
 }
 function renderSpots() {
-  $('#spots').innerHTML = SPOTS.map(s => spotRow(s, false)).join('');
-  $('#pickList').innerHTML = SPOTS.map(s => spotRow(s, true)).join('');
+  const mine = SPOTS.filter(s => s.mine), ex = SPOTS.filter(s => !s.mine);
+  const grp = (pk) => (mine.length ? '<li class="grp">Your spots</li>' + mine.map(s => spotRow(s, pk)).join('') : '<li class="grp">Your spots</li><li class="grp none">None yet. Trace one where you shoot, or restore a backup.</li>') + (ex.length ? '<li class="grp">Examples</li>' + ex.map(s => spotRow(s, pk)).join('') : '');
+  $('#spots').innerHTML = grp(false); $('#pickList').innerHTML = grp(true);
 }
 function useSpot(id) {
   const s = SPOTS.find(x => x.id === id) || SPOTS[0]; if (!s) return;
@@ -2007,7 +2106,7 @@ function renderAll() {
   if (!S.spot) return;
   getNight(); if (S.k < 0) S.k = defaultK();
   $('#spotName').textContent = S.spot.name; renderDate();
-  renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky();
+  renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky(); offTick();
 }
 function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pickClose').focus(); } else $('#spotBtn').focus(); }
 
@@ -2172,7 +2271,7 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra();
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore();
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
@@ -2331,6 +2430,7 @@ const TRC = (() => {
     const r = steadyReading();
     if (r) {
       $('#hBear').textContent = fmtAz(r.mag + L().decl + L().off);
+      $('#hMag').textContent = 'Magnetic ' + Math.round(wrap360(r.mag)) + '°';
       $('#hAlt').textContent = r.alt.toFixed(1) + '°';
       const ok = r.spread < 2;
       $('#hDot').className = 'steady' + (ok ? ' on' : '');
@@ -2558,9 +2658,21 @@ function planUndo() { const k = planKey(); if (UNDO.key !== k || !UNDO.stack.len
 const fitsAll = (r, a, b) => { for (let k = a; k < b; k++) if (r.st[k] !== 2) return false; return true; };
 const groupOf = r => r.tg.same || r.tg.id;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+/* forecast No hours, as 5 minute steps of this night. Only used when the forecast belongs to this spot and night. */
+function wxMask(nt) {
+  const bad = new Uint8Array(nt.n), H = WX.H; let cov = 0, nbad = 0, why = {};
+  if (!H || H.key !== WX.key()) return { bad, cov, nbad, top: '' };
+  for (let k = nt.darkR[0]; k < nt.darkR[1]; k++) {
+    const t = tOfK(k), x = H.find(y => t >= y.t - 1800000 && t < y.t + 1800000); if (!x || !x.h) continue;
+    cov++; if (x.h.v === 'no') { bad[k] = 1; nbad++; x.h.why.forEach(r => why[r] = (why[r] || 0) + 1); }
+  }
+  return { bad, cov, nbad, top: Object.keys(why).sort((a, b) => why[b] - why[a])[0] || 'poor conditions' };
+}
 function autoPlan(mode) {
   const nt = getNight(); if (!nt.darkR) { toast('There\'s no full darkness this night to plan.'); return; }
   const free = new Uint8Array(nt.n); for (let k = nt.darkR[0]; k < nt.darkR[1]; k++) free[k] = 1;
+  const wm = wxMask(nt), allBad = wm.cov > 0 && wm.nbad >= wm.cov;
+  if (!allBad) for (let k = 0; k < nt.n; k++) if (wm.bad[k]) free[k] = 0;
   const p = [], used = new Set(), slot = r => runs(nt.n, k => free[k] && r.st[k] === 2 && nt.sun[k] <= -18).filter(f => f[1] - f[0] >= 9);
   if (mode === 'random') {
     /* any target with at least an hour clear and dark, in random order, each given 1 to 2 hours where it fits */
@@ -2590,9 +2702,10 @@ function autoPlan(mode) {
       used.add(groupOf(best.r)); p.push({ id: best.r.tg.id, a: edgeT(best.a), b: edgeT(best.b) });
     }
   }
-  if (!p.length) { toast('Nothing clears your skyline while it\'s dark.'); return; }
+  if (!p.length) { toast(wm.nbad && !allBad ? 'Nothing clears your skyline in the hours the forecast looks usable.' : 'Nothing clears your skyline while it\'s dark.'); return; }
   planSnap(); planSave(p); EDIT = null; renderAll();
-  toast((mode === 'random' ? 'Random night with ' : 'Planned ') + p.length + ' targets. Drag a block\'s ends to change its times.');
+  const wnote = allBad ? ' The forecast says ' + wm.top + ' all night, so this plan is for if it clears.' : wm.nbad ? ' Skipped the hours the forecast says ' + wm.top + '.' : '';
+  toast((mode === 'random' ? 'Random night with ' : 'Planned ') + p.length + ' targets.' + wnote);
 }
 function swapOne(i) { /* another target that stays clear of your skyline for the whole block */
   const p = planNow(), x = p[i]; if (!x) return;
@@ -2617,97 +2730,144 @@ function tlTicks(w, inner) {
 }
 function renderPlan() {
   const p = planNow(), w = win(), tl = $('#tlNight'), nt = getNight();
+  if (EDIT != null && !p[EDIT]) EDIT = null;
   tl.style.width = (TLZ * 100) + '%';
+  const W = ($('#tlWrap').clientWidth || 600) * TLZ;
   let blocks = '';
   p.forEach((x, i) => {
     const r = rowById(x.id), bad = blockFlags(x, r).length + WX.flag(x.a, x.b).length > 0, a = pctK((x.a - nt.t0) / nt.dt, w), b = pctK((x.b - nt.t0) / nt.dt, w);
-    blocks += '<span class="blk' + (bad ? ' bad' : '') + (EDIT === i ? ' on' : '') + '" data-i="' + i + '" style="left:' + a + '%;width:' + Math.max(0.6, b - a) + '%"><b class="hd l" data-h="a"></b><span class="bn">' + esc(tName(r.tg)) + '<small>' + fT(x.a) + ' to ' + fT(x.b) + '</small></span><b class="hd r" data-h="b"></b></span>';
+    blocks += '<span class="blk' + (bad ? ' bad' : '') + (EDIT === i ? ' on' : '') + '" data-i="' + i + '" style="left:' + a + '%;width:' + Math.max(0.6, b - a) + '%">' + blkInner(r, x, (b - a) / 100 * W, EDIT === i) + '</span>';
   });
   let moon = '';
   if (nt.moonIllum > 0.03) for (const m of runs(nt.n, k => nt.moon[k].alt > 0)) moon += '<i class="moonb" style="left:' + pctK(m[0], w) + '%;width:' + (pctK(m[1], w) - pctK(m[0], w)) + '%"></i>';
   tl.innerHTML = bgSegs(w) + moon + blocks + nowMark(w) + tlTicks(w, tl);
-  $('#tlzOut').disabled = TLZ <= 1; $('#tlzIn').disabled = TLZ >= 8; $('#tlzLvl').textContent = TLZ === 1 ? 'Whole night' : TLZ + '×';
-  $('#planEmpty').hidden = p.length > 0; $('#planText').hidden = !p.length; $('#clrBtn').disabled = !p.length;
+  $('#tlzOut').disabled = TLZ <= 1; $('#tlzIn').disabled = TLZ >= 8; $('#tlzLvl').textContent = TLZ <= 1 ? 'Whole night' : (Math.round(TLZ * 10) / 10).toFixed(1) + '×';
+  $('#planEmpty').hidden = p.length > 0; $('#copyBtn').disabled = !p.length; $('#clrBtn').disabled = !p.length;
   $('#planUndo').hidden = !(UNDO.key === planKey() && UNDO.stack.length);
   $('#tlHelp').hidden = !p.length;
   $('#planList').innerHTML = p.map((x, i) => {
     const r = rowById(x.id), ka = kOfT(x.a), fl = blockFlags(x, r).concat(WX.flag(x.a, x.b));
     const ed = EDIT === i ? '<div class="edit"><label>Start <input type="time" data-ta="' + i + '" value="' + hm24(x.a, S.spot.tz) + '"></label><label>End <input type="time" data-tb="' + i + '" value="' + hm24(x.b, S.spot.tz) + '"></label><button type="button" data-done="' + i + '">Done</button><button type="button" data-rm="' + i + '">Remove</button></div>' : '';
-    return '<li><img class="th" alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 96) + '" onerror="this.style.visibility=\'hidden\'"><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span><span class="gear">' + gearLine(r.tg) + '</span></span>' +
+    return '<li><button type="button" class="thb" data-pic="' + esc(r.tg.id) + '" aria-label="Picture of ' + esc(tName(r.tg)) + '"><img class="th" alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"></button><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span><span class="gear">' + gearLine(r.tg) + '</span></span>' +
       '<span class="pbtn"><button type="button" data-sw="' + i + '" aria-label="Swap ' + esc(tName(r.tg)) + ' for a random target that fits">Swap</button><button type="button" data-ed="' + i + '" aria-expanded="' + (EDIT === i) + '">Edit</button></span>' + (fl.length ? '<span class="flag">' + fl.join(' ') + '</span>' : '') + ed + '</li>';
   }).join('');
 }
+/* the words inside a block, sized to fit: full name, then the catalog number, then nothing */
+function blkInner(r, x, px, on) {
+  const nm = tName(r.tg), id = r.tg.id, room = px - (on ? 30 : 10);
+  const lab = room >= nm.length * 7.2 ? nm : room >= id.length * 7.2 ? id : '';
+  const tm = room >= 118 ? fT(x.a) + ' to ' + fT(x.b) : room >= 46 && lab ? fT(x.a).replace(/\s?[ap]m$/i, '') : '';
+  return (on ? '<b class="hd l" data-h="a"></b>' : '') + '<span class="bn">' + esc(lab) + (tm ? '<small>' + tm + '</small>' : '') + '</span>' + (on ? '<b class="hd r" data-h="b"></b>' : '');
+}
 function tlZoom(z, cx) { /* keep the time under cx (px from the left of the scroll box) in place */
-  const box = $('#tlWrap'), tl = $('#tlNight'), nz = clamp(Math.round(z * 100) / 100, 1, 8); if (nz === TLZ) return;
+  const box = $('#tlWrap'), tl = $('#tlNight'); let nz = clamp(Math.round(z * 100) / 100, 1, 8); if (nz < 1.04) nz = 1; if (nz === TLZ) return;
   if (cx == null) cx = box.clientWidth / 2;
   const f = (box.scrollLeft + cx) / (tl.clientWidth || 1);
-  TLZ = nz; renderPlan(); box.scrollLeft = f * tl.clientWidth - cx;
+  TLZ = nz; renderPlan(); box.scrollLeft = nz === 1 ? 0 : f * tl.clientWidth - cx;
 }
 function bindTimeline() {
   const box = $('#tlWrap'), tl = $('#tlNight'), tip = $('#tlTip');
-  $('#tlzIn').onclick = () => tlZoom(TLZS.find(z => z > TLZ) || 8);
-  $('#tlzOut').onclick = () => tlZoom(TLZS.slice().reverse().find(z => z < TLZ) || 1);
-  /* pinch with two fingers on the timeline */
-  let pin = null;
+  $('#tlzIn').onclick = () => tlZoom(TLZS.find(z => z > TLZ + 0.01) || 8);
+  $('#tlzOut').onclick = () => tlZoom(TLZS.slice().reverse().find(z => z < TLZ - 0.01) || 1);
+  /* pinch with two fingers, drawn once per frame */
+  let pin = null, zq = null, zr = 0, drag = null;
+  const pts = new Set();
+  const zoomSoon = (z, cx) => { zq = [z, cx]; if (!zr) zr = requestAnimationFrame(() => { zr = 0; tlZoom(zq[0], zq[1]); }); };
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { const r = box.getBoundingClientRect(); pin = { d: dist(e.touches), z: TLZ, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left }; } }, { passive: true });
-  box.addEventListener('touchmove', e => { if (pin && e.touches.length === 2) { e.preventDefault(); tlZoom(pin.z * dist(e.touches) / pin.d, pin.cx); } }, { passive: false });
-  box.addEventListener('touchend', e => { if (e.touches.length < 2) pin = null; });
+  /* a second finger always means zoom, never a drag, and the block goes back to where it was */
+  const cancel = () => { if (!drag) return; const d = drag; drag = null; tip.hidden = true; if (d.mode) { d.x.a = d.o.a; d.x.b = d.o.b; renderPlan(); } };
+  box.addEventListener('touchstart', e => { if (e.touches.length >= 2) { cancel(); const r = box.getBoundingClientRect(); pin = { d: dist(e.touches), z: TLZ, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left }; } }, { passive: true });
+  box.addEventListener('touchmove', e => { if (pin && e.touches.length === 2) { e.preventDefault(); zoomSoon(pin.z * dist(e.touches) / pin.d, pin.cx); } }, { passive: false });
+  box.addEventListener('touchend', e => { if (pin && !e.touches.length) pin = null; });
   ['gesturestart', 'gesturechange'].forEach(n => box.addEventListener(n, e => e.preventDefault())); /* stops Safari zooming the whole page */
-  box.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); tlZoom(TLZ * Math.exp(-e.deltaY / 120), e.clientX - r.left); }, { passive: false });
-  /* drag a block's ends; a tap on a block opens its times below */
-  let drag = null;
+  box.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoomSoon(TLZ * Math.exp(-e.deltaY / 120), e.clientX - r.left); }, { passive: false });
+  /* tap a block to pick it. Then drag its ends to change the times, or its middle to move it. 5 minute steps, 15 minutes at least,
+     and it stops at the blocks either side and at the edges of full darkness. */
   const kAt = x => { const r = tl.getBoundingClientRect(), w = win(); return w[0] + clamp((x - r.left) / r.width, 0, 1) * (w[1] - w[0]); };
   tl.addEventListener('pointerdown', e => {
-    const h = e.target.closest('.hd'), blk = e.target.closest('.blk'); if (!blk) return;
-    const i = +blk.dataset.i, p = planNow(); if (!p[i]) return;
-    drag = { i, h: h ? h.dataset.h : null, p, x0: e.clientX, moved: false, blk };
-    if (drag.h) { e.preventDefault(); try { tl.setPointerCapture(e.pointerId); } catch (er) {} blk.classList.add('drag'); }
+    pts.add(e.pointerId);
+    if (pts.size > 1 || pin) { cancel(); return; }
+    const blk = e.target.closest('.blk'); if (!blk) return;
+    const i = +blk.dataset.i, p = planNow(), x = p[i]; if (!x) return;
+    const nt = getNight(), w = win(), on = EDIT === i, hd = on && e.target.closest('.hd');
+    const mode = hd ? hd.dataset.h : on ? 'm' : null;
+    const dA = nt.darkStart || tOfK(w[0]), dB = nt.darkEnd || tOfK(w[1]);
+    let lo = Math.max(tOfK(w[0]), Math.min(x.a, dA)), hi = Math.min(tOfK(w[1]), Math.max(x.b, dB));
+    p.forEach((y, j) => { if (j === i) return; if (y.b <= x.a + 60000) lo = Math.max(lo, Math.min(y.b, x.a)); if (y.a >= x.b - 60000) hi = Math.min(hi, Math.max(y.a, x.b)); });
+    drag = { i, mode, p, x, o: { a: x.a, b: x.b }, x0: e.clientX, k0: kAt(e.clientX), moved: false, blk, lo, hi, pid: e.pointerId };
+    if (mode) { e.preventDefault(); try { tl.setPointerCapture(e.pointerId); } catch (er) {} blk.classList.add('drag'); }
   });
   tl.addEventListener('pointermove', e => {
-    if (!drag || !drag.h) return;
-    if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
-    const nt = getNight(), x = drag.p[drag.i], w = win(), lo = tOfK(w[0]), hi = tOfK(w[1]);
-    let t = nt.t0 + Math.round(kAt(e.clientX)) * nt.dt;
-    if (drag.h === 'a') { t = clamp(t, lo, x.b - 2 * nt.dt); x.a = t; } else { t = clamp(t, x.a + 2 * nt.dt, hi); x.b = t; }
+    if (!drag || e.pointerId !== drag.pid) return;
+    if (Math.abs(e.clientX - drag.x0) > 5) drag.moved = true;
+    if (!drag.mode || !drag.moved) return;
+    const nt = getNight(), x = drag.x, w = win(), MIN = 3 * nt.dt, snap = k => nt.t0 + Math.round(k) * nt.dt;
+    let t;
+    if (drag.mode === 'a') { t = clamp(snap(kAt(e.clientX)), drag.lo, x.b - MIN); x.a = t; }
+    else if (drag.mode === 'b') { t = clamp(snap(kAt(e.clientX)), x.a + MIN, drag.hi); x.b = t; }
+    else { const len = drag.o.b - drag.o.a, na = clamp(drag.o.a + Math.round(kAt(e.clientX) - drag.k0) * nt.dt, drag.lo, Math.max(drag.lo, drag.hi - len)); x.a = na; x.b = na + len; t = na; }
     const a = pctK((x.a - nt.t0) / nt.dt, w), b = pctK((x.b - nt.t0) / nt.dt, w);
     drag.blk.style.left = a + '%'; drag.blk.style.width = Math.max(0.6, b - a) + '%';
-    drag.blk.querySelector('small').textContent = fT(x.a) + ' to ' + fT(x.b);
+    const sm = drag.blk.querySelector('small'); if (sm) sm.textContent = fT(x.a) + ' to ' + fT(x.b);
     const br = box.getBoundingClientRect();
-    tip.textContent = (drag.h === 'a' ? 'Start ' : 'End ') + fT(t); tip.hidden = false;
-    tip.style.left = clamp(e.clientX - br.left, 40, br.width - 40) + 'px';
-    if (e.clientX - br.left < 28) box.scrollLeft -= 10; else if (br.right - e.clientX < 28) box.scrollLeft += 10;
+    tip.textContent = drag.mode === 'a' ? 'Start ' + fT(x.a) : drag.mode === 'b' ? 'End ' + fT(x.b) : fT(x.a) + ' to ' + fT(x.b); tip.hidden = false;
+    tip.style.left = clamp(e.clientX - br.left, 60, br.width - 60) + 'px';
+    if (drag.mode !== 'm') { if (e.clientX - br.left < 28) box.scrollLeft -= 8; else if (br.right - e.clientX < 28) box.scrollLeft += 8; }
   });
-  const end = () => {
-    if (!drag) return; const d = drag; drag = null; tip.hidden = true;
-    if (d.h && d.moved) { const keep = d.p[d.i]; planSnap(); planSave(d.p); EDIT = null; renderPlan(); renderList(); toast(tName(rowById(keep.id).tg) + ' now ' + fT(keep.a) + ' to ' + fT(keep.b)); return; }
-    if (d.h) d.blk.classList.remove('drag');
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag; drag = null; tip.hidden = true;
+    if (d.mode && d.moved) {
+      if (d.x.a === d.o.a && d.x.b === d.o.b) { renderPlan(); return; }
+      const keep = d.x; planSnap(); planSave(d.p); EDIT = planNow().findIndex(y => y.id === keep.id && y.a === keep.a); if (EDIT < 0) EDIT = null;
+      renderPlan(); renderList(); toast(tName(rowById(keep.id).tg) + ' now ' + fT(keep.a) + ' to ' + fT(keep.b) + '. Undo brings it back.'); return;
+    }
+    if (d.moved) return; /* a swipe that scrolled the timeline */
     EDIT = EDIT === d.i ? null : d.i; renderPlan();
     const li = $$('#planList li')[d.i]; if (li && EDIT != null) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
-  tl.addEventListener('pointerup', end); tl.addEventListener('pointercancel', () => { if (drag) { drag = null; tip.hidden = true; renderPlan(); } });
+  tl.addEventListener('pointerup', end);
+  tl.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (drag && e.pointerId === drag.pid) cancel(); });
+  window.addEventListener('resize', () => { if (S.spot && S.tab === 'plan') renderPlan(); });
 }
 
-/* ---------- target pictures: Digitized Sky Survey colour cutouts from CDS Strasbourg, made on request, nothing stored here ---------- */
-function picUrl(tg, px) {
-  const fov = clamp((tg.maj || 12) / 60 * 1.7, 0.25, 4.5);
-  return 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=' + px + '&height=' + px + '&fov=' + fov.toFixed(3) + '&projection=TAN&coordsys=icrs&ra=' + (+tg.ra).toFixed(4) + '&dec=' + (+tg.dec).toFixed(4) + '&format=jpg';
+/* ---------- target pictures: Digitized Sky Survey colour cutouts from CDS Strasbourg, made on request ----------
+   Sizes are in screen points and doubled on sharp screens, in fixed steps so the same picture can be saved for use without signal. */
+const PIX = (typeof devicePixelRatio === 'number' && devicePixelRatio > 1.4) ? 2 : 1;
+const HIPS = 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor';
+function picUrl(tg, px, fov, h) {
+  const w = Math.round(px * PIX), hh = Math.round((h || px) * PIX);
+  if (fov == null) fov = clamp((tg.maj || 12) / 60 * 1.7, 0.25, 4.5);
+  return HIPS + '&width=' + w + '&height=' + hh + '&fov=' + fov.toFixed(3) + '&projection=TAN&coordsys=icrs&ra=' + (+tg.ra).toFixed(4) + '&dec=' + (+tg.dec).toFixed(4) + '&format=jpg';
 }
-const PIC_CREDIT = 'Pictures from the Digitized Sky Survey (DSS2 colour, STScI, US Government grant NAG W 2166) via CDS Strasbourg. They need a signal to load.';
+/* the Seestar S50 sees about 1.29° by 0.73° */
+const FRAME = { w: 1.29, h: 0.73, name: 'Seestar S50' };
+const framedUrl = tg => picUrl(tg, 800, FRAME.w, 452);
+const PIC_CREDIT = 'Pictures from the Digitized Sky Survey (DSS2 colour, STScI, US Government grant NAG W 2166) via CDS Strasbourg. They need a signal to load, or save them first with the offline checklist.';
 let VIEW = store.get('view', 'list');
-function galleryRows() {
-  const q = S.q.trim().toLowerCase().replace(/\s+/g, '');
-  return getNight().rows.filter(r => (S.kind === 'all' || kgroup(r.tg.kind) === S.kind) && (!q || (r.tg.id + r.tg.name + (KIND_LABEL[r.tg.kind] || '')).toLowerCase().replace(/\s+/g, '').includes(q)));
+const normQ = q => String(q || '').toLowerCase().replace(/messier\s*/g, 'm').replace(/caldwell\s*/g, 'c').replace(/[^a-z0-9]/g, '');
+function matchRows(q) {
+  q = normQ(q); const rows = getNight().rows; if (!q) return rows;
+  const out = [];
+  for (const r of rows) {
+    const id = normQ(r.tg.id), nm = normQ(r.tg.name), al = normQ(r.tg.same), kd = normQ(KIND_LABEL[r.tg.kind]);
+    const s = id === q || al === q ? 0 : id.indexOf(q) === 0 || nm.indexOf(q) === 0 ? 1 : nm.indexOf(q) >= 0 || al.indexOf(q) >= 0 ? 2 : kd.indexOf(q) >= 0 ? 3 : -1;
+    if (s >= 0) out.push([s, r]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || b[1].hrs - a[1].hrs).map(x => x[1]);
 }
+function galleryRows() { return matchRows(S.q).filter(r => S.kind === 'all' || kgroup(r.tg.kind) === S.kind); }
+function hoursWord(r, pl) { return pl.some(p => p.id === r.tg.id) ? 'Planned' : r.hrs > 0 ? r.hrs.toFixed(1) + ' h clear ' + nightWord() : 'Not clear ' + nightWord(); }
 function renderGallery() {
   const rows = galleryRows(), pl = planNow();
   $('#listHead').textContent = 'All targets';
   $('#listNote').textContent = rows.length + (S.q ? ' found' : ', best ' + nightWord() + ' first');
   $('#list').hidden = true; $('#tlAxis').hidden = true; $('.legend').hidden = true;
   const g = $('#gal'); g.hidden = false;
-  g.innerHTML = rows.slice(0, SHOW).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 200) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(tName(r.tg)) + '</b><span>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + (pl.some(p => p.id === r.tg.id) ? 'Planned' : r.hrs > 0 ? r.hrs.toFixed(1) + ' h clear ' + nightWord() : 'Not clear ' + nightWord()) + '</em></button></li>').join('') || '<li class="muted">Nothing matches.</li>';
+  g.innerHTML = rows.slice(0, SHOW).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 200) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(tName(r.tg)) + '</b><span>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') || '<li class="muted">Nothing matches.</li>';
   $('#moreBtn').hidden = rows.length <= SHOW;
-  $('#galCredit').hidden = false;
+  $('#galCredit').hidden = false; $('#galCredit').textContent = PIC_CREDIT;
 }
 function setView(v) {
   VIEW = v; store.set('view', v); SHOW = 20;
@@ -2717,22 +2877,69 @@ function setView(v) {
 }
 function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
-  $('#picBody').innerHTML = '<img class="big" alt="' + esc(tName(r.tg)) + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 600) + '" onerror="this.hidden=true"><h2 id="picH">' + esc(tName(r.tg)) + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
+  closeSheets();
+  const nm = esc(tName(r.tg));
+  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
   $('#pic').hidden = false; drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
+/* full screen picture: pinch or double tap to zoom, drag to look around, and a switch to see it the way the Seestar frames it */
+const ZV = { id: null, mode: 'close', s: 1, x: 0, y: 0 };
+function zvApply() { $('#zvImg').style.transform = 'translate(' + ZV.x + 'px,' + ZV.y + 'px) scale(' + ZV.s + ')'; }
+function zvLoad() {
+  const r = rowById(ZV.id); if (!r) return;
+  const im = $('#zvImg'), lo = ZV.mode === 'close' ? picUrl(r.tg, 520) : framedUrl(r.tg), hi = ZV.mode === 'close' ? picUrl(r.tg, 1000) : lo;
+  ZV.s = 1; ZV.x = 0; ZV.y = 0; zvApply();
+  im.src = lo; $('#zvMsg').textContent = ZV.mode === 'close' ? tName(r.tg) + ', close up' : tName(r.tg) + ' in the ' + FRAME.name + ' frame, about ' + FRAME.w + '° by ' + FRAME.h + '°';
+  if (hi !== lo) { const pre = new Image(); pre.onload = () => { if (ZV.id === r.tg.id && ZV.mode === 'close') im.src = hi; }; pre.src = hi; }
+  $$('#zvMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === ZV.mode));
+}
+function zvOpen(id) { ZV.id = id; ZV.mode = 'close'; $('#zv').hidden = false; zvLoad(); $('#zvClose').focus({ preventScroll: true }); }
+function zvClose() { $('#zv').hidden = true; $('#zvImg').removeAttribute('src'); ZV.id = null; }
+function bindZoomView() {
+  const box = $('#zvStage'), pts = new Map(); let g = null, lastTap = 0;
+  const lim = () => { const w = box.clientWidth, h = box.clientHeight, m = (ZV.s - 1) / 2; ZV.x = clamp(ZV.x, -w * m, w * m); ZV.y = clamp(ZV.y, -h * m, h * m); };
+  box.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { box.setPointerCapture(e.pointerId); } catch (er) {}
+    const p = Array.from(pts.values());
+    if (p.length === 2) g = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s: ZV.s };
+    else {
+      g = { px: e.clientX, py: e.clientY, x: ZV.x, y: ZV.y };
+      const now = Date.now(); if (now - lastTap < 300) { ZV.s = ZV.s > 1.2 ? 1 : 2.5; ZV.x = 0; ZV.y = 0; zvApply(); g = null; } lastTap = now;
+    }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = Array.from(pts.values());
+    if (p.length === 2 && g.d) ZV.s = clamp(g.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d, 1, 6);
+    else if (p.length === 1 && g.px != null) { ZV.x = g.x + e.clientX - g.px; ZV.y = g.y + e.clientY - g.py; }
+    lim(); zvApply();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size === 1) { const q = Array.from(pts.values())[0]; g = { px: q.x, py: q.y, x: ZV.x, y: ZV.y }; } else if (!pts.size) g = null; };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('wheel', e => { e.preventDefault(); ZV.s = clamp(ZV.s * Math.exp(-e.deltaY / 300), 1, 6); lim(); zvApply(); }, { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(n => box.addEventListener(n, e => e.preventDefault()));
+  $('#zvClose').onclick = zvClose;
+  $$('#zvMode button').forEach(b => b.onclick = () => { ZV.mode = b.dataset.m; zvLoad(); });
+  $('#zv').addEventListener('keydown', e => { if (e.key === 'Escape') zvClose(); });
+  $('#zvImg').onerror = () => { $('#zvMsg').textContent = 'This picture needs a signal, or save it first with the offline checklist.'; };
+}
+function closeSheets() { $$('.sheet').forEach(s => { if (s.id !== 'wiz') s.hidden = true; }); }
 function bindPics() {
   $$('#viewSw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   $('#gal').addEventListener('click', e => { const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
+  $('#planList').addEventListener('click', e => { const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
   const close = () => { $('#pic').hidden = true; $('#picBody').innerHTML = ''; };
   $('#picClose').onclick = close;
   $('#pic').addEventListener('click', e => {
     if (e.target.id === 'pic') { close(); return; }
+    const z = e.target.closest('[data-zoom]'); if (z) { zvOpen(z.dataset.zoom); return; }
     const add = e.target.closest('[data-add]'); if (add) { addToPlan(add.dataset.add); const id = add.dataset.add; close(); openPic(id); return; }
     const sk = e.target.closest('[data-sky]'); if (sk) { close(); S.sel = sk.dataset.sky; setTab('sky'); aimAt(S.sel); }
   });
   $('#pic').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   $$('#viewSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === VIEW));
   if (VIEW === 'pics') { $('#list').hidden = true; $('#tlAxis').hidden = true; $('.legend').hidden = true; $('#gal').hidden = false; }
+  bindZoomView();
 }
 /* ---------- weather: an hour by hour go or no go for the dark window ----------
    Open-Meteo forecast (clouds by layer, wind, dew, jet stream) and air quality (haze, as aerosol optical depth).
@@ -2786,7 +2993,9 @@ const WX = (() => {
   }
   let SEL = null;
   function cellBg(f) { const a = clamp(f, 0, 1).toFixed(2); return 'linear-gradient(rgba(var(--cloud),' + a + '),rgba(var(--cloud),' + a + ')),var(--cellBase)'; }
+  const key = () => S.spot ? keyOf(S.spot) + '|' + S.date : '';
   function render() {
+    WX.H = null;
     if (!S.spot) return;
     const s = S.spot, k = keyOf(s), nt = getNight(), w = win(), first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000, last = tOfK(w[1]);
     const hours = []; for (let t = first; t <= last; t += 3600000) hours.push(t);
@@ -2826,7 +3035,7 @@ const WX = (() => {
     $('#wxSrc').textContent = 'Forecast from Open-Meteo, fetched ' + at + (age < 1 ? ', just now' : age < 90 ? ', ' + age + ' min ago' : ', ' + Math.round(age / 60) + ' h ago') + (inflight[k + ':err'] && stale ? '. No signal, so this is the saved copy' : '') + '. Saved on this device for use without signal. Seeing and haze are estimates. Your spot\'s location is rounded to about 1 km before it\'s sent.';
     detail(H.find(x => x.t === SEL) || null);
     verdict(H);
-    WX.H = H;
+    H.key = key(); WX.H = H;
   }
   function detail(x) {
     const e = $('#wxDet');
@@ -2863,7 +3072,7 @@ const WX = (() => {
   }
   function flag(a, b) { /* plan blocks that land in forecast No hours */
     const H = WX.H; if (!H) return [];
-    const bad = H.filter(x => x.h && x.h.v === 'no' && x.t + 3600000 > a && x.t < b);
+    const bad = H.key === key() ? H.filter(x => x.h && x.h.v === 'no' && x.t + 1800000 > a && x.t - 1800000 < b) : [];
     return bad.length ? ['Forecast says ' + (bad[0].h.why[0] || 'poor conditions') + ' around ' + fT(bad[0].t) + '.'] : [];
   }
   function bind() {
@@ -2872,7 +3081,7 @@ const WX = (() => {
     window.addEventListener('online', () => { if (S.spot) render(); });
     prune(false);
   }
-  return { render, bind, flag, H: null };
+  return { render, bind, flag, key, H: null };
 })();
 /* ---------- the merged app: four tabs, backups, offline ---------- */
 function setTab(t) {
@@ -2923,18 +3132,18 @@ async function unpackSpot(o) {
 async function backupSave() {
   bkMsg('Packing…');
   let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
-  const file = { app: 'sky-planner', v: 1, made: new Date().toISOString(), spots: await Promise.all(mine.map(packSpot)), traces: TRC.data() };
+  const file = { app: 'sky-planner', v: 1, made: new Date().toISOString(), spots: await Promise.all(mine.map(packSpot)), traces: TRC.data(), plans: store.get('plans', []) };
   const json = JSON.stringify(file), d = new Date(), fn = 'sky-planner-backup-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
   const nT = Object.keys((file.traces && file.traces.locs) || {}).filter(k => file.traces.locs[k].points && file.traces.locs[k].points.length).length;
   const what = mine.length + (mine.length === 1 ? ' spot' : ' spots') + ' and ' + nT + (nT === 1 ? ' trace' : ' traces');
   try { /* the share sheet works best on iPhone and iPad, including from the home screen */
     const f = new File([json], fn, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sky Planner backup' }); bkMsg('Backed up ' + what + '. On your other device, open Spots and tap Restore a backup.'); return; }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sky Planner backup' }); store.set('bkAt', Date.now()); bkMsg('Backed up ' + what + '. On your other device, open Spots and tap Restore a backup.'); return; }
   } catch (e) { if (e && e.name === 'AbortError') { bkMsg('Backup cancelled.'); return; } }
   try {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = fn;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    bkMsg('Saved ' + what + ' to your downloads as ' + fn + '.');
+    store.set('bkAt', Date.now()); bkMsg('Saved ' + what + ' to your downloads as ' + fn + '.');
   } catch (e) { bkMsg('This browser can\'t save files here.', true); }
 }
 async function backupLoad(f) {
@@ -2951,6 +3160,7 @@ async function backupLoad(f) {
     try { await IDB.put(s); delete GROUND[s.id]; added++; } catch (e) { bkMsg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + ').', true); return; }
   }
   const nt = d.traces ? TRC.merge(d.traces) : 0;
+  if (Array.isArray(d.plans)) { const have = store.get('plans', []), ids = new Set(have.map(p => p.pid)); store.set('plans', have.concat(d.plans.filter(p => p && p.pid && !ids.has(p.pid) && Array.isArray(p.items))).slice(-40)); }
   await refreshSpots(); if (!S.spot && SPOTS.length) useSpot(SPOTS[0].id); else renderSpots();
   bkMsg('Restored ' + added + (added === 1 ? ' spot' : ' spots') + (kept ? ', kept ' + kept + ' you already had' : '') + (nt ? ', and ' + nt + (nt === 1 ? ' trace' : ' traces') : '') + '.');
 }
@@ -2961,6 +3171,174 @@ function bindExtra() {
   $('#bkFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) backupLoad(f); };
   WX.bind();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(P + 'sw.js').catch(() => {});
+}
+/* ---------- find a target ---------- */
+function renderFind() {
+  const q = $('#srchQ').value, rows = q.trim() ? matchRows(q) : getNight().rows.filter(r => r.hrs > 0), pl = planNow();
+  $('#srchNote').textContent = q.trim() ? (rows.length ? rows.length + ' found' : 'Nothing matches. Try a number like M27, NGC 2392 or IC 434, or a name like Orion.') : 'Best ' + nightWord() + ' at ' + S.spot.name + '. Type to search all ' + getNight().rows.length + '.';
+  $('#srchList').innerHTML = rows.slice(0, 40).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"><span class="t"><b>' + esc(tName(r.tg)) + '</b><span>' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</span></span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('');
+}
+function openFind(q) {
+  if (!S.spot) { toast('Pick or trace a spot first.'); return; }
+  closeSheets(); $('#srch').hidden = false; $('#srchQ').value = q || ''; renderFind();
+  setTimeout(() => $('#srchQ').focus(), 60); $('#srch .sheetin').scrollTop = 0;
+}
+
+/* ---------- saved plans: a named set of targets and clock times you can load on any night ---------- */
+const plansAll = () => { const p = store.get('plans', []); return Array.isArray(p) ? p : []; };
+function renderSaved() {
+  const all = plansAll().slice().sort((a, b) => b.made - a.made), cur = planNow();
+  $('#svSave').disabled = !cur.length;
+  $('#svName').disabled = !cur.length;
+  if (!$('#svName').value && cur.length) $('#svName').placeholder = S.spot.name.split(',')[0] + ', ' + fmtDate(S.date);
+  $('#svHint').textContent = cur.length ? 'Saves the ' + cur.length + (cur.length === 1 ? ' target' : ' targets') + ' and their times. Every night also keeps its own plan by itself, per spot.' : 'Build or add targets first, then save them here. Every night also keeps its own plan by itself, per spot.';
+  $('#svList').innerHTML = all.length ? all.map(p => '<li data-pid="' + esc(p.pid) + '"><div class="t"><b>' + esc(p.name) + '</b><span>' + p.items.length + (p.items.length === 1 ? ' target' : ' targets') + ' · ' + esc(p.items.slice(0, 4).map(x => { const r = rowById(x.id); return r ? tName(r.tg) : x.id; }).join(', ') + (p.items.length > 4 ? ' and more' : '')) + '</span><span>Saved ' + esc(fmtDate(p.date || ymdIn(S.spot.tz, p.made))) + (p.spotName ? ' at ' + esc(p.spotName) : '') + '</span></div><div class="btns"><button type="button" class="pri" data-load="' + esc(p.pid) + '">Load</button><button type="button" data-delp="' + esc(p.pid) + '">Delete</button></div></li>').join('') : '<li class="muted">No saved plans yet.</li>';
+}
+function openSaved() { if (!S.spot) { toast('Pick or trace a spot first.'); return; } closeSheets(); $('#svName').value = ''; renderSaved(); $('#saved').hidden = false; $('#saved .sheetin').scrollTop = 0; }
+function saveNamed() {
+  const cur = planNow(); if (!cur.length) return;
+  const name = ($('#svName').value.trim() || $('#svName').placeholder).slice(0, 48), tz = S.spot.tz;
+  const all = plansAll();
+  all.push({ pid: 'p' + Date.now().toString(36), name, made: Date.now(), date: S.date, spot: S.spot.id, spotName: S.spot.name, items: cur.map(x => ({ id: x.id, a: hm24(x.a, tz), b: hm24(x.b, tz) })) });
+  store.set('plans', all.slice(-40)); $('#svName').value = ''; renderSaved(); toast('Saved as ' + name);
+}
+function loadNamed(pid) {
+  const sp = plansAll().find(p => p.pid === pid); if (!sp) return;
+  const nt = getNight(), out = [], gone = [];
+  for (const it of sp.items) {
+    const r = rowById(it.id); if (!r) continue;
+    let a = hmToMs(it.a), b = hmToMs(it.b); if (a == null || b == null) continue;
+    if (nt.darkStart) a = Math.max(a, nt.darkStart); if (nt.darkEnd) b = Math.min(b, nt.darkEnd);
+    let ok = 0, all = 0; for (let k = kOfT(a); k < kOfT(b); k++) { all++; if (r.st[k] === 2) ok++; }
+    if (b - a < 15 * 60000 || !all || ok / all < 0.5) { gone.push(tName(r.tg)); continue; }
+    out.push({ id: it.id, a, b });
+  }
+  if (!out.length) { toast('None of ' + sp.name + ' is up and clear on this night.'); return; }
+  planSnap(); planSave(out); EDIT = null; $('#saved').hidden = true; renderAll();
+  toast('Loaded ' + sp.name + ', ' + out.length + (out.length === 1 ? ' target' : ' targets') + '.' + (gone.length ? ' Left out ' + gone.join(', ') + ', not up and clear then.' : '') + ' Undo brings back what you had.');
+}
+
+/* ---------- offline checklist: one step at a time, each one checks itself ---------- */
+const PICS = 'pics-v1';
+function picTargets() {
+  const pl = planNow().map(x => rowById(x.id)).filter(Boolean), ids = new Set(pl.map(r => r.tg.id));
+  const top = getNight().rows.filter(r => r.hrs > 0 && !ids.has(r.tg.id)).slice(0, 24);
+  return { pl, top };
+}
+function picUrls() {
+  const { pl, top } = picTargets(), u = [];
+  pl.forEach(r => u.push(picUrl(r.tg, 60), picUrl(r.tg, 200), picUrl(r.tg, 520), framedUrl(r.tg)));
+  top.forEach(r => u.push(picUrl(r.tg, 60), picUrl(r.tg, 200)));
+  return u;
+}
+async function picsSaved() {
+  if (!('caches' in window)) return { have: 0, need: 0, no: true };
+  const u = picUrls(), c = await caches.open(PICS); let have = 0;
+  for (const x of u) if (await c.match(x)) have++;
+  return { have, need: u.length };
+}
+const OFF = { i: 0, busy: false, picMsg: '', wxMsg: '' };
+const wxSaved = () => { if (!S.spot) return null; try { return JSON.parse(localStorage.getItem('smp3:wx:' + S.spot.lat.toFixed(2) + ',' + S.spot.lon.toFixed(2))); } catch (e) { return null; } };
+const wxReady = () => { const d = wxSaved(); return !!(d && Date.now() - d.t < 12 * 3600000 && WX.H && WX.H.key === WX.key()); };
+const latestSpot = () => Math.max(0, ...SPOTS.filter(s => s.mine).map(s => s.made || 0));
+const STEPS = [
+  { k: 'spot', t: 'Pick where you\'re going',
+    say: () => S.spot ? 'Using ' + S.spot.name + '.' + (S.spot.mine ? '' : ' This is an example spot. Trace your own on site, or pick one you saved.') : 'No spot yet.',
+    fine: 'An iPad without a SIM has no GPS, so type the coordinates or an MGRS grid when you trace or import a spot.',
+    ok: () => !!S.spot, act: [['Change spot', () => goStep(() => openPick(true))]] },
+  { k: 'night', t: 'Check the night',
+    say: () => 'Planning for ' + (S.date === nightDateIn(S.spot.tz) ? 'tonight, ' : '') + fmtDate(S.date) + ', dark ' + (getNight().darkStart ? 'from ' + fT(getNight().darkStart) + ' to ' + fT(getNight().darkEnd) : 'not at all') + '.',
+    ok: () => S.date >= nightDateIn(S.spot.tz), act: [['Night before', () => { setDate(addDays(S.date, -1)); renderOff(); }], ['Night after', () => { setDate(addDays(S.date, 1)); renderOff(); }]] },
+  { k: 'wx', t: 'Save the forecast',
+    say: () => { const d = wxSaved(); return OFF.wxMsg || (d ? 'Saved ' + (Date.now() - d.t < 3600000 ? Math.max(1, Math.round((Date.now() - d.t) / 60000)) + ' min ago' : Math.round((Date.now() - d.t) / 3600000) + ' h ago') + '.' + (WX.H && WX.H.key === WX.key() ? '' : ' It doesn\'t cover this night yet.') : 'Not saved yet.'); },
+    fine: 'Forecasts reach 7 days out. Get it as close to leaving as you can.',
+    ok: wxReady, act: [['Get it now', () => { OFF.wxMsg = 'Getting it…'; renderOff(); $('#wxRef').click(); setTimeout(() => { OFF.wxMsg = navigator.onLine === false ? 'No signal right now.' : ''; renderOff(); }, 3500); }]] },
+  { k: 'plan', t: 'Build your plan',
+    say: () => { const n = planNow().length; return n ? n + (n === 1 ? ' target' : ' targets') + ' planned.' : 'Nothing planned yet.'; },
+    ok: () => planNow().length > 0, act: [['Build my night', () => { autoPlan('best'); renderOff(); }], ['Show me the plan', () => goStep(() => { setTab('plan'); $('#nightCard').scrollIntoView({ block: 'start' }); })]] },
+  { k: 'pics', t: 'Save the pictures',
+    say: () => OFF.picMsg || 'Your planned targets at every size, plus the best ' + picTargets().top.length + ' others ' + nightWord() + ' as small pictures.',
+    fine: 'About 5 to 15 MB. Do this on Wi-Fi.',
+    ok: () => OFF.pics === true, act: [['Save pictures', () => savePics()]] },
+  { k: 'app', t: 'Keep the app on this device',
+    say: () => { const sw = navigator.serviceWorker && navigator.serviceWorker.controller, home = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      return (sw ? 'The app is saved for use without signal.' : 'Not saved yet. Open the app once more with a signal, then check again.') + (home ? ' You\'re in the home screen app, good.' : ' You\'re in the browser. On iPhone and iPad the home screen icon keeps its own copy, plan and pictures, so run this checklist from the icon you\'ll use in the field.'); },
+    ok: () => !!(navigator.serviceWorker && navigator.serviceWorker.controller), act: [['Check again', () => renderOff()]] },
+  { k: 'backup', t: 'Back up your spots',
+    say: () => { const at = store.get('bkAt', 0); return !SPOTS.some(s => s.mine) ? 'No spots of your own yet, nothing to back up.' : at >= latestSpot() ? 'Backed up ' + fmtDate(ymdIn(S.spot.tz, at)) + '.' : 'Not backed up since your last change.'; },
+    fine: 'A phone that gets reset loses its spots. The backup file brings them back.',
+    ok: () => !SPOTS.some(s => s.mine) || store.get('bkAt', 0) >= latestSpot(), act: [['Back up now', () => goStep(() => { setTab('spot'); backupSave(); })]] },
+  { k: 'test', t: 'Test it with no signal',
+    say: () => store.get('offTest', '') === S.date ? 'Tested for this night.' : 'Turn on Airplane Mode, close the app fully, and open it again. Your plan, the forecast and the pictures should all show.',
+    ok: () => store.get('offTest', '') === S.date, act: [['It worked', () => { store.set('offTest', S.date); renderOff(); }]] }
+];
+function offStatus() { return STEPS.map(s => { try { return !!s.ok(); } catch (e) { return false; } }); }
+function renderOffBtn() { if (!S.spot) return; const st = offStatus(), n = st.filter(Boolean).length; $('#offCount').textContent = n + ' of ' + st.length + ' ready'; $('#offBtn').classList.toggle('ready', n === st.length); }
+function renderOff() {
+  if (!S.spot || $('#off').hidden) { renderOffBtn(); return; }
+  const st = offStatus(), s = STEPS[OFF.i];
+  $('#offDots').innerHTML = STEPS.map((x, j) => '<button type="button" data-go="' + j + '" class="' + (st[j] ? 'ok' : '') + (j === OFF.i ? ' cur' : '') + '" aria-label="Step ' + (j + 1) + ', ' + esc(x.t) + (st[j] ? ', done' : '') + '">' + (st[j] ? '✓' : j + 1) + '</button>').join('');
+  $('#offStep').innerHTML = '<p class="lbl">Step ' + (OFF.i + 1) + ' of ' + STEPS.length + '</p><h3>' + esc(s.t) + '</h3><p class="ostate ' + (st[OFF.i] ? 'ok' : '') + '">' + (st[OFF.i] ? '✓ Done. ' : '') + esc(s.say()) + '</p>' + (s.fine ? '<p class="fine">' + esc(s.fine) + '</p>' : '') +
+    '<div class="row">' + s.act.map((a, j) => '<button type="button" data-act="' + j + '"' + (j === 0 && !st[OFF.i] ? ' class="pri"' : '') + (OFF.busy ? ' disabled' : '') + '>' + esc(a[0]) + '</button>').join('') + '</div>';
+  $('#offBack').disabled = OFF.i === 0;
+  $('#offNext').textContent = OFF.i === STEPS.length - 1 ? 'Finish' : 'Next';
+  $('#offNext').className = st[OFF.i] ? 'pri' : '';
+  renderOffBtn();
+}
+async function openOff(at) {
+  if (!S.spot) { toast('Pick or trace a spot first.'); return; }
+  closeSheets(); $('#offResume').hidden = true; $('#off').hidden = false;
+  if (at == null) { const st = offStatus(); OFF.i = Math.max(0, st.indexOf(false)); } else OFF.i = at;
+  renderOff(); $('#off .sheetin').scrollTop = 0;
+  const p = await picsSaved(); OFF.pics = p.need > 0 && p.have >= p.need; if (!OFF.busy) OFF.picMsg = p.no ? 'This browser can\'t save pictures.' : p.have >= p.need ? 'All ' + p.need + ' pictures saved.' : p.have ? p.have + ' of ' + p.need + ' saved.' : ''; renderOff();
+}
+function goStep(fn) { $('#off').hidden = true; fn(); $('#offResume').hidden = false; }
+async function savePics() {
+  if (OFF.busy) return; if (!('caches' in window)) { OFF.picMsg = 'This browser can\'t save pictures.'; renderOff(); return; }
+  if (navigator.onLine === false) { OFF.picMsg = 'No signal right now. Try again on Wi-Fi.'; renderOff(); return; }
+  OFF.busy = true; const u = picUrls(), c = await caches.open(PICS); let done = 0, bad = 0, i = 0;
+  const keep = new Set(u), old = await c.keys(); if (old.length > 400) for (const r of old.slice(0, old.length - 300)) if (!keep.has(r.url)) await c.delete(r);
+  const one = async () => { while (i < u.length) { const x = u[i++];
+    try { if (!(await c.match(x))) { const r = await fetch(x, { mode: 'cors' }); if (!r.ok) throw 0; await c.put(x, r); } done++; } catch (e) { bad++; }
+    OFF.picMsg = 'Saving ' + (done + bad) + ' of ' + u.length + '…'; renderOff(); } };
+  await Promise.all([one(), one(), one(), one()]);
+  OFF.busy = false; OFF.pics = !bad;
+  OFF.picMsg = bad ? 'Saved ' + done + ' of ' + u.length + '. ' + bad + ' didn\'t load, tap Save pictures to try those again.' : 'All ' + u.length + ' pictures saved.';
+  renderOff();
+}
+function bindMore() {
+  $('#findBtn').onclick = () => openFind('');
+  $('#findBtn2').onclick = () => openFind('');
+  $('#skyFind').onclick = () => openFind('');
+  $('#srchQ').addEventListener('input', renderFind);
+  $('#srchClose').onclick = () => { $('#srch').hidden = true; };
+  $('#srch').addEventListener('click', e => { if (e.target.id === 'srch') { $('#srch').hidden = true; return; } const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
+  $('#savedBtn').onclick = openSaved;
+  $('#svSave').onclick = saveNamed;
+  $('#svName').addEventListener('keydown', e => { if (e.key === 'Enter') saveNamed(); });
+  $('#svClose').onclick = () => { $('#saved').hidden = true; };
+  $('#saved').addEventListener('click', e => {
+    if (e.target.id === 'saved') { $('#saved').hidden = true; return; }
+    const l = e.target.closest('[data-load]'); if (l) { loadNamed(l.dataset.load); return; }
+    const d = e.target.closest('[data-delp]'); if (d) { if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'Delete?'; d.classList.add('danger'); return; } store.set('plans', plansAll().filter(p => p.pid !== d.dataset.delp)); renderSaved(); }
+  });
+  $('#offBtn').onclick = () => openOff();
+  $('#offClose').onclick = () => { $('#off').hidden = true; renderOffBtn(); };
+  $('#offResume').onclick = () => openOff(OFF.i);
+  $('#offBack').onclick = () => { OFF.i = Math.max(0, OFF.i - 1); renderOff(); };
+  $('#offNext').onclick = () => { if (OFF.i === STEPS.length - 1) { $('#off').hidden = true; renderOffBtn(); toast(offStatus().every(Boolean) ? 'All set for no signal.' : 'Some steps are still open. The button shows how many.'); return; } OFF.i++; renderOff(); };
+  $('#off').addEventListener('click', e => {
+    if (e.target.id === 'off') { $('#off').hidden = true; return; }
+    const g = e.target.closest('[data-go]'); if (g) { OFF.i = +g.dataset.go; renderOff(); return; }
+    const a = e.target.closest('[data-act]'); if (a) STEPS[OFF.i].act[+a.dataset.act][1]();
+  });
+  [['#srch', () => $('#srch').hidden = true], ['#saved', () => $('#saved').hidden = true], ['#off', () => $('#off').hidden = true]].forEach(([id, f]) => $(id).addEventListener('keydown', e => { if (e.key === 'Escape') f(); }));
+  const net = () => { $('#netPill').hidden = navigator.onLine !== false; };
+  window.addEventListener('online', net); window.addEventListener('offline', net); net();
+}
+function offTick() { /* after the page redraws: the ready count, with the picture check a moment later */
+  renderOffBtn(); clearTimeout(offTick.h);
+  offTick.h = setTimeout(() => { if (S.spot && 'caches' in window && !OFF.busy) picsSaved().then(p => { OFF.pics = p.need > 0 && p.have >= p.need; renderOffBtn(); }).catch(() => {}); }, 900);
 }
 boot();
 
