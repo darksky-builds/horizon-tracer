@@ -342,6 +342,8 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
 #picBody h2{margin:6px 0 0}
 #picBody .det{padding-bottom:4px}
 .sheetin.tall{max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.date,.date .ic,.dlbl{flex:none}
+.wxg .c.nd{background:transparent!important}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2716,7 +2718,7 @@ function setView(v) {
 function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
   $('#picBody').innerHTML = '<img class="big" alt="' + esc(tName(r.tg)) + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 600) + '" onerror="this.hidden=true"><h2 id="picH">' + esc(tName(r.tg)) + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
-  $('#pic').hidden = false; drawChart(r); $('#picClose').focus();
+  $('#pic').hidden = false; drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
 function bindPics() {
   $$('#viewSw button').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -2783,7 +2785,7 @@ const WX = (() => {
     return { v, why, cover, lo, mid, hi, tr, aod, se, jet, spread, dew, ws, gu, wl, pp, rh, vis, tmp };
   }
   let SEL = null;
-  function cellBg(f) { return 'rgba(var(--cloud),' + clamp(f, 0, 1).toFixed(2) + ')'; }
+  function cellBg(f) { const a = clamp(f, 0, 1).toFixed(2); return 'linear-gradient(rgba(var(--cloud),' + a + '),rgba(var(--cloud),' + a + ')),var(--cellBase)'; }
   function render() {
     if (!S.spot) return;
     const s = S.spot, k = keyOf(s), nt = getNight(), w = win(), first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000, last = tOfK(w[1]);
@@ -2805,22 +2807,22 @@ const WX = (() => {
     msg.hidden = true; box.hidden = false;
     const cols = 'grid-template-columns:auto repeat(' + H.length + ',minmax(27px,1fr))';
     const row = (label, f) => '<span class="rl">' + label + '</span>' + H.map((x, i) => f(x, i)).join('');
-    const cell = (x, i, bg, txt) => '<span class="c' + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + (txt != null ? ' num' : '') + '" data-t="' + x.t + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (txt != null ? txt : '') + '</span>';
+    const cell = (x, i, bg, txt, any) => '<span class="c' + (!x.h && !any ? ' nd' : '') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + (txt != null ? ' num' : '') + '" data-t="' + x.t + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (txt != null ? txt : '') + '</span>';
     const lvlBg = l => l == null ? '' : cellBg((l - 1) / 3);
     let g = row('', x => '<span class="hh">' + fH(x.t) + '</span>');
-    g += row('Shoot', (x, i) => '<span class="c v ' + (x.h ? x.h.v : '') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + '" data-t="' + x.t + '"></span>');
-    g += row('Clouds', (x, i) => cell(x, i, x.h ? cellBg(x.h.cover) : '', x.h ? Math.round(x.h.cover * 100) : '·'));
+    g += row('Shoot', (x, i) => '<span class="c v ' + (x.h ? x.h.v : 'nd') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + '" data-t="' + x.t + '"></span>');
+    g += row('Clouds', (x, i) => cell(x, i, x.h ? cellBg(x.h.cover) : ''));
     g += row('Low', (x, i) => cell(x, i, x.h ? cellBg(x.h.lo / 100) : ''));
     g += row('Mid', (x, i) => cell(x, i, x.h ? cellBg(x.h.mid / 100) : ''));
     g += row('High', (x, i) => cell(x, i, x.h ? cellBg(x.h.hi / 100) : ''));
     g += row('Haze', (x, i) => cell(x, i, x.h ? lvlBg(x.h.tr) : ''));
     g += row('Seeing', (x, i) => cell(x, i, x.h ? lvlBg(x.h.se) : ''));
-    g += row('Dew', (x, i) => cell(x, i, x.h ? 'rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + ')' : ''));
-    g += row('Wind', (x, i) => cell(x, i, x.h ? 'rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + ')' : '', x.h && x.h.gu != null ? Math.round(x.h.gu) : null));
-    g += row('Moon', (x, i) => cell(x, i, x.moon.alt > 0 ? 'rgba(var(--cloud),' + (0.15 + 0.75 * x.moon.illum).toFixed(2) + ')' : ''));
-    g += row('Dark', (x, i) => cell(x, i, x.sun <= -18 ? 'var(--sky)' : x.sun <= -6 ? 'var(--twi)' : 'var(--day)'));
+    g += row('Dew', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + '),rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + ')),var(--cellBase)' : ''));
+    g += row('Wind', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + '),rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + ')),var(--cellBase)' : '', x.h && x.h.gu != null ? Math.round(x.h.gu) : null));
+    g += row('Moon', (x, i) => cell(x, i, x.moon.alt > 0 ? cellBg(0.15 + 0.75 * x.moon.illum) : '', null, 1));
+    g += row('Dark', (x, i) => cell(x, i, x.sun <= -18 ? 'var(--sky)' : x.sun <= -6 ? 'var(--twi)' : 'var(--day)', null, 1));
     const grid = $('#wxGrid'), sc = grid.parentElement.scrollLeft; grid.setAttribute('style', cols); grid.innerHTML = g; grid.parentElement.scrollLeft = sc;
-    const age = Math.round((Date.now() - d.t) / 60000), at = new Date(d.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const age = Math.round((Date.now() - d.t) / 60000), at = fT(d.t);
     $('#wxSrc').textContent = 'Forecast from Open-Meteo, fetched ' + at + (age < 1 ? ', just now' : age < 90 ? ', ' + age + ' min ago' : ', ' + Math.round(age / 60) + ' h ago') + (inflight[k + ':err'] && stale ? '. No signal, so this is the saved copy' : '') + '. Saved on this device for use without signal. Seeing and haze are estimates. Your spot\'s location is rounded to about 1 km before it\'s sent.';
     detail(H.find(x => x.t === SEL) || null);
     verdict(H);
