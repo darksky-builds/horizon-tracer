@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; media-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Night Video · Sky Planner</title>
 <meta name="theme-color" content="#08090b">
 <link rel="apple-touch-icon" sizes="180x180" href="../icons/planner-180.png">
-<script>try{var r=localStorage.getItem('nreel:red');if(r==null)r=localStorage.getItem('smp3:red');if(JSON.parse(r))document.documentElement.classList.add('red')}catch(e){}</script>
+<script src="red.js?v=1"></script>
 <style>
 [hidden]{display:none!important}
 :root{color-scheme:dark;--bg:#08090b;--bg2:#0d0f12;--panel:#111317;--panel2:#171a1f;--line:#22262d;--line2:#2e333b;
