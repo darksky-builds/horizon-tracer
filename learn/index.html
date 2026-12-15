@@ -115,6 +115,12 @@ dl.terms dd{margin:0;color:var(--dim)}
 :root.red .vid .frame iframe,:root.red .qimg{filter:grayscale(1) sepia(1) saturate(8) hue-rotate(-45deg) brightness(.55)}
 .row .t small i{font-style:normal;color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px 14px;font-size:14px;z-index:9;max-width:90vw}
+.fm{white-space:pre-wrap;word-break:break-word;font:13px/1.55 var(--mono);background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;margin:8px 0 12px;color:var(--text)}
+.mrow{border-top:1px solid var(--line);padding:9px 0}.mrow:first-of-type{border-top:0}
+.ml{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.ml span{color:var(--dim);font-size:14px}.ml b{font-family:var(--mono);font-weight:650;font-variant-numeric:tabular-nums}
+.mrow code{display:block;font:12px/1.45 var(--mono);color:var(--faint);margin-top:3px;word-break:break-word}
+.mlab{display:flex;align-items:center;gap:10px;margin:4px 0 0;color:var(--dim);font-size:14px}
+select{background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;min-height:44px;font:inherit;font-size:16px;color:var(--text);flex:1;max-width:100%}
 @media (min-width:700px){main{padding-top:22px}}
 </style>
 </head>
@@ -127,7 +133,10 @@ dl.terms dd{margin:0;color:var(--dim)}
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="lessons.js"></script>
-<script src="extras.js?v=5"></script>
-<script src="main.js?v=1"></script>
+<script src="extras.js?v=6"></script>
+<script src="core.js?v=1"></script>
+<script src="wmm.js?v=1"></script>
+<script src="math.js?v=1"></script>
+<script src="main.js?v=2"></script>
 </body>
 </html>

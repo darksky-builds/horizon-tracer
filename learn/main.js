@@ -116,14 +116,15 @@ var main = document.getElementById('main');
 function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600); }
 
 LX.init({ h: function () { return h.apply(null, arguments); }, get: get, set: set, toast: function (m) { toast(m); }, go: function (v, a) { go(v, a); }, cat: function () { return CAT_LIST; }, targets: function () { return tonightTargets(); }, tName: function (id) { return tName(id); }, kindLesson: KIND_LESSON });
+MV.init({ h: function () { return h.apply(null, arguments); }, go: function (v, a) { go(v, a); }, cat: function () { return CAT_LIST; }, targets: function () { return tonightTargets(); }, spot: function () { return LX.getSpot(); } });
 
 /* ---------- views ---------- */
 var VIEW = 'home', VIEW_ARG = null;
 function go(v, arg) { VIEW = v; VIEW_ARG = arg; render(); window.scrollTo(0, 0); }
-document.getElementById('back').addEventListener('click', function () { if (VIEW === 'home') location.href = '../'; else go('home'); });
+document.getElementById('back').addEventListener('click', function () { if (VIEW === 'home') location.href = '../'; else if (VIEW === 'math' && VIEW_ARG) go('math'); else go('home'); });
 
 function render() {
-  document.getElementById('backTxt').textContent = VIEW === 'home' ? 'Sky Planner' : 'Tonight';
+  document.getElementById('backTxt').textContent = VIEW === 'home' ? 'Sky Planner' : VIEW === 'math' && VIEW_ARG ? 'The math' : 'Tonight';
   main.textContent = '';
   if (VIEW === 'home') home();
   else if (VIEW === 'lesson') lessonView(VIEW_ARG);
@@ -132,6 +133,7 @@ function render() {
   else if (VIEW === 'all') allView();
   else if (VIEW === 'quiz') LX.quizView(main);
   else if (VIEW === 'find') LX.findView(main);
+  else if (VIEW === 'math') { if (VIEW_ARG) MV.topic(main, VIEW_ARG); else MV.home(main); }
 }
 
 function home() {
@@ -192,6 +194,12 @@ function home() {
       h('button', { type: 'button', class: 'row', onclick: function () { go('find'); } }, [h('span', { class: 't' }, ['Find it tonight', h('small', { text: ts.length ? 'Guess where your targets are, then check' : 'Guess where three easy targets are, then check' })]), h('span', { class: 'mk', text: 'PLAY' })]),
       h('button', { type: 'button', class: 'row', onclick: function () { go('quiz'); } }, [h('span', { class: 't' }, ['Name that kind', h('small', { text: 'Real sky pictures. Needs a signal.' })]), h('span', { class: 'mk', text: 'PLAY' })])
     ])
+  ]));
+
+  main.appendChild(h('section', { class: 'sect' }, [
+    h('h2', { text: 'How the math works' }),
+    h('p', { class: 'muted', text: 'Every data source and formula the app uses, with live numbers you can check.' }),
+    h('div', { class: 'list' }, [h('button', { type: 'button', class: 'row', onclick: function () { go('math'); } }, [h('span', { class: 't' }, ['Open the math', h('small', { text: MV.topics.length + ' topics, from sunset to the GO call' })]), h('span', { class: 'mk', text: 'OPEN' })])])
   ]));
 
   main.appendChild(h('section', { class: 'sect' }, [
@@ -381,12 +389,14 @@ setRed(document.documentElement.classList.contains('red'));
 redBtn.addEventListener('click', function () { var on = !document.documentElement.classList.contains('red'); setRed(on); set('red', on); });
 
 /* ---------- start ---------- */
+(function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) { VIEW = 'math'; VIEW_ARG = m[1] || null; } })();
 render();
 fetch('../catalog.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (c) {
   CAT = {}; CAT_LIST = c.targets || [];
   CAT_LIST.forEach(function (t) { CAT[t.id] = t; });
-  if (VIEW === 'home' || VIEW === 'pick') render();
+  if (VIEW === 'home' || VIEW === 'pick' || (VIEW === 'math' && !VIEW_ARG)) render();
 }).catch(function () {});
+window.addEventListener('hashchange', function () { var m = /^#math(?:-([a-z]+))?$/.exec(location.hash || ''); if (m) go('math', m[1] || null); });
 window.addEventListener('pageshow', function (e) { if (e.persisted) { NIGHT = nightKey(); render(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && nightKey() !== NIGHT) { NIGHT = nightKey(); if (VIEW === 'home') render(); } });
 /* offline saving now comes from Sky Planner itself, so retire the old Learn-only worker */

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-WXFy0HDiNSDVHK3qYTqD7aKyZQmLPausIH1STLvkm2I='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-MFjco3fxuwvklZ8ZpxtwXJpfxwR4zKjEgAErtujG+/c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sky Planner</title>
@@ -644,6 +644,16 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 #edPrev{margin:12px 0 4px;width:100%}
 .spots .btns{flex-wrap:wrap}
 
+/* round 21: the short weather view, and five tabs */
+.wx:not(.full) .wxkey{display:none}
+.wxbar{flex-wrap:wrap}
+.tabs #tTrace,.tabs #tMySky{display:none}
+.subtabs{display:flex;gap:6px;padding:8px max(12px,env(safe-area-inset-left)) 4px;max-width:1180px;margin:0 auto}
+.subtabs button{min-height:36px;padding:4px 14px;border-radius:999px;font-size:14px;font-weight:650}
+.subtabs button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.trback{display:inline-flex;margin:8px 0 0;border-color:transparent;padding:6px 4px;color:var(--acc);font-weight:650}
+.upnow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0}.upnow .lbl{margin-right:4px}.upnow .chipb{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:650}.upnow .chipb span{color:var(--dim);font-weight:500;font-family:var(--mono);font-size:12.5px}
+
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
 :root.red .dpic img{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.55)}
@@ -670,7 +680,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <button role="tab" id="tTrace" data-tab="trace" aria-controls="pTrace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Trace</button>
   <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19l5-6 3 3 4-6 4 5 4-3"/><path d="M2 21h20"/></svg>Spots</button>
   <button role="tab" id="tLearn" data-tab="learn" aria-controls="pLearn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Learn</button>
-  <button role="tab" id="tNight" data-tab="night" aria-controls="pNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>Night Video</button>
+  <button role="tab" id="tNight" data-tab="night" aria-controls="pNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>Photos</button>
   <button role="tab" id="tMySky" data-tab="mysky" aria-controls="pMySky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-25 12 12)"/><circle cx="19" cy="6" r="1.2" fill="currentColor"/></svg>My Sky</button>
 </nav>
 </div>
@@ -682,11 +692,12 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
     <div class="vtop"><span class="lbl" id="vWhere"></span><span class="lbl" id="vTz"></span></div>
     <div class="vline"><b id="vWord" class="vword off" hidden></b><div><h1 id="sumTitle">Loading the sky…</h1><p id="vWhy" class="vwhy" hidden></p></div></div>
     <p id="sumSub"></p>
+    <p id="upNow" class="upnow" hidden></p>
     <div class="wx" id="wx" hidden>
       <div class="wxscroll"><div id="wxGrid" class="wxg"></div></div>
       <p id="wxDet" class="wxdet" aria-live="polite"></p>
       <div class="wxkey" aria-hidden="true"><span><i style="background:var(--go)"></i>Go</span><span><i style="background:var(--maybe)"></i>Maybe</span><span><i style="background:var(--no)"></i>No</span><span><i style="background:var(--cellBase)"></i>Clear or good</span><span><i style="background:rgb(var(--cloud))"></i>Cloudy or poor</span></div>
-      <div class="wxbar"><p class="fine" id="wxSrc"></p><button id="wxRef" type="button" class="tight">Refresh</button></div>
+      <div class="wxbar"><p class="fine" id="wxSrc"></p><button id="wxMore" type="button" class="tight" aria-expanded="false">All weather</button><button id="wxHow" type="button" class="tight">How it's called</button><button id="wxRef" type="button" class="tight">Refresh</button></div>
     </div>
     <p id="wxMsg" class="fine" hidden></p>
     <div class="quick"><button id="offBtn" type="button" class="offbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>Offline checklist</span><em id="offCount"></em></button><button id="findBtn2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Find a target</span></button><button type="button" data-point=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Point to find</span></button><button id="nvGo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Night lock</span></button></div>
@@ -770,6 +781,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 
 <section id="pTrace" role="tabpanel" aria-labelledby="tTrace" hidden>
  <div class="trw" id="trW">
+  <button type="button" class="trback" id="trBack">&larr; Spots</button>
   <ol class="steps" aria-label="Trace steps"><li data-ts="1">Spot</li><li data-ts="2">Setup</li><li data-ts="3">Trace</li><li data-ts="4">Save</li></ol>
 
   <div class="tstep" data-ts="1">
@@ -877,9 +889,11 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <iframe title="Learn while you shoot" allow="fullscreen; web-share"></iframe>
 </section>
 <section id="pNight" role="tabpanel" aria-labelledby="tNight" class="embp" hidden>
+  <div class="subtabs" role="group" aria-label="Photos"><button type="button" data-sub="night">Night Video</button><button type="button" data-sub="mysky">My Sky</button></div>
   <iframe title="Night Video" allow="fullscreen; web-share"></iframe>
 </section>
 <section id="pMySky" role="tabpanel" aria-labelledby="tMySky" class="embp" hidden>
+  <div class="subtabs" role="group" aria-label="Photos"><button type="button" data-sub="night">Night Video</button><button type="button" data-sub="mysky">My Sky</button></div>
   <iframe title="My Sky" allow="fullscreen; web-share"></iframe>
 </section>
 
@@ -1622,7 +1636,15 @@ function renderHero() {
   if (ill < 3) moon = 'New moon, so no moonlight';
   else if (upAtDark) moon += ms.length ? ', up until it sets at ' + fT(ms[0]) : ', up all night';
   else moon += mr.length ? ', rises at ' + fT(mr[0]) : ', down all night';
-  $('#sumSub').textContent = tonight + ' at ' + s.name + '. ' + moon + '. ' + openPct() + '% of your sky is open above ' + S.minAlt + '°. Times are ' + tzAbbr(nt.t0 + 6 * 3600000, s.tz) + '.';
+  /* the longest stretch of real dark with the Moon down, the best time for faint targets */
+  const mfr = runs(nt.n, k => nt.sun[k] <= -18 && nt.moon[k].alt <= 0), mf = mfr.length ? mfr.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : null;
+  if (ill >= 3 && nt.dark.length) moon += mf ? '. Moon-free dark ' + fT(edgeT(mf[0])) + ' to ' + fT(edgeT(Math.min(mf[1], nt.n - 1))) + ' (' + ((mf[1] - mf[0]) * nt.dt / 3600000).toFixed(1) + ' h)' : '. No moon-free dark tonight';
+  /* tonight's best targets that are clear at this moment */
+  const kn = Math.round((Date.now() - nt.t0) / nt.dt), un = $('#upNow');
+  const up = S.date === nightDateIn(s.tz) && kn >= 0 && kn < nt.n && nt.sun[kn] <= -12 ? nt.rows.filter(r => r.st[kn] === 2).slice(0, 3) : [];
+  un.hidden = !up.length;
+  un.innerHTML = up.length ? '<span class="lbl">Clear right now</span>' + up.map(r => '<button type="button" class="chipb" data-pic="' + esc(r.tg.id) + '">' + esc(r.tg.id) + ' <span>' + Math.round(r.alt[kn]) + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(wrap360(r.az[kn]) / 45) % 8] + '</span></button>').join('') : '';
+  $('#sumSub').textContent = moon + '. ' + openPct() + '% of your sky is open above ' + S.minAlt + '°.'; /* the place and time zone already sit on the line above */
 }
 
 function filtered() { const q = S.q.trim(); return matchRows(q).filter(r => (S.kind === 'all' || kgroup(r.tg.kind) === S.kind) && (q || r.hrs > 0)); }
@@ -1739,6 +1761,7 @@ function bindPlan() {
     const li = $('#list li[data-id="' + CSS.escape(id) + '"] .rowb'); if (li) li.focus({ preventScroll: true });
   });
   $('#moreBtn').onclick = () => { SHOW += 20; renderList(); };
+  $('#upNow').addEventListener('click', e => { const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
   $$('.chips button').forEach(b => b.onclick = () => { S.kind = b.dataset.kind; $$('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); SHOW = 20; renderList(); });
   $('#q').addEventListener('input', e => { S.q = e.target.value; SHOW = 20; renderList(); });
   $('#autoBtn').onclick = () => { if (!S.spot) { toast('Pick or scan a spot first.'); return; } if (planNow().length && !$('#autoBtn').dataset.sure) { $('#autoBtn').dataset.sure = '1'; $('#autoBtn').textContent = 'Replace my night?'; setTimeout(() => { delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; }, 4000); return; } delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; EDIT = null; autoPlan('best'); };
@@ -2661,8 +2684,8 @@ function bindTrace() {
 
 function bindMain() {
   $$('.tabs [role=tab]').forEach(b => {
-    b.onclick = () => setTab(b.dataset.tab);
-    b.onkeydown = e => { const L = $$('.tabs [role=tab]'), i = L.indexOf(b), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; const n = L[(i + d + L.length) % L.length]; n.focus(); setTab(n.dataset.tab); };
+    b.onclick = () => setTab(b.dataset.tab === 'night' ? (store.get('photoSub', 'night') === 'mysky' ? 'mysky' : 'night') : b.dataset.tab);
+    b.onkeydown = e => { const L = $$('.tabs [role=tab]').filter(x => getComputedStyle(x).display !== 'none'), i = L.indexOf(b), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; const n = L[(i + d + L.length) % L.length]; n.focus(); setTab(n.dataset.tab); };
   });
   $('#dPrev').onclick = () => setDate(addDays(S.date, -1));
   $('#dNext').onclick = () => setDate(addDays(S.date, 1));
@@ -4066,7 +4089,7 @@ const WX = (() => {
     if (v === 'maybe') { if (cover >= 0.2) why.push('some cloud'); if (pp != null && pp >= 20) why.push('a chance of rain'); if (wl === 3) why.push('gusty wind'); if (tr > 2) why.push('haze'); }
     return { v, why, cover, lo, mid, hi, tr, aod, se, jet, spread, dew, ws, gu, wl, pp, rh, vis, tmp };
   }
-  let SEL = null;
+  let SEL = null, MORE = store.get('wxMore', false);
   function cellBg(f) { const a = clamp(f, 0, 1).toFixed(2); return 'linear-gradient(rgba(var(--cloud),' + a + '),rgba(var(--cloud),' + a + ')),var(--cellBase)'; }
   const key = () => S.spot ? keyOf(S.spot) + '|' + S.date : '';
   function render() {
@@ -4097,18 +4120,24 @@ const WX = (() => {
     let g = row('', x => '<span class="hh">' + (+hm24(x.t, S.spot.tz).slice(3) ? hm24(x.t, S.spot.tz).replace(/^0/, '') : fH(x.t)) + '</span>');
     g += row('Shoot', (x, i) => '<span class="c v ' + (x.h ? x.h.v : 'nd') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + '" data-t="' + x.t + '"></span>');
     g += row('Clouds', (x, i) => cell(x, i, x.h ? cellBg(x.h.cover) : ''));
+    const full = MORE; /* the short view keeps what decides the night: the call, clouds, wind and dark. All weather opens the rest */
+    if (full) {
     g += row('Low', (x, i) => cell(x, i, x.h ? cellBg(x.h.lo / 100) : ''));
     g += row('Mid', (x, i) => cell(x, i, x.h ? cellBg(x.h.mid / 100) : ''));
     g += row('High', (x, i) => cell(x, i, x.h ? cellBg(x.h.hi / 100) : ''));
     g += row('Haze', (x, i) => cell(x, i, x.h ? lvlBg(x.h.tr) : ''));
     g += row('Seeing', (x, i) => cell(x, i, x.h ? lvlBg(x.h.se) : ''));
     g += row('Dew', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + '),rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + ')),var(--cellBase)' : ''));
+    }
     g += row('Wind', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + '),rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + ')),var(--cellBase)' : '', x.h && x.h.gu != null ? Math.round(x.h.gu) : null));
-    g += row('Moon', (x, i) => cell(x, i, x.moon.alt > 0 ? cellBg(0.15 + 0.75 * x.moon.illum) : '', null, 1));
+    if (full) g += row('Moon', (x, i) => cell(x, i, x.moon.alt > 0 ? cellBg(0.15 + 0.75 * x.moon.illum) : '', null, 1));
     g += row('Dark', (x, i) => cell(x, i, x.sun <= -18 ? 'var(--sky)' : x.sun <= -6 ? 'var(--twi)' : 'var(--day)', null, 1));
+    box.classList.toggle('full', full); $('#wxMore').textContent = full ? 'Fewer rows' : 'All weather'; $('#wxMore').setAttribute('aria-expanded', String(full));
     const grid = $('#wxGrid'), sc = grid.parentElement.scrollLeft; grid.setAttribute('style', cols); grid.innerHTML = g; grid.parentElement.scrollLeft = sc;
     const age = Math.round((Date.now() - d.t) / 60000), at = fT(d.t);
+    const ageTxt = age < 1 ? 'just now' : age < 90 ? age + ' min ago' : Math.round(age / 60) + ' h ago';
     $('#wxSrc').textContent = 'Forecast from Open-Meteo, fetched ' + at + (age < 1 ? ', just now' : age < 90 ? ', ' + age + ' min ago' : ', ' + Math.round(age / 60) + ' h ago') + (inflight[k + ':err'] && stale ? '. No signal, so this is the saved copy' : '') + '. Saved on this device for use without signal. Seeing and haze are estimates. Your spot\'s location is rounded to about 1 km before it\'s sent.';
+    if (!full) $('#wxSrc').textContent = 'Open-Meteo, ' + ageTxt + (inflight[k + ':err'] && stale ? ', saved copy (no signal)' : '') + '.';
     detail(H.find(x => x.t === SEL) || null);
     verdict(H);
     H.key = key(); WX.H = H;
@@ -4153,6 +4182,8 @@ const WX = (() => {
   }
   function bind() {
     $('#wxGrid').addEventListener('click', e => { const c = e.target.closest('[data-t]'); if (!c) return; const t = +c.dataset.t; SEL = SEL === t ? null : t; render(); });
+    $('#wxMore').onclick = () => { MORE = !MORE; store.set('wxMore', MORE); render(); };
+    $('#wxHow').onclick = () => EMB.open('learn', '#math-wx');
     $('#wxRef').onclick = () => { if (!S.spot) return; const k = keyOf(S.spot), d = get(k); if (d) { d.t = 0; put(k, d); } delete inflight[k + ':err']; render(); };
     window.addEventListener('online', () => { if (S.spot) render(); });
     prune(false);
@@ -4164,6 +4195,10 @@ function setTab(t) {
   if (['plan', 'sky', 'trace', 'spot', 'learn', 'night', 'mysky'].indexOf(t) < 0) t = 'plan';
   const prev = S.tab; S.tab = t; store.set('tab', t);
   [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot'], ['learn', 'tLearn', 'pLearn'], ['night', 'tNight', 'pNight'], ['mysky', 'tMySky', 'pMySky']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
+  /* five tabs on the bar: tracing lives under Spots, and Night Video and My Sky share Photos */
+  if (t === 'trace') $('#tSpot').setAttribute('aria-selected', 'true');
+  if (t === 'mysky') $('#tNight').setAttribute('aria-selected', 'true');
+  if (t === 'night' || t === 'mysky') { store.set('photoSub', t); $$('.subtabs [data-sub]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sub === t))); }
   if (prev === 'trace' && t !== 'trace') TRC.hide();
   if (t === 'trace' && prev !== 'trace') TRC.show();
   if (t === 'sky' && S.spot) renderSky();
@@ -4264,6 +4299,7 @@ async function backupLoad(f) {
 }
 function bindExtra() {
   $('#goTrace').onclick = () => setTab('trace');
+  $('#trBack').onclick = () => setTab('spot');
   $('#bkSave').onclick = backupSave;
   $('#bkLoad').onclick = () => $('#bkFile').click();
   $('#bkFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) backupLoad(f); };
@@ -5404,17 +5440,25 @@ const EMB = (() => {
     cur = PAGES[t] ? t : '';
     Object.keys(PAGES).forEach(k => (k === cur && !document.hidden ? resume : pause)(k));
   }
+  /* open a tab at a place inside its page, like the math behind the GO call */
+  const PEND = {};
+  function open(t, hash) {
+    const f = fr(t); if (!f) return;
+    if (f.getAttribute('src')) { try { f.contentWindow.location.hash = hash; } catch (e) {} } else PEND[t] = hash;
+    setTab(t);
+  }
   function show(t) {
     const f = fr(t); if (!f) return;
     if (!f.getAttribute('src')) {
       const pn = $('#' + PAGES[t].panel); pn.classList.add('loading');
       f.addEventListener('load', () => { pn.classList.remove('loading'); wire(t); });
-      f.src = P + PAGES[t].path;
+      f.src = P + PAGES[t].path + (PEND[t] || ''); delete PEND[t];
     }
     else if (t === 'learn' && st[t] && st[t].at !== stamp()) { st[t].at = stamp(); try { f.contentWindow.location.reload(); } catch (e) {} } /* new spot or night, fresh lessons */
     requestAnimationFrame(() => size(t));
   }
   function bind() {
+    $$('.subtabs [data-sub]').forEach(b => { b.onclick = () => setTab(b.dataset.sub); });
     new MutationObserver(() => Object.keys(PAGES).forEach(paintRed)).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     addEventListener('resize', () => Object.keys(PAGES).forEach(size));
     document.addEventListener('visibilitychange', () => active(cur));
@@ -5422,7 +5466,7 @@ const EMB = (() => {
     const bar = $('.tabs'), fit = () => { const fixed = getComputedStyle(bar).position === 'fixed'; document.documentElement.style.setProperty('--tabReal', fixed ? Math.ceil(bar.getBoundingClientRect().height) + 'px' : '0px'); };
     if (bar) { fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
   }
-  return { show, bind, size, active };
+  return { show, bind, size, active, open };
 })();
 boot();
 

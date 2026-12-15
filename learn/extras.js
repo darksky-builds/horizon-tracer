@@ -423,5 +423,5 @@ function quizView(main) {
   next();
 }
 
-return { init: init, videoBlock: videoBlock, likeBlock: likeBlock, handsOn: handsOn, findView: findView, quizView: quizView, hasVideo: function (id) { return !!VIDEOS[id]; }, hasPlay: function (id) { return /^(g-stack|n-polaris|n-sidereal|n-latitude|n-altaz|t-)/.test(id); } };
+return { init: init, getSpot: getSpot, videoBlock: videoBlock, likeBlock: likeBlock, handsOn: handsOn, findView: findView, quizView: quizView, hasVideo: function (id) { return !!VIDEOS[id]; }, hasPlay: function (id) { return /^(g-stack|n-polaris|n-sidereal|n-latitude|n-altaz|t-)/.test(id); } };
 })();
