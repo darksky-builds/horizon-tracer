@@ -193,7 +193,7 @@
     });
     const mw = new T.Mesh(new T.SphereGeometry(RM, 96, 48), mwMat); mw.renderOrder = 1; sky.add(mw);
     G = { scene, cam, sky, bg, bgMat, mw, mwMat, stars: null, lines: null, pics: new Map(), ground: null, sun: null, moon: null };
-    fetch('../stars.json').then(r => r.json()).then(j => {
+    (C.stars ? C.stars() : fetch('../stars.json').then(r => r.json())).then(j => {
       const s = j.s, n = s.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         const u = S.vec(s[i * 4], s[i * 4 + 1]), m = s[i * 4 + 2], bv = s[i * 4 + 3];
@@ -275,7 +275,8 @@
     const o = queue.shift(); if (!o) { loading = false; return; }
     loading = true;
     try {
-      const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = C.urlOf(o.p, 'full'); });
+      const u = await C.urlOf(o.p, 'full'); /* read from the device when needed */
+      const img = u && await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
       if (img && G.pics.get(o.t.id) === o) {
         const L = C.lite ? 256 : 512, s = L / Math.max(img.width, img.height), cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(img.width * s)); cv.height = Math.max(1, Math.round(img.height * s)); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
@@ -354,8 +355,8 @@
     const now = performance.now(), alpha = e.alpha || 0, beta = e.beta || 0;
     if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
       /* the compass is only trusted while the device is not held near upright, where its reading swings */
-      const acc = e.webkitCompassAccuracy, okAcc = !(typeof acc === 'number' && acc > 30);
-      PH.h.push(wrapS(-e.webkitCompassHeading - alpha), okAcc && Math.abs(beta) < 65, now); PH.abs = true;
+      const acc = e.webkitCompassAccuracy, okAcc = !(typeof acc === 'number' && acc > 25);
+      PH.h.push(wrapS(-e.webkitCompassHeading - alpha), okAcc && Math.abs(beta) < 55 && Math.abs(e.gamma || 0) < 55, now); PH.abs = true;
     } else if (e.absolute === true || e.type === 'deviceorientationabsolute') { if (PH.h.off == null) PH.h.off = 0; PH.abs = true; }
     else if (PH.h.off == null && now - PH.t0 > 900) { /* no compass: keep the view where it was */
       const f = new T.Vector3(0, 0, -1).applyQuaternion(devQ(e, alpha)), az = Math.atan2(f.x, -f.z) * R2D; PH.h.off = wrapS(az - D.az); PH.abs = false;
@@ -363,7 +364,11 @@
     }
     if (PH.h.off == null) return;
     const q = devQ(e, alpha + PH.h.off); QA[0] = q.x; QA[1] = q.y; QA[2] = q.z; QA[3] = q.w;
-    PH.f.push(QA, now);
+    /* the screen turned between portrait and landscape: jump straight to the new aim instead of sweeping round */
+    const ori = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    if (PH.ori != null && ori !== PH.ori) { PH.f.reset(QA); if (G) { G.cam.quaternion.set(QA[0], QA[1], QA[2], QA[3]); D.hand = null; } }
+    else PH.f.push(QA, now);
+    PH.ori = ori;
     if (!PH.got) { PH.got = true; PH.fresh = true; }
   }
   /* the steadied aim, with any sideways nudge from a drag added around the straight up axis */
@@ -379,7 +384,7 @@
       let r = 'denied'; try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
       if (r !== 'granted') { C.toast("Motion access is off, so Move device can't start. Safari asks again the next time you open this page.", 5500); return; }
     }
-    PH.on = true; PH.got = false; PH.fresh = false; PH.t0 = performance.now(); PH.nudge = 0;
+    PH.on = true; PH.got = false; PH.fresh = false; PH.t0 = performance.now(); PH.nudge = 0; PH.ori = null;
     PH.f = SD.aim(); PH.h = SD.heading();
     if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOri); else addEventListener('deviceorientation', onOri);
     setBtn('ePhone', true); aimUi(true);
@@ -391,8 +396,15 @@
       const f = new T.Vector3(0, 0, -1).applyQuaternion(G.cam.quaternion); D.az = wrap(Math.atan2(f.x, -f.z) * R2D); D.alt = clamp(Math.asin(clamp(f.y, -1, 1)) * R2D, -85, 89);
       D.hand = { t0: performance.now(), dur: 450, from: G.cam.quaternion.clone() }; IN.vaz = IN.valt = 0;
     }
-    PH.on = false; removeEventListener('deviceorientation', onOri); removeEventListener('deviceorientationabsolute', onOri);
+    PH.on = false; PH.slept = false; removeEventListener('deviceorientation', onOri); removeEventListener('deviceorientationabsolute', onOri);
     setBtn('ePhone', false); aimUi(false); if (msg) C.toast(msg, 4500);
+  }
+  /* the app went out of view: stop listening to the motion sensor. Coming back starts the aim fresh and eases in, so it never jumps */
+  function sensorsPause() { if (!PH.on || PH.slept) return; PH.slept = true; removeEventListener('deviceorientation', onOri); removeEventListener('deviceorientationabsolute', onOri); }
+  function sensorsResume() {
+    if (!PH.slept) return; PH.slept = false; if (!PH.on) return;
+    PH.f = SD.aim(); PH.got = false; PH.ori = null;
+    if ('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute', onOri); else addEventListener('deviceorientation', onOri);
   }
   function aimUi(on) { const r = $('eAim'), c = $('eAimName'); if (r) r.hidden = !on; if (c) { c.hidden = true; c._id = null; } }
   function setBtn(id, on) { const b = $(id); if (!b) return; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -539,7 +551,7 @@
       cam.quaternion.copy(D.hand.from).slerp(QT, ease(k)); if (k >= 1) D.hand = null;
     } else if (dev) {
       /* hold still until the aim has moved about half a pixel, so a resting hand does not shimmer the stars */
-      const hold = 0.5 * (D.fov * D2R) / Math.max(200, h);
+      const hold = 0.7 * (D.fov * D2R) / Math.max(200, h);
       if (cam.quaternion.angleTo(QT) > hold) cam.quaternion.copy(QT);
     } else cam.quaternion.copy(QT);
     cam.updateMatrixWorld();
@@ -577,6 +589,7 @@
     get pos() { return E.pos; }, get spot() { return E.spot; }, get px() { return E.px || 0; },
     RE, AU,
     open, close, frame, refresh() { if (D.on) domePics(); },
+    pause: sensorsPause, resume: sensorsResume,
     get on() { return D.on; }
   };
 })();

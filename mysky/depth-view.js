@@ -48,9 +48,9 @@
 #d3 .d3card p{margin:.25em 0;font-size:14px;color:var(--text)}
 #d3 .d3card small{display:block;color:var(--faint);font-size:12px;margin-top:4px}
 #d3 .d3msg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:2;text-align:center;max-width:320px;color:var(--text);text-shadow:0 1px 6px #000;font-size:15px}
-#d3 .d3lab{position:absolute;z-index:1;font-size:11px;color:#cfd3db;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none;transform:translate(-50%,-140%)}
+#d3 .d3lab{position:absolute;left:0;top:0;will-change:transform;z-index:1;font-size:11px;color:#cfd3db;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none;transform:translate(-50%,-140%)}
 :root.red #d3 .d3lab{color:var(--text)}
-#d3 .d3ruler{position:absolute;z-index:1;font-size:11px;color:#9aa0aa;white-space:nowrap;pointer-events:none;transform:translate(6px,-50%)}
+#d3 .d3ruler{position:absolute;left:0;top:0;will-change:transform;z-index:1;font-size:11px;color:#9aa0aa;white-space:nowrap;pointer-events:none;transform:translate(6px,-50%)}
 `;
     document.head.appendChild(s);
   }
@@ -94,8 +94,9 @@
   /* ---------- the scene ---------- */
   function build3D(img, m) {
     const host = V.el, w = m.w, h = m.h;
-    const r = new T.WebGLRenderer({ antialias: true, alpha: false });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 1);
+    /* lighter graphics: no smoothing and one pixel per pixel, so an older iPad runs this beside the sky without strain */
+    const lite = !!V.o.lite, r = new T.WebGLRenderer({ antialias: !lite, alpha: false, powerPreference: lite ? 'low-power' : 'default' });
+    r.setPixelRatio(lite ? 1 : Math.min(devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 1);
     host.insertBefore(r.domElement, host.firstChild);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.5, 20000);
     V.r = r; V.scene = scene; V.cam = cam;
@@ -200,7 +201,7 @@
       const W = host.clientWidth, H = host.clientHeight; r.setSize(W, H, false); cam.aspect = W / Math.max(1, H);
       /* the picture just fills the screen from the eye, so it starts out looking exactly like your picture */
       const vh = Math.max(PH, PW / cam.aspect) * 1.04; cam.fov = 2 * Math.atan(vh / 2 / E) * 180 / Math.PI; cam.updateProjectionMatrix();
-      V.W = W; V.H = H;
+      V.W = W; V.H = H; V.need = true;
     };
     V.onResize = fit; addEventListener('resize', fit); fit();
     controls();
@@ -208,11 +209,17 @@
     card(intro(m, Dt, seen.length, withD.length));
     /* a slow turn to the side and back shows the depth on first open */
     setTimeout(() => { if (V && !V.touched) { V.orb.tYaw = 0.55; setTimeout(() => { if (V && !V.touched) V.orb.tYaw = 0; }, 2600); } }, 900);
-    let last = performance.now();
+    let last = performance.now(); const PQ = new T.Vector3(), was = {};
+    /* draws only while something moves. A still view costs nothing, and labels move by transform, not layout */
     const loop = now => {
       if (!V || !V.alive) return; V.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000); last = now; const k = 1 - Math.exp(-dt * 5);
-      const O = V.orb; O.yaw += (O.tYaw - O.yaw) * k; O.pitch += (O.tPitch - O.pitch) * k; O.dist += (O.tDist - O.dist) * k; O.cz += (O.tCz - O.cz) * k;
+      const O = V.orb, moving = Math.abs(O.tYaw - O.yaw) + Math.abs(O.tPitch - O.pitch) + Math.abs(O.tCz - O.cz) * 0.01 + Math.abs(Math.log(O.tDist / O.dist)) > 1e-4;
+      const st = V.picOn + ',' + (V.rest ? V.rest.visible : 0);
+      if (!moving && !V.need && st === was.st) return;
+      V.need = false; was.st = st;
+      if (moving) { O.yaw += (O.tYaw - O.yaw) * k; O.pitch += (O.tPitch - O.pitch) * k; O.dist += (O.tDist - O.dist) * k; O.cz += (O.tCz - O.cz) * k; }
+      else { O.yaw = O.tYaw; O.pitch = O.tPitch; O.dist = O.tDist; O.cz = O.tCz; }
       cam.position.set(Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, O.cz + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist);
       cam.lookAt(0, 0, O.cz);
       const side = Math.min(1, Math.hypot(O.yaw, O.pitch) / 0.35);
@@ -220,13 +227,14 @@
       V.pick.forEach(sp => { if (sp.userData.line) sp.userData.line.material.opacity = 0.22 * side; });
       r.render(scene, cam);
       V.labs.forEach(L => {
-        const q = L.p.clone().project(cam), on = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05;
-        L.el.style.display = on && (L.ruler ? side > 0.3 : true) ? '' : 'none';
+        const q = PQ.copy(L.p).project(cam), on = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05;
+        const show = on && (L.ruler ? side > 0.3 : true);
+        if (L.shown !== show) { L.el.style.display = show ? '' : 'none'; L.shown = show; }
         L.sx = (q.x + 1) / 2 * V.W; L.sy = (1 - q.y) / 2 * V.H; L.on = on;
-        if (on) { L.el.style.left = L.sx + 'px'; L.el.style.top = L.sy + 'px'; }
+        if (show) L.el.style.transform = 'translate3d(' + L.sx.toFixed(1) + 'px,' + L.sy.toFixed(1) + 'px,0) ' + (L.ruler ? 'translate(6px,-50%)' : 'translate(-50%,-140%)');
       });
       const tgt = V.labs.find(L => L.strong);
-      if (tgt && tgt.on) V.labs.forEach(L => { if (L.ruler && !L.strong && L.on && Math.abs(L.sy - tgt.sy) < 16 && Math.abs(L.sx - tgt.sx) < 90) L.el.style.display = 'none'; });
+      if (tgt && tgt.on) V.labs.forEach(L => { if (L.ruler && !L.strong && L.shown && Math.abs(L.sy - tgt.sy) < 16 && Math.abs(L.sx - tgt.sx) < 90) { L.el.style.display = 'none'; L.shown = false; } });
     };
     V.picOn = true;
     V.raf = requestAnimationFrame(loop);
@@ -313,6 +321,7 @@
     $('d3how').onclick = howCard;
   }
   function tap(x, y) {
+    V.need = true;
     const rect = V.r.domElement.getBoundingClientRect(); let best = null, bd = 28;
     V.pick.forEach(o => { const q = o.position.clone().project(V.cam); if (q.z > 1) return; const sx = (q.x + 1) / 2 * rect.width, sy = (1 - q.y) / 2 * rect.height, d = Math.hypot(sx - (x - rect.left), sy - (y - rect.top)); if (d < bd) { bd = d; best = o; } });
     if (V.rest && V.rest.visible) {
@@ -323,5 +332,5 @@
     if (best.userData.s) starCard(best.userData.s); else if (best.userData.layer) layerCard(best.userData.layer);
   }
 
-  window.MySkyDepth = { open, close };
+  window.MySkyDepth = { open, close, isOpen: () => !!V };
 })();

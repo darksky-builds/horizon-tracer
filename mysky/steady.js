@@ -54,7 +54,7 @@
         if (!H.first.length) H.t0 = tMs;
         H.first.push({ s, good });
         const g = H.first.filter(x => x.good).map(x => x.s);
-        if (g.length >= 6 || tMs - H.t0 > 450) {
+        if (g.length >= 20 || tMs - H.t0 > 600) {
           const use = g.length >= 3 ? g : H.first.map(x => x.s);
           H.off = wrapS(cmean(use)); H.state = g.length >= 3 ? 'locked' : 'rough'; H.last = tMs; H.first = [];
         }

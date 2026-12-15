@@ -9,7 +9,7 @@
   const lerp = (a, b, k) => a + (b - a) * k;
   const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const ease = k => { k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const TEST = /#test/.test(location.hash);
 
@@ -150,34 +150,63 @@
   }
 
   /* ---------- pictures on this device (IndexedDB) ---------- */
+  /* the big picture bytes live in their own store and load only when a picture is shown big,
+     so opening My Sky reads small records, not every photo in full */
   const DB = {
     db: null,
     open() {
       return new Promise((ok, no) => {
-        let r; try { r = indexedDB.open('mysky', 1); } catch (e) { no(e); return; }
-        r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('pics')) d.createObjectStore('pics', { keyPath: 'id' }); };
-        r.onsuccess = () => { this.db = r.result; ok(); };
+        let r; try { r = indexedDB.open('mysky', 2); } catch (e) { no(e); return; }
+        r.onupgradeneeded = e => {
+          const d = r.result, t = r.transaction;
+          if (!d.objectStoreNames.contains('pics')) d.createObjectStore('pics', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('full')) d.createObjectStore('full', { keyPath: 'id' });
+          if (e.oldVersion >= 1) { /* one time: move the full pictures saved before this into their own store. It all happens or none of it does */
+            const ps = t.objectStore('pics'), fs = t.objectStore('full');
+            ps.openCursor().onsuccess = ev => { const c = ev.target.result; if (!c) return; const v = c.value; if (v.full) { fs.put({ id: v.id, b: v.full }); delete v.full; c.update(v); } c.continue(); };
+          }
+        };
+        r.onblocked = () => { try { toast('Close any other My Sky tab so it can finish updating', 6000); } catch (e) {} };
+        r.onsuccess = () => { this.db = r.result; this.db.onversionchange = () => this.db.close(); ok(); };
         r.onerror = () => no(r.error);
       });
     },
-    tx(mode, fn) {
+    tx(names, mode, fn) {
       return new Promise((ok, no) => {
-        const t = this.db.transaction('pics', mode), s = t.objectStore('pics'); let out;
-        const q = fn(s); if (q) q.onsuccess = () => { out = q.result; };
+        const t = this.db.transaction(names, mode); let out;
+        const q = fn(t); if (q) q.onsuccess = () => { out = q.result; };
         t.oncomplete = () => ok(out); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
       });
     },
-    all() { return this.tx('readonly', s => s.getAll()); },
-    put(o) { return this.tx('readwrite', s => s.put(o)); },
-    del(id) { return this.tx('readwrite', s => s.delete(id)); },
-    clear() { return this.tx('readwrite', s => s.clear()); }
+    all() { return this.tx(['pics'], 'readonly', t => t.objectStore('pics').getAll()); },
+    full(id) { return this.tx(['full'], 'readonly', t => t.objectStore('full').get(id)).then(r => r ? r.b : null); },
+    async put(o) {
+      const b = o.full, rec = Object.assign({}, o); delete rec.full;
+      await this.tx(['pics', 'full'], 'readwrite', t => { if (b) t.objectStore('full').put({ id: o.id, b }); t.objectStore('pics').put(rec); });
+      if (b && o.full === b) delete o.full; /* saved, so the bytes leave memory */
+    },
+    del(id) { return this.tx(['pics', 'full'], 'readwrite', t => { t.objectStore('full').delete(id); t.objectStore('pics').delete(id); }); },
+    clear() { return this.tx(['pics', 'full'], 'readwrite', t => { t.objectStore('full').clear(); t.objectStore('pics').clear(); }); }
   };
   let PICS = []; /* records without the big bytes kept small: we keep everything, pictures are a few hundred KB each */
   const urls = new Map();
   function urlOf(p, which) {
     const k = p.id + ':' + which; if (urls.has(k)) return urls.get(k);
+    if (!p[which]) return '';
     const u = URL.createObjectURL(new Blob([p[which]], { type: 'image/jpeg' })); urls.set(k, u); return u;
   }
+  /* a full picture's address, read from the device when it is needed. Only the last few stay ready */
+  const fulls = [];
+  async function fullUrl(p) {
+    const k = p.id + ':full'; if (urls.has(k)) return urls.get(k);
+    const b = p.full || await DB.full(p.id).catch(() => null); if (!b) return null;
+    if (urls.has(k)) return urls.get(k);
+    const u = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); urls.set(k, u); fulls.push(k);
+    while (fulls.length > 12) { const o = fulls.shift(); if (urls.has(o)) { URL.revokeObjectURL(urls.get(o)); urls.delete(o); } }
+    return u;
+  }
+  /* a panel shows the small picture at once and swaps in the full one when it is read */
+  function fillFull(root) { root.querySelectorAll('img[data-full]').forEach(im => { const p = PICS.find(x => x.id === im.dataset.full); if (p) fullUrl(p).then(u => { if (u && im.isConnected) im.src = u; }); }); }
   function dropUrls(p) { ['full', 'thumb'].forEach(w => { const k = p.id + ':' + w; if (urls.has(k)) { URL.revokeObjectURL(urls.get(k)); urls.delete(k); } }); }
 
   /* ---------- reading picture files (same reading rules as Night Reel) ---------- */
@@ -268,7 +297,7 @@
     if (!tg && fileT && !opts.hits) { tg = fileT; by = 'name'; } /* no printed name could be read: the file name, when it is a real one */
     c.width = 0;
     return {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), fname: file.name, size: file.size,
+      id: newId(), fname: file.name, size: file.size,
       tid: tg ? tg.id : null, by, guess: opts.hits && opts.hits.length ? opts.hits.map(x => x.id).join(' or ') : (madeUpName(file.name) ? '' : nm.guess || ''), hits: opts.hits && opts.hits.length ? opts.hits.map(x => x.id) : null, idv: readOk ? NAMES_V : 0, taken, how,
       frames: nm.frames || null, exp: nm.exp || null, filter: nm.filter || '',
       w: Math.round(W * sc), h: Math.round(H * sc), rot: 0, added: new Date().toISOString(), sig: sg, pts, sha: opts.sha || null,
@@ -463,7 +492,7 @@
     { const n = eqVec(0, 0, 1); EARTH_N.x = n.x; EARTH_N.y = n.y; EARTH_N.z = n.z; }
     if (EARTH) {
       try {
-        EARTH.init({ T, renderer, scene, eqVec, dot: R.dot, lite: LITE, px: () => R.px, toast, label, fieldOf, urlOf: (p, w) => urlOf(p, w),
+        EARTH.init({ T, renderer, scene, eqVec, dot: R.dot, lite: LITE, px: () => R.px, toast, label, fieldOf, urlOf: (p, w) => w === 'full' ? fullUrl(p) : urlOf(p, w), stars: starsJ,
           targets: () => Object.keys(MINE).map(id => ({ t: BY[norm(id)], p: MINE[id][0] })).filter(x => x.t && isFinite(x.t.ra)),
           onPick: id => openTarget(id), onExit: () => leaveEarth() });
       } catch (e) { EARTH = null; }
@@ -480,9 +509,11 @@
     if (R.stars) R.stars.material.uniforms.uPR.value = R.renderer.getPixelRatio();
   }
 
+  /* the star list is read once and shared with the From Earth view */
+  let starsP = null; const starsJ = () => starsP || (starsP = getJ('../stars.json').catch(e => { starsP = null; throw e; }));
   /* real stars to magnitude 5.6, drawn at infinity: what the sky looks like from home */
   async function buildStars() {
-    let j; try { j = await getJ('../stars.json'); } catch (e) { return; }
+    let j; try { j = await starsJ(); } catch (e) { return; }
     const s = j.s, n = s.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), sz = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const v = dirOf(s[i * 4], s[i * 4 + 1]), m = s[i * 4 + 2], bv = s[i * 4 + 3];
@@ -652,20 +683,22 @@
     const o = R && R.objs[id]; if (!o) return;
     ['glow', 'thumb', 'plane'].forEach(k => { if (o[k]) { R.scene.remove(o[k]); if (o[k].material.map && k !== 'glow') o[k].material.map.dispose(); o[k].material.dispose(); } });
     (o.halo || []).forEach(sp => { R.scene.remove(sp); sp.material.dispose(); });
-    unloadBig(id); delete R.objs[id];
+    unloadBig(id); delete R.objs[id]; R.ver = (R.ver || 0) + 1;
   }
   function unloadBig(id) { const o = R.objs[id]; if (o && o.big) { o.big.dispose(); o.big = null; o.bigFor = null; o.plane.material.uniforms.map.value = null; } R.big.delete(id); }
   async function loadBig(o) {
     R.loading = true;
     try {
-      const img = await loadImg(urlOf(o.p, 'full')); if (!img) return;
+      const u = await fullUrl(o.p), img = u && await loadImg(u); if (!img) return;
+      if (img.decode) { try { await img.decode(); } catch (e) {} } /* unpack the picture off to the side so the flight never stalls */
       let src = img;
-      if (LITE && Math.max(img.width, img.height) > 1024) { const s = 1024 / Math.max(img.width, img.height), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
+      const cap = LITE ? 1024 : COARSE ? 2048 : 4096; /* a smaller picture on older iPads and phones keeps memory and upload time low */
+      if (Math.max(img.width, img.height) > cap) { const s = cap / Math.max(img.width, img.height), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
       const tx = new T.Texture(src); tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true;
       if (!R.objs[o.t.id]) { tx.dispose(); return; }
       o.big = tx; o.bigFor = o.p.id; o.plane.material.uniforms.map.value = tx; R.big.set(o.t.id, performance.now()); R.ver = (R.ver || 0) + 1;
-      const cap = LITE ? 4 : 10;
-      if (R.big.size > cap) { const old = [...R.big.entries()].filter(x => x[0] !== o.t.id && !(R.objs[x[0]] && R.objs[x[0]].hpx > 45)).sort((a, b) => a[1] - b[1]).slice(0, R.big.size - cap); old.forEach(x => unloadBig(x[0])); }
+      const keep = LITE || COARSE ? 4 : 10;
+      if (R.big.size > keep) { const old = [...R.big.entries()].filter(x => x[0] !== o.t.id && !(R.objs[x[0]] && R.objs[x[0]].hpx > 45)).sort((a, b) => a[1] - b[1]).slice(0, R.big.size - keep); old.forEach(x => unloadBig(x[0])); }
     } finally { R.loading = false; }
   }
 
@@ -759,14 +792,20 @@
     const ang = e.angleTo(q), rad = Math.asin(Math.min(1, EARTH.RE / de));
     return 1 - smooth(rad * 0.97, rad * 1.06, ang);
   }
+  /* the list of your targets, rebuilt only when it changes rather than every frame */
+  function objList() { if (R.olv !== R.ver || !R.ol) { R.ol = objList(); R.olv = R.ver; } return R.ol; }
   function screenOf(p) { PJ.copy(p).applyMatrix4(R.camera.matrixWorldInverse); if (PJ.z >= 0) return null; PJ.applyMatrix4(R.camera.projectionMatrix); /* far targets behind you used to get a label on screen */ return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
   function frame(now) {
     requestAnimationFrame(frame);
     if (!R) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (document.hidden) return;
+    if (document.hidden || asleep()) return;
+    /* the 3D picture view has the screen: the sky behind it waits, so only one scene draws */
+    if (window.MySkyDepth && MySkyDepth.isOpen && MySkyDepth.isOpen()) { R.depthWas = true; return; }
+    if (R.depthWas) { R.depthWas = false; dirty = true; }
     if (EARTH && EARTH.on) { EARTH.frame(now, dt); return; }
     stepFly(now);
+    if (drag.pz !== 1) pinchStep();
     if (!cam.fly && !drag.on) {
       if (Math.abs(cam.vy) + Math.abs(cam.vp) > 1e-3) { /* a flick keeps turning and slows down, like a globe */
         cam.yaw += cam.vy * dt; cam.pitch = clamp(cam.pitch + cam.vp * dt, -1.52, 1.52);
@@ -786,14 +825,16 @@
     let rollT = 0; const so = sel.id && R.objs[sel.id];
     if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
     else if (EARTH && EARTH.px > 40) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = EARTH_N; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); } /* close to Earth, its north pole is up */
-    let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); if (Math.abs(dr) < 2e-4) cam.roll = rollT; else cam.roll += dr * Math.min(1, dt * 3);
+    /* the north-up turn waits until you let go and the flight ends, so the sky never twists under your finger */
+    if (!drag.on && !cam.fly) { let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); if (Math.abs(dr) < 2e-4) cam.roll = rollT; else { cam.roll += dr * Math.min(1, dt * 3); dirty = true; } }
     if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
     /* draw only when something changed. Nothing moving means nothing to draw, so a still screen costs almost nothing,
        the panels stay quick and an older iPad stays cool. A slow refresh once a second catches anything missed */
     const q = c.quaternion, P0 = c.position;
-    const sig = P0.x + ',' + P0.y + ',' + P0.z + ',' + q.x + ',' + q.y + ',' + q.z + ',' + q.w + ',' + R.fov + ',' + R.w + 'x' + R.h + ',' + sel.id + ',' + R.ver + ',' + R.scene.children.length + ',' + R.big.size;
-    const active = sig !== R.sig || dirty || !!cam.fly || drag.on || Math.abs((R.fk || 0) - (R.fkGoal || 0)) > 2e-3;
-    R.sig = sig;
+    const SG = R.sg || (R.sg = new Float64Array(14)), nv = [P0.x, P0.y, P0.z, q.x, q.y, q.z, q.w, R.fov, R.w, R.h, R.ver || 0, R.scene.children.length, R.big.size];
+    let changed = sel.id !== R.sgSel; R.sgSel = sel.id;
+    for (let i = 0; i < 13; i++) if (SG[i] !== nv[i]) { SG[i] = nv[i]; changed = true; }
+    const active = changed || dirty || !!cam.fly || drag.on || Math.abs((R.fk || 0) - (R.fkGoal || 0)) > 2e-3;
     if (active) R.tail = 3; else if (R.tail > 0) R.tail--; else if (now - (R.drawn || 0) < 1000) return;
     R.drawn = now;
     /* when moving stays slow on this device, draw fewer pixels. The choice is kept for next time */
@@ -810,7 +851,7 @@
     /* how much one of your pictures fills the view. As it grows, the Milky Way sketch, the motion specks and the
        far stars fade back, so nothing streaks across your picture */
     c.getWorldDirection(V); let fk = 0;
-    Object.values(R.objs).forEach(o => { if (!o.size || !o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
+    objList().forEach(o => { if (!o.size || !o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
     if (EARTH && EARTH.px > 30) { PJ.copy(EARTH.pos).sub(c.position); if (PJ.dot(V) > 0) fk = Math.max(fk, smooth(30, 160, EARTH.px)); } /* Earth up close calms the band too */
     R.fkGoal = fk; R.fk = lerp(R.fk || 0, fk, 1 - Math.exp(-dt * 4)); if (Math.abs(R.fk - fk) < 2e-3) R.fk = fk;
     const calm = 1 - R.fk * 0.94;
@@ -821,8 +862,8 @@
     R.home.scale.setScalar((LITE ? 16 : 22) * pxScale);
     R.rings.forEach(g => { const vis = g.rad / Math.max(cam.r, camD * 0.5); g.l.material.opacity = 0.32 * smooth(0.05, 0.25, vis) * (1 - smooth(2.5, 6, vis)); g.l.visible = g.l.material.opacity > 0.01; });
     let want = null, nb = 0;
-    const capB = LITE ? 4 : 10;
-    Object.values(R.objs).forEach(o => {
+    const capB = LITE || COARSE ? 4 : 10;
+    objList().forEach(o => {
       if (!o.size || !o.thumb) return; /* still being set up */
       const d = c.position.distanceTo(o.t.pos), hpx = o.size.h / d * R.px, isSel = sel.id === o.t.id;
       const big = smooth(70, 150, hpx), tA = 1 - smooth(110, 190, hpx);
@@ -835,11 +876,13 @@
       if (o.big) { R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id)); if (hpx > 45) nb++; }
       o.hpx = hpx; o.tA = tA;
     });
-    if (want && !R.loading && nb < capB) loadBig(want.o); /* never swap out a picture you can see for another one, which made pictures blink */
+    /* a big picture waits until the last fifth of a flight, so reading it never stalls the move */
+    const flyLate = !cam.fly || (now - cam.fly.t0) / cam.fly.dur > 0.8;
+    if (want && !R.loading && nb < capB && flyLate) loadBig(want.o); /* never swap out a picture you can see for another one, which made pictures blink */
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
     /* the thin orange line from the Sun (you) to the picture you picked shows its distance from far out. It fades as you arrive */
     if (sel.id && R.objs[sel.id]) { const so2 = R.objs[sel.id], ta = 0.5 * (1 - smooth(30, 110, so2.hpx)); const tp = R.thread.geometry.attributes.position; if (tp.getX(1) !== so2.t.pos.x || tp.getY(1) !== so2.t.pos.y || tp.getZ(1) !== so2.t.pos.z) { tp.setXYZ(1, so2.t.pos.x, so2.t.pos.y, so2.t.pos.z); tp.needsUpdate = true; } R.thread.material.opacity = ta; R.thread.visible = ta > 0.01; } else R.thread.visible = false;
-    for (const o of Object.values(R.objs)) { /* the haze shows as you come in and thins once you're inside it */
+    for (const o of objList()) { /* the haze shows as you come in and thins once you're inside it */
       if (!o.halo || o.hpx == null) continue;
       const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.085 : 0.05);
       o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
@@ -856,7 +899,7 @@
     const close = EARTH && cam.r <= 3e-4;
     if (h0) out.push({ x: h0.x + 12, y: h0.y - 8, html: close ? 'Sun' : EARTH ? 'Sun and Earth<small>you are here</small>' : 'Sun<small>you are here</small>', cls: 'home', pri: 1e9 });
     if (close) EARTH.spaceLabels(screenOf, cam.r).forEach(l => out.push(l));
-    const items = Object.values(R.objs).map(o => ({ o, pri: (sel.id === o.t.id ? 1e8 : 0) + o.hpx }));
+    const items = objList().map(o => ({ o, pri: (sel.id === o.t.id ? 1e8 : 0) + o.hpx }));
     items.sort((a, b) => b.pri - a.pri);
     items.forEach(({ o }) => {
       const s = screenOf(o.t.pos); if (!s || o.hid > 0.5) return;
@@ -882,7 +925,7 @@
   }
 
   /* ---------- touch, mouse ---------- */
-  const drag = { on: false, pts: new Map(), sx: 0, sy: 0, t0: 0, moved: false, pinch: 0, mid: null, hist: [], lastTap: null };
+  const drag = { on: false, pts: new Map(), sx: 0, sy: 0, t0: 0, moved: false, pinch: 0, pz: 1, mid: null, hist: [], lastTap: null };
   const midOf = () => { const [a, b] = [...drag.pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
   function bindInput() {
     const el = R.renderer.domElement;
@@ -906,7 +949,8 @@
         const now = performance.now(); drag.hist.push({ t: now, yaw: cam.yaw, pitch: cam.pitch }); if (drag.hist.length > 8) drag.hist.shift();
       } else if (drag.pts.size === 2) {
         const m = midOf();
-        if (drag.pinch > 0) { cam.r = cam.rT = clamp(cam.r * drag.pinch / Math.max(1, m.d), minR(), 2e9); }
+        /* both fingers move in their own events, so the zoom is gathered here and applied once per frame */
+        if (drag.pinch > 0) drag.pz *= drag.pinch / Math.max(1, m.d);
         drag.pinch = m.d; drag.mid = m;
       }
       cam.idle = performance.now(); dirty = true;
@@ -928,6 +972,18 @@
     el.addEventListener('wheel', e => { if (EARTH && EARTH.on) return; e.preventDefault(); cam.fly = null; cam.rT = clamp(cam.rT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0024), minR(), 2e9); cam.idle = performance.now(); dirty = true; }, { passive: false });
     el.addEventListener('gesturestart', e => e.preventDefault());
   }
+  /* pinching in near one of your pictures also slides the view toward it, so you zoom into what is under your fingers */
+  function pinchStep() {
+    const z = drag.pz; drag.pz = 1;
+    const r0 = cam.r, r1 = clamp(cam.r * z, minR(), 2e9); cam.r = cam.rT = r1;
+    if (r1 < r0 && drag.mid) {
+      const rc = R.renderer.domElement.getBoundingClientRect(), x = drag.mid.x - rc.left, y = drag.mid.y - rc.top;
+      let best = null, bd = 1e9;
+      for (const id in R.objs) { const o = R.objs[id], sc = screenOf(o.t.pos); if (!sc) continue; const d = Math.hypot(sc.x - x, sc.y - y); if (d < Math.max(90, o.hpx * 0.6) && d < bd) { bd = d; best = o; } }
+      if (best) cam.F.lerp(best.t.pos, clamp((1 - r1 / r0) * 1.6, 0, 1));
+    }
+    dirty = true;
+  }
   function minR() {
     if (EARTH && cam.F.distanceTo(EARTH.pos) < EARTH.RE * 50) return EARTH.RE * 1.25;
     const o = sel.id && R.objs[sel.id]; return o ? Math.max(o.size.h * 0.25, 0.5) : 2;
@@ -935,7 +991,7 @@
   function tap(cx, cy) {
     const rc = R.renderer.domElement.getBoundingClientRect(), x = cx - rc.left, y = cy - rc.top;
     let best = null, bd = 1e9;
-    Object.values(R.objs).forEach(o => { const s = screenOf(o.t.pos); if (!s) return; const d = Math.hypot(s.x - x, s.y - y), lim = Math.max(34, o.hpx * 0.5); if (d < lim && d < bd) { bd = d; best = { t: o.t, ghost: false }; } });
+    objList().forEach(o => { const s = screenOf(o.t.pos); if (!s) return; const d = Math.hypot(s.x - x, s.y - y), lim = Math.max(34, o.hpx * 0.5); if (d < lim && d < bd) { bd = d; best = { t: o.t, ghost: false }; } });
     (R.ghosts || []).forEach(g => { const s = screenOf(g.t.pos); if (!s) return; const d = Math.hypot(s.x - x, s.y - y); if (d < 26 && d < bd) { bd = d; best = { t: g.t, ghost: true }; } });
     const now = performance.now(), lt = drag.lastTap, dbl = lt && now - lt.t < 340 && Math.hypot(lt.x - x, lt.y - y) < 40;
     drag.lastTap = dbl ? null : { t: now, x, y };
@@ -952,7 +1008,7 @@
   let sheetKind = null;
   const sheetOpen = () => !$('sheet').classList.contains('off');
   function openSheet(title, html, kind, full) {
-    $('shTitle').textContent = title; $('shBody').innerHTML = html; $('shBody').scrollTop = 0;
+    $('shTitle').textContent = title; $('shBody').innerHTML = html; $('shBody').scrollTop = 0; fillFull($('shBody'));
     $('shPill').hidden = true; $('sheet').classList.remove('off'); fullSheet(!!full); $('sheet').setAttribute('aria-hidden', 'false'); sheetKind = kind;
   }
   function tuckSheet() { $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); $('shPill').textContent = $('shTitle').textContent; $('shPill').hidden = false; }
@@ -1030,8 +1086,8 @@
     const dist = t.dist, years = t.solar && dist ? 'about ' + lyShort(dist.mid).replace('light ', '') + ' before it reached you' : dist ? (dist.range ? 'between ' + yearsWords(dist.lo) + ' and ' + yearsWords(dist.hi) + ' years ago' : 'about ' + yearsWords(dist.mid) + ' years ago') : '';
     const f = fieldOf(p);
     let h = `<span class="chip" style="color:var(${KIND[t.kind].css})"><i></i>${esc(t.type || KIND[t.kind].name)}</span> <span class="chip">${esc(t.id)}</span>`;
-    h += `<div class="hero" id="hero"><img src="${urlOf(p, 'full')}" alt="Your picture of ${esc(label(t))}" style="transform:rotate(${p.rot || 0}deg)"></div>`;
-    if (list.length > 1) h += '<div class="shots">' + list.map(x => `<button type="button" data-shot="${x.id}" class="${x.id === p.id ? 'on' : ''}" aria-label="Show this shot"><img class="thumb" src="${urlOf(x, 'thumb')}" alt=""></button>`).join('') + '</div>';
+    h += `<div class="hero" id="hero"><img src="${urlOf(p, 'thumb')}" data-full="${esc(p.id)}" alt="Your picture of ${esc(label(t))}" style="transform:rotate(${+p.rot || 0}deg)"></div>`;
+    if (list.length > 1) h += '<div class="shots">' + list.map(x => `<button type="button" data-shot="${esc(x.id)}" class="${x.id === p.id ? 'on' : ''}" aria-label="Show this shot"><img class="thumb" src="${urlOf(x, 'thumb')}" alt=""></button>`).join('') + '</div>';
     h += `<p class="fine">${esc(shotLine(p))}${list.length > 1 ? '. You have shot it ' + list.length + ' times.' : ''}</p>`;
     h += '<dl class="facts">';
     if (a.d) h += `<dt>Distance</dt><dd>${esc(a.d)}${a.ds ? '<small>' + esc(a.ds) + '</small>' : ''}</dd>`;
@@ -1067,9 +1123,9 @@
     let h = '<p class="muted">Pick a path to follow. Targets you still need show on the map as dashed rings.</p>';
     PATHS.forEach(p => {
       const st = pathState(p), pct = st.total ? Math.round(st.done / st.total * 100) : 0, b = BADGES.find(x => x.path === p.id), on = sel.path === p.id;
-      h += `<div class="path ${on ? 'on' : ''}" data-path="${p.id}"><div class="ph"><svg class="medal" viewBox="0 0 64 64">${medal(b.icon, st.done >= st.total)}</svg><div><h3>${esc(p.name)}</h3></div></div>`;
+      h += `<div class="path ${on ? 'on' : ''}" data-path="${esc(p.id)}"><div class="ph"><svg class="medal" viewBox="0 0 64 64">${medal(b.icon, st.done >= st.total)}</svg><div><h3>${esc(p.name)}</h3></div></div>`;
       h += `<p>${esc(p.blurb)}</p><div class="prog"><i style="width:${pct}%"></i></div><div class="meta"><span>${st.done} of ${st.total}</span><span>${st.done >= st.total ? 'Complete' : pct + '%'}</span></div>`;
-      h += `<div class="row"><button type="button" data-follow="${p.id}" class="${on ? '' : 'pri'}">${on ? 'Stop following' : 'Follow on the map'}</button><button type="button" data-open="${p.id}">Steps</button></div><div class="tg">`;
+      h += `<div class="row"><button type="button" data-follow="${esc(p.id)}" class="${on ? '' : 'pri'}">${on ? 'Stop following' : 'Follow on the map'}</button><button type="button" data-open="${esc(p.id)}">Steps</button></div><div class="tg">`;
       st.steps.forEach(s => { h += `<button type="button" class="step ${s.done ? 'done' : ''}" data-step="${s.t ? s.t.id : (s.ghosts[0] ? s.ghosts[0].id : '')}" data-done="${s.done ? 1 : 0}"><span class="ck">${s.done ? '&#10003;' : ''}</span><span><b>${esc(s.title)}</b><span>${esc(s.sub)}</span></span></button>`; });
       h += '</div></div>';
     });
@@ -1084,7 +1140,7 @@
     h += `<span class="lbl">${earned} of ${BADGES.length} badges</span><div class="bgrid">`;
     BADGES.forEach(b => {
       const on = !!got[b.id], when = on ? new Date(got[b.id]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-      h += `<button type="button" class="badge ${on ? '' : 'lock'}" data-badge="${b.id}"><svg class="medal" viewBox="0 0 64 64">${medal(b.icon, on)}</svg><b>${esc(b.name)}</b><span>${on ? when : esc(b.how)}</span></button>`;
+      h += `<button type="button" class="badge ${on ? '' : 'lock'}" data-badge="${esc(b.id)}"><svg class="medal" viewBox="0 0 64 64">${medal(b.icon, on)}</svg><b>${esc(b.name)}</b><span>${on ? when : esc(b.how)}</span></button>`;
     });
     h += '</div>';
     openSheet('Badges', h, 'badges');
@@ -1173,7 +1229,7 @@
       h += '<span class="lbl">Which target is this?</span><p class="fine">Tap a picture to see it big. Tap the small &times; to take it out of a group. Planets and the Moon are in the list too.</p>';
       groups.forEach((g, gi) => {
         const gu = guessesFor(g), all = OPENG.has(g[0].id) || g.length <= 8, show = all ? g : g.slice(0, 7);
-        h += `<div class="mgrp"><div class="mthumbs">${show.map(p => `<span class="tb"><button type="button" class="tv" data-view="${p.id}" aria-label="See this picture big"><img class="thumb" src="${urlOf(p, 'thumb')}" alt=""></button>${g.length > 1 ? `<button type="button" class="tx" data-solo="${p.id}" aria-label="Take this picture out of the group">&times;</button>` : ''}</span>`).join('')}${all ? '' : `<button type="button" class="more" data-gall="${gi}">+${g.length - show.length} more</button>`}</div>`;
+        h += `<div class="mgrp"><div class="mthumbs">${show.map(p => `<span class="tb"><button type="button" class="tv" data-view="${esc(p.id)}" aria-label="See this picture big"><img class="thumb" src="${urlOf(p, 'thumb')}" alt=""></button>${g.length > 1 ? `<button type="button" class="tx" data-solo="${esc(p.id)}" aria-label="Take this picture out of the group">&times;</button>` : ''}</span>`).join('')}${all ? '' : `<button type="button" class="more" data-gall="${gi}">+${g.length - show.length} more</button>`}</div>`;
         h += `<p>${g.length > 1 ? g.length + ' pictures that look alike' : esc(g[0].fname)}</p><div class="acts">`;
         gu.forEach(t => { h += `<button type="button" data-gpick="${gi}" data-tid="${esc(t.id)}">${esc(label(t))}</button>`; });
         h += `<button type="button" class="pri" data-gsearch="${gi}">${gu.length ? 'Something else' : 'Pick'}</button></div>`;
@@ -1184,7 +1240,7 @@
       h += '<span class="lbl">Matched by their stars, please check</span>';
       look.forEach(p => {
         const o = PICS.find(x => x.id === p.like), t = BY[norm(p.tid)];
-        h += `<div class="mrow lk"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${p.id}">Right</button><button type="button" data-match="${p.id}">Change</button></div>`;
+        h += `<div class="mrow lk"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${esc(p.id)}">Right</button><button type="button" data-match="${esc(p.id)}">Change</button></div>`;
       });
     }
     h += '<div class="acts"><button type="button" data-act="skipmatch">Done for now</button></div>';
@@ -1337,7 +1393,7 @@
   }
   /* the words printed on a saved picture, read on this device. null when the reader could not start */
   async function readWords(p) {
-    const u = urlOf(p, 'full'), img = await loadImg(u); if (!img) return { hits: [] };
+    const u = await fullUrl(p), img = u && await loadImg(u); if (!img) return { hits: [] };
     const mk = await markOf(img, img.naturalWidth, img.naturalHeight); if (!mk) return null;
     if (!p.taken && mk.date) { p.taken = mk.date; p.how = 'mark'; }
     return mk;
@@ -1350,6 +1406,17 @@
      Anything you picked yourself stays as you set it. */
   const NAMES_V = 4;
   let checking = false;
+  /* out of view, whether another tab of the app or the whole page: sensors and the name check stop, and pick up on return */
+  const awake = { app: false, doc: false, q: [] };
+  const asleep = () => awake.app || awake.doc;
+  const untilAwake = () => asleep() ? new Promise(r => awake.q.push(r)) : null;
+  function setSleep(k, on) {
+    const was = asleep(); awake[k] = on; const now = asleep(); if (was === now) return;
+    if (EARTH && EARTH.pause) { if (now) EARTH.pause(); else EARTH.resume(); }
+    if (!now) { awake.q.splice(0).forEach(r => r()); dirty = true; }
+  }
+  addEventListener('app:pause', () => setSleep('app', true)); addEventListener('app:resume', () => setSleep('app', false));
+  document.addEventListener('visibilitychange', () => setSleep('doc', document.hidden));
   async function recheckNames() {
     if (checking) return;
     const old = PICS.filter(p => (p.idv || 0) < NAMES_V && p.by !== 'you' && !p.nt);
@@ -1360,6 +1427,7 @@
     let n = 0;
     for (const p of old) {
       n++; if (!PICS.includes(p)) continue;
+      if (asleep()) { busy(null); await untilAwake(); }
       busy('Checking the printed name on picture ' + n + ' of ' + old.length, n / old.length);
       let mk; try { mk = await readWords(p); } catch (e) { mk = null; }
       if (mk === null) break; /* the reader didn't start; try again next time */
@@ -1393,13 +1461,35 @@
   async function backup() {
     if (!PICS.length) { toast('Nothing to back up yet'); return; }
     busy('Packing your sky', 0.3);
-    const data = { app: 'mysky', v: 1, made: new Date().toISOString(), badges: store.get('badges', {}), pics: PICS.map(p => Object.assign({}, p, { full: b64(p.full), thumb: b64(p.thumb) })) };
+    const pics = [];
+    for (const p of PICS) { const b = p.full || await DB.full(p.id).catch(() => null); if (b) pics.push(Object.assign({}, p, { full: b64(b), thumb: b64(p.thumb) })); }
+    const data = { app: 'mysky', v: 1, made: new Date().toISOString(), badges: store.get('badges', {}), pics };
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }), name = 'my-sky-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     busy(null);
     const file = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My Sky backup' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     toast('Backup saved as ' + name, 4000);
+  }
+  const IDOK = /^[a-z0-9]{6,24}$/;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function cleanPic(q) {
+    if (!q || typeof q !== 'object' || typeof q.full !== 'string' || typeof q.thumb !== 'string') return null;
+    let full, thumb; try { full = unb64(q.full); thumb = unb64(q.thumb); } catch (e) { return null; }
+    const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : null, num = v => typeof v === 'number' && isFinite(v) ? v : 0;
+    const nums = v => Array.isArray(v) ? v.filter(x => typeof x === 'number' && isFinite(x)) : null;
+    const p = {};
+    ['fname', 'added', 'taken', 'tid', 'by', 'guess', 'sha', 'how', 'filter', 'like'].forEach(k => { const v = str(q[k], 200); if (v != null) p[k] = v; });
+    ['size', 'w', 'h', 'idv', 'nt'].forEach(k => { p[k] = num(q[k]); });
+    ['frames', 'exp'].forEach(k => { p[k] = typeof q[k] === 'number' && isFinite(q[k]) ? q[k] : null; });
+    if (Array.isArray(q.hits)) p.hits = q.hits.filter(x => typeof x === 'string').map(x => x.slice(0, 40)).slice(0, 8);
+    if (Array.isArray(q.sig)) p.sig = nums(q.sig);
+    if (Array.isArray(q.pts)) p.pts = q.pts.filter(a => Array.isArray(a)).map(nums);
+    p.m3d = null; /* worked out again on the device the first time you open it in 3D */
+    p.id = typeof q.id === 'string' && IDOK.test(q.id) ? q.id : newId();
+    p.rot = [0, 90, 180, 270].includes(+q.rot) ? +q.rot : 0;
+    p.full = full; p.thumb = thumb;
+    return p;
   }
   function restore() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
@@ -1409,8 +1499,14 @@
       let d; try { d = JSON.parse(await f.text()); } catch (e) { busy(null); toast('That file is not a My Sky backup'); return; }
       if (!d || d.app !== 'mysky' || !Array.isArray(d.pics)) { busy(null); toast('That file is not a My Sky backup'); return; }
       const have = new Set(PICS.map(p => p.id)); let n = 0;
-      for (const q of d.pics) { if (have.has(q.id)) continue; const p = Object.assign({}, q, { full: unb64(q.full), thumb: unb64(q.thumb) }); await DB.put(p); PICS.push(p); n++; }
-      const got = store.get('badges', {}); Object.keys(d.badges || {}).forEach(k => { if (!got[k]) got[k] = d.badges[k]; }); store.set('badges', got);
+      /* a backup file can come from anywhere, so only plain, checked values go into your sky */
+      for (const q of d.pics) {
+        const p = cleanPic(q); if (!p || have.has(p.id)) continue;
+        have.add(p.id); await DB.put(p); PICS.push(p); n++;
+      }
+      const got = store.get('badges', {}), known = new Set(BADGES.map(b => b.id)), bd = d.badges && typeof d.badges === 'object' ? d.badges : {};
+      Object.keys(bd).forEach(k => { const v = bd[k]; if (known.has(k) && !got[k] && typeof v === 'string' && !isNaN(Date.parse(v))) got[k] = new Date(v).toISOString(); });
+      store.set('badges', got);
       busy(null); await sync(false); closeSheet(); toast(n + ' picture' + (n === 1 ? '' : 's') + ' restored'); zoomTo('mine');
     };
     inp.click();
@@ -1460,7 +1556,7 @@
       if (act === 'd3') {
         const t = BY[norm(body.dataset.tid)];
         if (!window.MySkyDepth || !window.Model3D) { toast('The 3D picture view did not load. Check your connection and reopen My Sky.'); return; }
-        MySkyDepth.open({ url: urlOf(p, 'full'), target: t, label: label(t), saved: p.m3d || null, taken: p.taken ? Date.parse(p.taken) || null : null,
+        MySkyDepth.open({ url: await fullUrl(p), lite: LITE, target: t, label: label(t), saved: p.m3d || null, taken: p.taken ? Date.parse(p.taken) || null : null,
           save: async sv => { p.m3d = sv; try { await DB.put(p); } catch (e) { } } });
         return;
       }
@@ -1489,10 +1585,10 @@
   function viewer(pid) {
     const p = PICS.find(x => x.id === pid); if (!p) return;
     const d = document.createElement('div'); d.className = 'viewer';
-    d.innerHTML = `<img src="${urlOf(p, 'full')}" alt="" style="rotate:${p.rot || 0}deg"><button type="button" class="x" aria-label="Close">&times;</button><p>Tap the picture to zoom</p>`;
+    d.innerHTML = `<img src="${urlOf(p, 'thumb')}" data-full="${esc(p.id)}" alt="" style="rotate:${+p.rot || 0}deg"><button type="button" class="x" aria-label="Close">&times;</button><p>Tap the picture to zoom</p>`;
     d.querySelector('img').addEventListener('click', e => { e.stopPropagation(); e.target.classList.toggle('z'); });
     d.addEventListener('click', () => d.remove());
-    $('stage').appendChild(d);
+    $('stage').appendChild(d); fillFull(d);
   }
 
   /* ---------- test hook, only with #test in the address: made-up pictures, nothing private ---------- */
