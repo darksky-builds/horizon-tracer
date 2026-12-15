@@ -4,6 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f14">
 <title>Horizon tracer</title>
+<link rel="apple-touch-icon" href="icons/tracer-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/tracer-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tracer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{--bg:#0b0f14;--panel:#141b24;--panel2:#1c2531;--line:#2a3646;--ink:#e8eef5;--dim:#9aabbd;--acc:#7cc4ff;--accInk:#06121e;--ok:#7ddc9a;--warn:#ffb36b;--bad:#ff7b7b;--x:#ff4d4d}
 html.red{--bg:#000;--panel:#120000;--panel2:#1d0303;--line:#3a0a0a;--ink:#ff5a4a;--dim:#b8382c;--acc:#c0261a;--accInk:#000;--ok:#ff6a50;--warn:#ff8a5a;--bad:#ff8a5a;--x:#ff2a1a}
@@ -105,8 +112,8 @@ details.card summary{font-size:17px}
 
 <div class="card">
   <h2>Where you are standing</h2>
-  <p class="muted">The planner needs this to line up the sky, and the star check needs it to know where the stars are. It stays on this phone and goes into the skyline file.</p>
-  <div class="row"><input id="ll" type="text" placeholder="51.4779, -0.0015" autocomplete="off"><button id="gps" type="button" class="fit">Use my location</button></div>
+  <p class="muted">The planner needs this to line up the sky, and the star check needs it to know where the stars are. Type latitude and longitude, or an MGRS grid with or without spaces. It stays on this device and goes into the skyline file.</p>
+  <div class="row"><input id="ll" type="text" placeholder="51.4779, -0.0015 or 30U YC 08 07" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="gps" type="button" class="fit">Use my location</button></div>
   <p class="msg" id="llMsg" role="status"></p>
 </div>
 
@@ -407,6 +414,86 @@ function renderCals() {
 function northMsg(m, bad, keep) { const e = $('#northMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); if (keep) e.dataset.keep = '1'; else delete e.dataset.keep; }
 
 /* ---------- location ---------- */
+/* Grids: MGRS and decimal latitude and longitude, worked out on the device. */
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+function utmToLL(zone, north, E, N) {
+  const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
+  const n2 = n * n, n3 = n2 * n, n4 = n3 * n;
+  const A = a / (1 + n) * (1 + n2 / 4 + n4 / 64);
+  const B = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360, n2 / 48 + n3 / 15 - 437 * n4 / 1440,
+    17 * n3 / 480 - 37 * n4 / 840, 4397 * n4 / 161280];
+  const Dl = [2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45, 7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45,
+    56 * n3 / 15 - 136 * n4 / 35, 4279 * n4 / 630];
+  const xi = (north ? N : N - 1e7) / (k0 * A), eta = (E - 500000) / (k0 * A);
+  let xi2 = xi, eta2 = eta;
+  for (let j = 1; j <= 4; j++) {
+    xi2 -= B[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta);
+    eta2 -= B[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta);
+  }
+  const chi = Math.asin(Math.sin(xi2) / Math.cosh(eta2));
+  let phi = chi;
+  for (let j = 1; j <= 4; j++) phi += Dl[j - 1] * Math.sin(2 * j * chi);
+  const lam = ((zone - 1) * 6 - 180 + 3) * D2R + Math.atan2(Math.sinh(eta2), Math.cos(xi2));
+  return { lat: phi * R2D, lon: lam * R2D };
+}
+
+const BANDS = 'CDEFGHJKLMNPQRSTUVWX', COLSETS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'], ROWS = 'ABCDEFGHJKLMNPQRSTUV';
+
+function parseMGRS(input) {
+  const s = String(input || '').toUpperCase().replace(/[\s\-.,]/g, '');
+  const m = /^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d*)$/.exec(s);
+  if (!m) return { error: 'Use a grid like 11S LT 8007 7606, or latitude and longitude like 41.66, -77.82' };
+  const zone = +m[1];
+  if (zone < 1 || zone > 60) return { error: 'Zone must be 1 to 60' };
+  const d = m[5];
+  if (d.length > 10) return { error: 'Use at most 5 easting and 5 northing digits' };
+  if (d.length % 2) return { error: 'Use the same number of easting and northing digits' };
+  if (!d.length) return { error: 'Add the easting and northing digits after the square letters' };
+  const h = d.length / 2, size = Math.pow(10, 5 - h);
+  const eIn = +d.slice(0, h) * size, nIn = +d.slice(h) * size;
+  const colIdx = COLSETS[(zone - 1) % 3].indexOf(m[3]);
+  if (colIdx < 0) return { error: 'Square letter ' + m[3] + ' does not exist in zone ' + zone };
+  const E = (colIdx + 1) * 100000 + eIn + size / 2;
+  let rowIdx = ROWS.indexOf(m[4]);
+  if (zone % 2 === 0) rowIdx = (rowIdx - 5 + 20) % 20;
+  const bi = BANDS.indexOf(m[2]), latMin = -80 + 8 * bi, latMax = bi === 19 ? 84 : latMin + 8, north = bi >= 10;
+  for (let k = 0; k < 6; k++) {
+    const N = k * 2000000 + rowIdx * 100000 + nIn + size / 2;
+    if (N > 1e7) break;
+    const ll = utmToLL(zone, north, E, N), lo = utmToLL(zone, north, E, N - size / 2).lat, hi = utmToLL(zone, north, E, N + size / 2).lat;
+    if (hi >= latMin - 1e-6 && lo <= latMax + 1e-6) /* the square touches the band, even if its middle sits just past the edge */
+      return { lat: ll.lat, lon: ll.lon, zone, band: m[2], e: E, n: N, precision: size,
+        display: zone + m[2] + ' ' + m[3] + m[4] + ' ' + d.slice(0, h) + ' ' + d.slice(h) };
+  }
+  return { error: 'That square is not inside latitude band ' + m[2] };
+}
+
+/* Decimal latitude and longitude, like "41.6628, -77.8155" or "41.6628 N 77.8155 W". */
+function parseLatLon(input) {
+  const s = String(input || '').trim().toUpperCase();
+  const m = /^([+-]?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?$/.exec(s);
+  if (!m) return null;
+  let lat = +m[1], lon = +m[3];
+  if (m[2] === 'S') lat = -Math.abs(lat);
+  if (m[4] === 'W') lon = -Math.abs(lon);
+  if (Math.abs(lat) > 84 || Math.abs(lon) > 180) return { error: 'Latitude must be within 84 degrees and longitude within 180' };
+  const dec = Math.min((m[1].split('.')[1] || '').length, (m[3].split('.')[1] || '').length);
+  return { lat, lon, precision: dec >= 5 ? 1 : dec === 4 ? 10 : dec === 3 ? 100 : 1000,
+    display: lat.toFixed(5) + ', ' + lon.toFixed(5) };
+}
+
+function parsePlace(input) {
+  const ll = parseLatLon(input);
+  if (ll) return ll;
+  return parseMGRS(input);
+}
+
+const sqTxt = m => m >= 1000 ? (m / 1000) + ' km' : m + ' m';
+function placeNote(p) {
+  const ll = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
+  if (!p.zone) return 'Reads as ' + ll + '.';
+  return 'Grid ' + p.display + ' reads as ' + ll + ', the middle of its ' + sqTxt(p.precision) + ' square.' + (p.precision >= 1000 ? ' More digits give a closer fix.' : '');
+}
 function parseLL(s) { const m = String(s).trim().match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/); if (!m) return null; const lat = +m[1], lon = +m[2]; return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null; }
 function llMsg(m, bad) { const e = $('#llMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); }
 
@@ -478,7 +565,8 @@ $('#offSign').onclick = () => { L().off = -L().off; L().cals = []; changed(); };
 $('#offReset').onclick = () => { L().off = 0; L().cals = []; disarm(); changed(); northMsg('Star check cleared. The correction is back to 0.', false, true); };
 $('#starGo').onclick = () => { const n = $('#starSel').value; if (!n || L().lat == null) return; armFor({ name: n, label: n }); };
 $('#starUse').onclick = () => { const v = num($('#starAz').value); if (!isFinite(v)) { northMsg('Type the true bearing first.', true, true); return; } armFor({ az: wrap360(v), label: 'your mark (' + wrap360(v).toFixed(1) + '°)' }); };
-$('#ll').onchange = e => { const p = parseLL(e.target.value); if (!p) { llMsg('Type it like 51.4779, -0.0015', true); return; } L().lat = p.lat; L().lon = p.lon; changed(); llMsg('Location set.'); };
+$('#ll').oninput = e => { const p = parsePlace(e.target.value.trim()); if (p && !p.error) llMsg(placeNote(p)); else llMsg(''); };
+$('#ll').onchange = e => { const v = e.target.value.trim(); if (!v) return; const p = parsePlace(v); if (!p || p.error) { llMsg(p && p.error ? p.error : 'Type it like 51.4779, -0.0015, or an MGRS grid.', true); return; } L().lat = p.lat; L().lon = p.lon; changed(); llMsg('Location set. ' + placeNote(p)); };
 $('#gps').onclick = () => {
   if (!navigator.geolocation) { llMsg('This browser has no location access.', true); return; }
   llMsg('Finding you…');

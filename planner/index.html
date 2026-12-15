@@ -1,5 +1,12 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Sky mask planner</title>
+<link rel="apple-touch-icon" href="../icons/planner-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/planner-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sky Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script>try{if(JSON.parse(localStorage.getItem('smp3:red')))document.documentElement.classList.add('red')}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
@@ -288,7 +295,7 @@ progress{width:100%;accent-color:var(--acc)}
         <img id="trPrev" class="trprev" alt="Preview of the traced skyline">
         <p id="trInfo" class="muted"></p>
         <label class="field">Name<input id="trName" type="text" maxlength="40" placeholder="Backyard"></label>
-        <label class="field">Location (latitude, longitude)<input id="trLoc" type="text" placeholder="40.7128, -74.0060" autocomplete="off"></label>
+        <label class="field">Coordinates or MGRS grid<input id="trLoc" type="text" placeholder="51.4779, -0.0015" autocomplete="off" autocapitalize="characters"></label>
         <p id="trLocNote" class="muted" hidden></p>
         <label class="field">Time zone<select id="trTz"></select></label>
         <div class="wnav"><button id="trCancel" type="button">Cancel</button><button id="trSave" type="button" class="pri">Save as a spot</button></div>
@@ -320,8 +327,8 @@ progress{width:100%;accent-color:var(--acc)}
       <h2>Where is this?</h2>
       <p id="locFound" class="msg ok" hidden></p>
       <label class="field">Name<input id="wName" type="text" maxlength="40" placeholder="Back field"></label>
-      <label class="field">Coordinates or grid<input id="wLoc" type="text" placeholder="51.4779, -0.0015" autocomplete="off" inputmode="text"></label>
-      <p class="muted">In Google or Apple Maps, press and hold your spot and copy the numbers. An MGRS grid works too.</p>
+      <label class="field">Coordinates or grid<input id="wLoc" type="text" autocapitalize="characters" placeholder="51.4779, -0.0015" autocomplete="off" inputmode="text"></label>
+      <p class="muted">In Google or Apple Maps, press and hold your spot and copy the numbers. An MGRS grid works too, with or without spaces.</p>
       <label class="field">Time zone<select id="wTz"></select></label>
       <p id="locMsg" class="msg" role="status"></p>
       <div class="wnav"><button type="button" data-go="1">Back</button><button id="wLocNext" type="button" class="pri">Next</button></div>
@@ -422,8 +429,8 @@ progress{width:100%;accent-color:var(--acc)}
     for (let k = 0; k < 6; k++) {
       const N = k * 2000000 + rowIdx * 100000 + nIn + size / 2;
       if (N > 1e7) break;
-      const ll = utmToLL(zone, north, E, N);
-      if (ll.lat >= latMin - 1e-6 && ll.lat <= latMax + 1e-6)
+      const ll = utmToLL(zone, north, E, N), lo = utmToLL(zone, north, E, N - size / 2).lat, hi = utmToLL(zone, north, E, N + size / 2).lat;
+      if (hi >= latMin - 1e-6 && lo <= latMax + 1e-6) /* the square touches the band, even if its middle sits just past the edge */
         return { lat: ll.lat, lon: ll.lon, zone, band: m[2], e: E, n: N, precision: size,
           display: zone + m[2] + ' ' + m[3] + m[4] + ' ' + d.slice(0, h) + ' ' + d.slice(h) };
     }
@@ -1322,12 +1329,19 @@ function fillLoc() {
   if (!W.tz) W.tz = S.spot ? S.spot.tz : guessTz(0, null);
   sel.value = W.tz; $('#locMsg').textContent = '';
 }
+const sqTxt = m => m >= 1000 ? (m / 1000) + ' km' : m + ' m';
+function placeNote(p) {
+  const ll = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5);
+  if (!p.zone) return 'Reads as ' + ll + '.';
+  return 'Grid ' + p.display + ' reads as ' + ll + ', the middle of its ' + sqTxt(p.precision) + ' square.' + (p.precision >= 1000 ? ' More digits give a closer fix.' : '');
+}
 function readLoc() {
   const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg');
   if (!v) { m.textContent = 'Paste your coordinates so the sky lines up with where you are.'; m.className = 'msg bad'; return false; }
   if (!p || p.error) { m.textContent = p && p.error ? p.error : 'That doesn\'t look like coordinates or a grid. Try 51.4779, -0.0015.'; m.className = 'msg bad'; return false; }
   const moved = W.lat == null || Math.abs(p.lat - W.lat) > 0.5 || Math.abs(p.lon - W.lon) > 0.5;
   W.lat = p.lat; W.lon = p.lon; if (moved && !W.tzTouched) { W.tz = guessTz(p.lon, p.lat); $('#wTz').value = W.tz; }
+  m.textContent = placeNote(p); m.className = 'msg ok';
   W.tz = $('#wTz').value || W.tz; W.name = $('#wName').value.trim() || 'New spot';
   if (W.time && W.time.ex) W.time = exifTime(W.time.ex, W.tz);
   return true;
@@ -1440,6 +1454,8 @@ function bindScan() {
   $$('[data-go]').forEach(b => b.onclick = () => gotoStep(+b.dataset.go));
   $('#wTz').onchange = () => { W.tz = $('#wTz').value; W.tzTouched = true; };
   $('#wLocNext').onclick = () => { if (readLoc()) gotoStep(3); };
+  $('#wLoc').oninput = () => { const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg'); if (p && !p.error) { m.textContent = placeNote(p); m.className = 'msg ok'; } else { m.textContent = ''; m.className = 'msg'; } };
+  $('#wLoc').onchange = () => { const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg'); if (v && (!p || p.error)) { m.textContent = p && p.error ? p.error : 'That doesn\'t look like coordinates or a grid.'; m.className = 'msg bad'; } };
   $$('[data-turn]').forEach(b => b.onclick = () => alignEdit('turn', +b.dataset.turn));
   $$('[data-tilt]').forEach(b => b.onclick = () => alignEdit('tilt', +b.dataset.tilt));
   $$('[data-span]').forEach(b => b.onclick = () => alignEdit('span', +b.dataset.span));
@@ -1907,6 +1923,8 @@ function bindTrace() {
   $('#trLink').onclick = () => { $('#trLink').href = TRACER_URL + (document.documentElement.classList.contains('red') ? '?red=1' : ''); };
   $('#trCancel').onclick = () => { trShowForm(false); trMsg(''); };
   $('#trSave').onclick = trSave;
+  $('#trLoc').oninput = () => { const p = C.parsePlace($('#trLoc').value.trim()); trMsg(p && !p.error ? placeNote(p) : ''); };
+  $('#trLoc').onchange = () => { const v = $('#trLoc').value.trim(), p = C.parsePlace(v); if (v && (!p || p.error)) trMsg(p && p.error ? p.error : 'That doesn\'t look like coordinates or a grid.', true); };
   $('#trExport').onclick = trExport;
 }
 
