@@ -73,6 +73,29 @@ h1,h2,h3{margin:0;line-height:1.15;font-weight:650;letter-spacing:-.012em}
 .zooms::-webkit-scrollbar{display:none}
 .zooms button{flex:none;min-height:34px;padding:5px 12px;border-radius:17px;font-size:13px;background:var(--panel);border-color:var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .zooms button.on{border-color:var(--acc);color:var(--acc)}
+#lookBtn{margin-left:4px}
+#lookBtn.on{background:var(--accSoft)}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 120% 95% at 50% 48%,transparent 52%,rgba(0,0,0,.5) 100%)}
+.cap{position:absolute;left:50%;top:118px;transform:translate(-50%,8px);width:min(88vw,460px);text-align:center;pointer-events:none;opacity:0;transition:opacity .9s,transform .9s;text-shadow:0 1px 4px #000,0 0 14px #000}
+.cap.on{opacity:1;transform:translate(-50%,0)}
+.cap b{display:block;font-size:26px;font-weight:750;letter-spacing:.01em}
+.cap span{display:block;font-size:15px;color:var(--dim);margin-top:4px}
+.peek{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom));z-index:11;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.5);transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.in-app .peek{bottom:80px}
+.peek.off{transform:translateY(24px);opacity:0;pointer-events:none}
+@media (min-width:760px){.peek{right:auto;width:380px}}
+.pkTop{display:flex;align-items:center;gap:6px}
+.pkMain{flex:1;display:flex;align-items:center;gap:10px;border:0;padding:4px;text-align:left;min-height:56px;font-weight:500}
+.pkMain .thumb{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none}
+.pkMain b{display:block;font-size:16px}
+.pkMain small{display:block;font-size:13px;color:var(--dim)}
+.pkMain em{display:block;font-style:normal;font-size:12px;color:var(--acc);margin-top:1px}
+.peek .x{width:40px;min-height:40px;padding:0;border-radius:20px;font-size:20px;line-height:1;border-color:var(--line);flex:none}
+.pkNav{display:flex;align-items:center;gap:8px;margin-top:6px}
+.pkNav button{flex:1;min-height:44px;font-size:14px}
+.pkNav button:disabled{opacity:.35}
+.pkNav span{font-size:12px;color:var(--faint);font-weight:600;min-width:52px;text-align:center}
+.peeking .scale,.peeking .tip{opacity:0}
 .scale{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(74px + env(safe-area-inset-bottom));font-size:11px;color:var(--faint);font-weight:600;letter-spacing:.04em;pointer-events:none;text-shadow:0 1px 3px #000}
 .in-app .scale{bottom:74px}
 
@@ -226,11 +249,17 @@ ul.x li{margin:.25em 0}
       <button type="button" data-z="galaxy">Our galaxy</button>
       <button type="button" data-z="local">Local Group</button>
       <button type="button" data-z="deep">Deep space</button>
+      <button type="button" id="lookBtn" aria-pressed="false">Look around</button>
     </div>
   </div>
 
   <div class="scale" id="scale"></div>
   <div class="tip" id="tip" hidden>Drag to turn, pinch to zoom, tap a picture</div>
+  <div class="cap" id="cap" aria-live="polite"><b id="capName"></b><span id="capSub"></span></div>
+  <div class="peek off" id="peek" aria-hidden="true">
+    <div class="pkTop"><button type="button" class="pkMain" id="pkMain"><img class="thumb" id="pkImg" alt=""><span><b id="pkName"></b><small id="pkSub"></small><em>Tap for the facts</em></span></button><button type="button" class="x" id="pkX" aria-label="Close">&times;</button></div>
+    <div class="pkNav"><button type="button" id="pkPrev">&lsaquo; Closer</button><span id="pkN"></span><button type="button" id="pkNext">Farther &rsaquo;</button></div>
+  </div>
 
   <div class="empty" id="empty" hidden>
     <svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><defs><radialGradient id="eg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3d0"/><stop offset=".35" stop-color="#f2a93b" stop-opacity=".7"/><stop offset="1" stop-color="#f2a93b" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="30" fill="url(#eg)"/><circle cx="32" cy="32" r="4" fill="#fff8e6"/></svg>
@@ -258,6 +287,6 @@ ul.x li{margin:.25em 0}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -344,7 +344,8 @@
 
   /* ---------- the 3D scene ---------- */
   let R = null;
-  const cam = { F: new T.Vector3(), r: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false, roll: 0 };
+  const cam = { F: new T.Vector3(), r: 120000, rT: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false, roll: 0, vy: 0, vp: 0 };
+  const look = { on: false, got: false, base: null, tgt: new T.Quaternion(), cur: new T.Quaternion() };
   const sel = { id: null, path: store.get('path', null) };
 
   function softDot() {
@@ -367,10 +368,11 @@
     renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
     host.insertBefore(renderer.domElement, host.firstChild);
+    const vig = document.createElement('div'); vig.className = 'vig'; host.insertBefore(vig, renderer.domElement.nextSibling);
     const scene = new T.Scene(), bg = new T.Scene();
     const camera = new T.PerspectiveCamera(55, 1, 1, 1e12), bgCam = new T.PerspectiveCamera(55, 1, 0.1, 10);
-    R = { renderer, scene, bg, camera, bgCam, dot: softDot(), ring: ringTex(), objs: {}, big: new Map(), loading: false, px: 1 };
-    buildStars(); buildGalaxy(); buildRings(); buildHome();
+    R = { renderer, scene, bg, camera, bgCam, dot: softDot(), ring: ringTex(), objs: {}, big: new Map(), loading: false, px: 1, fov: 55 };
+    buildStars(); buildGalaxy(); buildRings(); buildHome(); buildDust();
     resize(); addEventListener('resize', resize);
     return true;
   }
@@ -440,6 +442,52 @@
     const core = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: 0xffd89a, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }));
     core.position.set(CX, 0, 0); core.scale.set(30000, 30000, 1); R.scene.add(core); R.core = core;
   }
+  /* space dust: faint specks that sit still in space and slide past as you move, at whatever scale you're at.
+     They are only there to show motion. They are not real stars. */
+  const DUST_L = 5;
+  function buildDust() {
+    let seed = 99; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const n = LITE ? 80 : 200, N = DUST_L * n;
+    const pP = new Float32Array(N * 3), pL = new Float32Array(N), pB = new Float32Array(N);
+    const lP = new Float32Array(N * 6), lL = new Float32Array(N * 2), lB = new Float32Array(N * 2), lE = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) {
+      const x = rnd() * 2 - 1, y = rnd() * 2 - 1, z = rnd() * 2 - 1, l = Math.floor(i / n), b = 0.35 + rnd() * 0.65;
+      pP.set([x, y, z], i * 3); pL[i] = l; pB[i] = b;
+      lP.set([x, y, z, x, y, z], i * 6); lL[i * 2] = lL[i * 2 + 1] = l; lB[i * 2] = lB[i * 2 + 1] = b; lE[i * 2] = 0; lE[i * 2 + 1] = 1;
+    }
+    const uni = { uS: { value: [1, 1, 1, 1, 1] }, uOff: { value: [0, 1, 2, 3, 4].map(() => new T.Vector3()) }, uW: { value: [0, 0, 0, 0, 0] }, uD: { value: new T.Vector3() }, uPR: { value: R.renderer.getPixelRatio() } };
+    const head = 'attribute float lay; attribute float b; attribute float e; uniform float uS[5]; uniform vec3 uOff[5]; uniform float uW[5]; uniform vec3 uD; uniform float uPR; varying float vA;' +
+      'void main(){ float S=1.0; vec3 off=vec3(0.0); float w=0.0; for(int k=0;k<5;k++){ if(float(k)==lay){ S=uS[k]; off=uOff[k]; w=uW[k]; } }' +
+      ' vec3 rel=mod(position*S-off+S,2.0*S)-S; float r=max(max(abs(rel.x),abs(rel.y)),abs(rel.z))/S; float edge=1.0-smoothstep(0.7,1.0,r);';
+    const gP = new T.BufferGeometry(); gP.setAttribute('position', new T.BufferAttribute(pP, 3)); gP.setAttribute('lay', new T.BufferAttribute(pL, 1)); gP.setAttribute('b', new T.BufferAttribute(pB, 1)); gP.setAttribute('e', new T.BufferAttribute(new Float32Array(N), 1));
+    const gL = new T.BufferGeometry(); gL.setAttribute('position', new T.BufferAttribute(lP, 3)); gL.setAttribute('lay', new T.BufferAttribute(lL, 1)); gL.setAttribute('b', new T.BufferAttribute(lB, 1)); gL.setAttribute('e', new T.BufferAttribute(lE, 1));
+    const common = { uniforms: uni, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending };
+    const mP = new T.ShaderMaterial(Object.assign({}, common, {
+      vertexShader: head + ' float near=1.0-clamp(length(rel)/S,0.0,1.0); vA=w*edge*b*(0.12+0.3*near); vec4 mv=modelViewMatrix*vec4(rel,1.0); gl_Position=projectionMatrix*mv; gl_PointSize=(1.0+1.8*near)*uPR; }',
+      fragmentShader: 'varying float vA; void main(){ vec2 d=gl_PointCoord-0.5; float a=exp(-dot(d,d)*10.0)*vA; gl_FragColor=vec4(vec3(0.78,0.84,0.95)*a,1.0); }'
+    }));
+    const mL = new T.ShaderMaterial(Object.assign({}, common, {
+      vertexShader: head + ' vec3 d=uD; float dl=length(d), mx=0.4*S; if(dl>mx) d*=mx/dl; float spd=clamp(dl/S*5.0,0.0,1.0); vA=w*edge*b*spd*0.45*(1.0-0.7*e); vec4 mv=modelViewMatrix*vec4(rel+d*e,1.0); gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(vec3(0.8,0.86,1.0)*vA,1.0); }'
+    }));
+    const sc = new T.Scene(), pts = new T.Points(gP, mP), lin = new T.LineSegments(gL, mL);
+    pts.frustumCulled = lin.frustumCulled = false; sc.add(pts); sc.add(lin);
+    R.dust = { sc, uni, cam: new T.PerspectiveCamera(55, 1, 0.01, 10), prev: null };
+  }
+  const fmod = (x, m) => ((x % m) + m) % m;
+  function stepDust(c, dt) {
+    const D = R.dust, u = D.uni, P = c.position;
+    const m = Math.log2(Math.max(cam.r, 1e-6)), base = Math.floor(m), fr = m - base;
+    for (let l = 0; l < DUST_L; l++) {
+      const S = Math.pow(2, base - 2 + l), C = 2 * S, t = l - fr;
+      u.uS.value[l] = S; u.uOff.value[l].set(fmod(P.x, C), fmod(P.y, C), fmod(P.z, C));
+      u.uW.value[l] = t <= 0 || t >= 4 ? 0 : Math.sin(Math.PI * t / 4);
+    }
+    if (D.prev && dt > 0) u.uD.value.subVectors(D.prev, P).multiplyScalar(0.06 / dt); else u.uD.value.set(0, 0, 0);
+    D.prev = (D.prev || new T.Vector3()).copy(P);
+    const dc = D.cam; dc.quaternion.copy(c.quaternion); dc.fov = c.fov; dc.aspect = c.aspect;
+    dc.near = u.uS.value[0] * 0.004; dc.far = u.uS.value[DUST_L - 1] * 4; dc.updateProjectionMatrix();
+  }
   const RINGS = [1e3, 1e4, 1e5, 1e6, 1e7, 1e8];
   function buildRings() {
     R.rings = RINGS.map(rad => {
@@ -480,6 +528,15 @@
       o.glow = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: kc, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: false }));
       o.glow.position.copy(t.pos); o.glow.renderOrder = 6; R.scene.add(o.glow);
     }
+    if (!o.halo) { /* a soft colored haze around your picture, so arriving feels like flying into it */
+      let h = 0; for (const ch of t.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const rnd = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296 - 0.5; };
+      o.halo = [0, 1, 2].map(i => {
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: kc, transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }));
+        sp.renderOrder = 3; sp.userData = { off: new T.Vector3(rnd(), rnd(), rnd()).multiplyScalar(i ? 0.7 : 0), k: i ? 1.6 + Math.abs(rnd()) : 2.6 };
+        R.scene.add(sp); return sp;
+      });
+    }
     const tx = await thumbTex(p, t.kind);
     if (!o.thumb) { o.thumb = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false })); o.thumb.position.copy(t.pos); o.thumb.renderOrder = 8; R.scene.add(o.thumb); }
     else { if (o.thumb.material.map) o.thumb.material.map.dispose(); o.thumb.material.map = tx; o.thumb.material.needsUpdate = true; }
@@ -492,11 +549,13 @@
     }
     o.size = { w: wly, h: hly }; o.plane.material.uniforms.rot.value = (p.rot || 0) * D2R;
     o.plane.matrix.copy(o.basis).scale(new T.Vector3(wly, hly, 1)).setPosition(t.pos);
+    const big = Math.max(wly, hly); o.halo.forEach(sp => { sp.position.copy(t.pos).addScaledVector(sp.userData.off, big); sp.scale.setScalar(big * sp.userData.k); });
     if (o.bigFor && o.bigFor !== p.id) unloadBig(t.id);
   }
   function removeTarget(id) {
     const o = R && R.objs[id]; if (!o) return;
-    ['glow', 'thumb', 'plane'].forEach(k => { if (o[k]) { R.scene.remove(o[k]); if (o[k].material.map) o[k].material.map.dispose(); o[k].material.dispose(); } });
+    ['glow', 'thumb', 'plane'].forEach(k => { if (o[k]) { R.scene.remove(o[k]); if (o[k].material.map && k !== 'glow') o[k].material.map.dispose(); o[k].material.dispose(); } });
+    (o.halo || []).forEach(sp => { R.scene.remove(sp); sp.material.dispose(); });
     unloadBig(id); delete R.objs[id];
   }
   function unloadBig(id) { const o = R.objs[id]; if (o && o.big) { o.big.dispose(); o.big = null; o.bigFor = null; o.plane.material.uniforms.map.value = null; } R.big.delete(id); }
@@ -539,12 +598,13 @@
   /* ---------- camera ---------- */
   const camDir = (yaw, pitch) => new T.Vector3(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw));
   function angOf(v) { const n = v.clone().normalize(); return { yaw: Math.atan2(n.x, n.z), pitch: Math.asin(clamp(n.y, -1, 1)) }; }
-  function flyTo(F, r, yaw, pitch, ms) {
+  function flyTo(F, r, yaw, pitch, ms, done) {
     const a = { F: cam.F.clone(), r: cam.r, yaw: cam.yaw, pitch: cam.pitch };
     let dy = yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const span = a.F.distanceTo(F), peak = Math.max(a.r, r, span * 1.15);
-    const dur = ms || clamp(1300 + 260 * Math.abs(Math.log10(peak / Math.max(1, Math.min(a.r, r)))), 1300, 4200);
-    cam.fly = { a, F: F.clone(), r, yaw: a.yaw + dy, pitch, peak, t0: performance.now(), dur };
+    const span = a.F.distanceTo(F), peak = Math.max(a.r, r, span * 1.15), decades = Math.abs(Math.log10(peak / Math.max(1e-3, Math.min(a.r, r))));
+    const dur = ms || clamp(1400 + 300 * decades, 1400, 4600);
+    cam.vy = cam.vp = 0; hideCap();
+    cam.fly = { a, F: F.clone(), r, yaw: a.yaw + dy, pitch, peak, t0: performance.now(), dur, kick: clamp(decades * 3.5, 0, 16), done };
   }
   function stepFly(now) {
     const f = cam.fly; if (!f) return;
@@ -555,15 +615,17 @@
     const bump = Math.max(0, lp - Math.max(l0, l1)) * Math.sin(Math.PI * k);
     cam.r = Math.exp(base + bump);
     cam.yaw = lerp(f.a.yaw, f.yaw, e); cam.pitch = lerp(f.a.pitch, f.pitch, e);
-    if (k >= 1) cam.fly = null;
+    cam.rT = cam.r;
+    if (k >= 1) { cam.fly = null; if (f.done) f.done(); }
   }
-  function viewTarget(t) {
+  function viewTarget(t, fill) {
     if (!R) return;
     const o = R && R.objs[t.id];
     const hsz = o ? Math.max(o.size.w / (R.camera.aspect || 1), o.size.h) : t.dist.mid * 0.05;
-    const r = hsz / 2 / Math.tan(R.camera.fov * D2R / 2) / 0.62;
+    const r = hsz / 2 / Math.tan(55 * D2R / 2) / (fill || 0.62);
     const a = angOf(t.dir.clone().negate());
-    flyTo(t.pos, r, a.yaw, a.pitch);
+    const close = cam.F.distanceTo(t.pos) < hsz && Math.abs(Math.log(cam.r / r)) < 1.2;
+    flyTo(t.pos, r, a.yaw, a.pitch, close ? 900 : 0, () => { if (sel.id === t.id && !close) showCap(t); });
   }
   function zoomTo(z) {
     const ids = Object.keys(MINE).filter(id => BY[norm(id)].pos);
@@ -577,7 +639,7 @@
   }
 
   /* ---------- drawing a frame ---------- */
-  const V = new T.Vector3(), PJ = new T.Vector3();
+  const V = new T.Vector3(), PJ = new T.Vector3(), QI = new T.Quaternion();
   let labPool = [], last = performance.now(), dirty = true;
   function screenOf(p) { PJ.copy(p).project(R.camera); if (PJ.z > 1 || PJ.z < -1) return null; return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
   function frame(now) {
@@ -586,14 +648,29 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (document.hidden) return;
     stepFly(now);
-    if (!cam.fly && !drag.on && now - cam.idle > 9000 && !sheetOpen()) cam.yaw += dt * 0.035; /* a slow drift keeps the space alive */
+    if (!cam.fly && !drag.on) {
+      if (Math.abs(cam.vy) + Math.abs(cam.vp) > 1e-3) { /* a flick keeps turning and slows down, like a globe */
+        cam.yaw += cam.vy * dt; cam.pitch = clamp(cam.pitch + cam.vp * dt, -1.52, 1.52);
+        const k = Math.exp(-dt * 2.8); cam.vy *= k; cam.vp *= k; dirty = true;
+      }
+      const lr = Math.log(cam.r), lt = Math.log(cam.rT);
+      if (Math.abs(lt - lr) > 1e-4) { cam.r = Math.exp(lr + (lt - lr) * (1 - Math.exp(-dt * 9))); dirty = true; }
+      if (now - cam.idle > 9000 && !sheetOpen() && !look.on && !sel.id) cam.yaw += dt * 0.03; /* a slow drift keeps the space alive */
+    }
     const c = R.camera, dir = camDir(cam.yaw, cam.pitch);
+    const fov = 55 + (cam.fly ? cam.fly.kick * Math.sin(Math.PI * clamp((now - cam.fly.t0) / cam.fly.dur, 0, 1)) : 0); /* the view widens as you speed up */
+    if (Math.abs(fov - R.fov) > 0.01) {
+      R.fov = c.fov = R.bgCam.fov = fov; R.bgCam.updateProjectionMatrix();
+      R.px = R.h / (2 * Math.tan(fov * D2R / 2)); R.galaxy.material.uniforms.uScale.value = R.px * R.renderer.getPixelRatio();
+    }
     c.position.copy(cam.F).addScaledVector(dir, cam.r); c.up.set(0, 1, 0); c.lookAt(cam.F);
     /* close to your picture, turn the view so the sky's north is up, as the telescope saw it */
     let rollT = 0; const so = sel.id && R.objs[sel.id];
     if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
     let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); cam.roll += dr * Math.min(1, dt * 3);
     if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
+    look.cur.slerp(look.on ? look.tgt : QI, 1 - Math.exp(-dt * 10));
+    if (Math.abs(look.cur.w) < 0.99999) { c.quaternion.multiply(look.cur); dirty = true; }
     c.near = Math.max(cam.r * 0.002, 0.01); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
     R.bgCam.quaternion.copy(c.quaternion);
     const camD = c.position.length();
@@ -618,7 +695,12 @@
     if (want && !R.loading) loadBig(want.o);
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
     if (sel.id && R.objs[sel.id]) { const t = R.objs[sel.id].t; R.thread.geometry.setFromPoints([new T.Vector3(), t.pos]); R.thread.visible = true; } else R.thread.visible = false;
-    R.renderer.clear(); R.renderer.render(R.bg, R.bgCam); R.renderer.render(R.scene, c);
+    for (const o of Object.values(R.objs)) { /* the haze shows as you come in and thins once you're inside it */
+      const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.2 : 0.13);
+      o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
+    }
+    if (R.dust) stepDust(c, dt);
+    R.renderer.clear(); R.renderer.render(R.bg, R.bgCam); if (R.dust) R.renderer.render(R.dust.sc, R.dust.cam); R.renderer.render(R.scene, c);
     if (now - (R.lastLab || 0) > (LITE ? 60 : 30) || dirty) { R.lastLab = now; dirty = false; drawLabels(camD); }
   }
   function drawLabels(camD) {
@@ -652,35 +734,52 @@
   }
 
   /* ---------- touch, mouse ---------- */
-  const drag = { on: false, pts: new Map(), sx: 0, sy: 0, t0: 0, moved: false, pinch: 0 };
+  const drag = { on: false, pts: new Map(), sx: 0, sy: 0, t0: 0, moved: false, pinch: 0, mid: null, hist: [], lastTap: null };
+  const midOf = () => { const [a, b] = [...drag.pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
   function bindInput() {
     const el = R.renderer.domElement;
     el.addEventListener('pointerdown', e => {
       el.setPointerCapture && el.setPointerCapture(e.pointerId);
-      drag.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.on = true; cam.idle = performance.now(); cam.fly = null; hideTip();
-      if (drag.pts.size === 1) { drag.sx = e.clientX; drag.sy = e.clientY; drag.t0 = performance.now(); drag.moved = false; }
-      if (drag.pts.size === 2) { const [a, b] = [...drag.pts.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); drag.moved = true; }
+      drag.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.on = true; cam.idle = performance.now(); cam.fly = null; cam.vy = cam.vp = 0; cam.rT = cam.r; hideTip();
+      if (drag.pts.size === 1) { drag.sx = e.clientX; drag.sy = e.clientY; drag.t0 = performance.now(); drag.moved = false; drag.hist = []; }
+      if (drag.pts.size === 2) { const m = midOf(); drag.pinch = m.d; drag.mid = m; drag.moved = true; }
     });
     el.addEventListener('pointermove', e => {
       const p = drag.pts.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (drag.pts.size === 1) {
         if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) drag.moved = true;
-        cam.yaw -= dx * 0.0055; cam.pitch = clamp(cam.pitch + dy * 0.0055, -1.52, 1.52);
+        if (!drag.moved) return;
+        const k = 2.9 / Math.max(320, Math.min(R.w, R.h)); /* one full screen drag turns you about 170 degrees */
+        cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k, -1.52, 1.52);
+        const now = performance.now(); drag.hist.push({ t: now, yaw: cam.yaw, pitch: cam.pitch }); if (drag.hist.length > 8) drag.hist.shift();
       } else if (drag.pts.size === 2) {
-        const [a, b] = [...drag.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (drag.pinch > 0) cam.r = clamp(cam.r * drag.pinch / Math.max(1, d), minR(), 2e9);
-        drag.pinch = d;
+        const m = midOf();
+        if (drag.pinch > 0) { cam.r = cam.rT = clamp(cam.r * drag.pinch / Math.max(1, m.d), minR(), 2e9); }
+        if (drag.mid) { /* two fingers moving together slide the view */
+          const s = 2 * cam.r * Math.tan(R.camera.fov * D2R / 2) / R.h, el = R.camera.matrixWorld.elements;
+          V.set(el[0], el[1], el[2]); cam.F.addScaledVector(V, -(m.x - drag.mid.x) * s);
+          V.set(el[4], el[5], el[6]); cam.F.addScaledVector(V, (m.y - drag.mid.y) * s);
+        }
+        drag.pinch = m.d; drag.mid = m;
       }
       cam.idle = performance.now(); dirty = true;
     });
     const up = e => {
-      const was = drag.pts.size; drag.pts.delete(e.pointerId);
-      if (was === 1 && !drag.moved && performance.now() - drag.t0 < 450) tap(e.clientX, e.clientY);
-      if (!drag.pts.size) drag.on = false; drag.pinch = 0; cam.idle = performance.now();
+      if (!drag.pts.has(e.pointerId)) return;
+      const was = drag.pts.size, now = performance.now(); drag.pts.delete(e.pointerId);
+      if (was === 1 && !drag.moved && now - drag.t0 < 450) tap(e.clientX, e.clientY);
+      if (was === 1 && drag.moved && drag.hist.length > 1) { /* keep the spin you flicked */
+        const h = drag.hist, last = h[h.length - 1]; let first = h[0];
+        for (const x of h) if (last.t - x.t <= 90) { first = x; break; }
+        const span = (last.t - first.t) / 1000;
+        if (span > 0.01 && now - last.t < 70) { cam.vy = clamp((last.yaw - first.yaw) / span, -5, 5); cam.vp = clamp((last.pitch - first.pitch) / span, -3, 3); }
+      }
+      if (drag.pts.size === 1) { const [p] = [...drag.pts.values()]; drag.sx = p.x; drag.sy = p.y; drag.hist = []; }
+      if (!drag.pts.size) drag.on = false; drag.pinch = 0; drag.mid = null; cam.idle = now;
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); cam.fly = null; cam.r = clamp(cam.r * Math.exp(e.deltaY * 0.0016), minR(), 2e9); cam.idle = performance.now(); dirty = true; }, { passive: false });
+    el.addEventListener('wheel', e => { e.preventDefault(); cam.fly = null; cam.rT = clamp(cam.rT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0024), minR(), 2e9); cam.idle = performance.now(); dirty = true; }, { passive: false });
     el.addEventListener('gesturestart', e => e.preventDefault());
   }
   function minR() { const o = sel.id && R.objs[sel.id]; return o ? Math.max(o.size.h * 0.25, 0.5) : 2; }
@@ -689,8 +788,14 @@
     let best = null, bd = 1e9;
     Object.values(R.objs).forEach(o => { const s = screenOf(o.t.pos); if (!s) return; const d = Math.hypot(s.x - x, s.y - y), lim = Math.max(34, o.hpx * 0.5); if (d < lim && d < bd) { bd = d; best = { t: o.t, ghost: false }; } });
     (R.ghosts || []).forEach(g => { const s = screenOf(g.t.pos); if (!s) return; const d = Math.hypot(s.x - x, s.y - y); if (d < 26 && d < bd) { bd = d; best = { t: g.t, ghost: true }; } });
-    if (!best) { if (sel.id) { sel.id = null; closeSheet(); } return; }
-    if (best.ghost) openGhost(best.t); else { openTarget(best.t.id); viewTarget(best.t); }
+    const now = performance.now(), lt = drag.lastTap, dbl = lt && now - lt.t < 340 && Math.hypot(lt.x - x, lt.y - y) < 40;
+    drag.lastTap = dbl ? null : { t: now, x, y };
+    if (dbl) { /* double tap: right up to your picture, or zoom in on empty space */
+      if (best && !best.ghost) { peek(best.t); viewTarget(best.t, 1.15); } else { cam.fly = null; cam.rT = clamp(cam.rT / 2.6, minR(), 2e9); }
+      return;
+    }
+    if (!best) { if (sheetOpen()) closeSheet(); else if (sel.id) unpeek(); return; }
+    if (best.ghost) openGhost(best.t); else { peek(best.t); viewTarget(best.t); }
   }
 
   /* ---------- sheets ---------- */
@@ -700,7 +805,68 @@
     $('shTitle').textContent = title; $('shBody').innerHTML = html; $('shBody').scrollTop = 0;
     $('sheet').classList.remove('off'); $('sheet').classList.toggle('full', !!full); $('sheet').setAttribute('aria-hidden', 'false'); sheetKind = kind;
   }
-  function closeSheet() { $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); sheetKind = null; if (sel.id) { sel.id = null; } }
+  function closeSheet() { $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); sheetKind = null; if (sel.id && $('peek').classList.contains('off')) sel.id = null; }
+
+  /* the small card at the bottom: what you're looking at, and a way to hop to the next one */
+  const tour = () => Object.keys(MINE).map(id => BY[norm(id)]).filter(t => t.pos).sort((a, b) => a.dist.mid - b.dist.mid);
+  function peek(t) {
+    sel.id = t.id; dirty = true;
+    const list = MINE[t.id]; if (!list) return;
+    const tr = tour(), i = tr.findIndex(x => x.id === t.id);
+    $('pkImg').src = urlOf(list[0], 'thumb'); $('pkImg').style.transform = 'rotate(' + (list[0].rot || 0) + 'deg)';
+    $('pkName').textContent = label(t);
+    $('pkSub').textContent = (t.type || KIND[t.kind].name) + ', ' + lyShort(t.dist.mid).replace(' ly', ' light years') + ' away';
+    $('pkN').textContent = (i + 1) + ' of ' + tr.length;
+    $('pkPrev').disabled = i <= 0; $('pkNext').disabled = i >= tr.length - 1;
+    $('peek').classList.remove('off'); $('peek').setAttribute('aria-hidden', 'false'); $('stage').classList.add('peeking');
+  }
+  function unpeek() {
+    $('peek').classList.add('off'); $('peek').setAttribute('aria-hidden', 'true'); $('stage').classList.remove('peeking');
+    sel.id = null; hideCap(); dirty = true;
+  }
+  function hop(step) {
+    const tr = tour(), i = tr.findIndex(x => x.id === sel.id), t = tr[i + step]; if (!t) return;
+    closeSheet(); peek(t); viewTarget(t);
+  }
+  /* arriving: the name and how long its light traveled, then it fades */
+  let capT = 0;
+  function showCap(t) {
+    const d = t.dist; if (!d) return;
+    const yrs = d.range ? 'between ' + yearsWords(d.lo) + ' and ' + yearsWords(d.hi) + ' years ago' : 'about ' + yearsWords(d.mid) + ' years ago';
+    $('capName').textContent = label(t);
+    $('capSub').textContent = 'The light in your picture left here ' + yrs + '.';
+    $('cap').classList.add('on'); clearTimeout(capT); capT = setTimeout(hideCap, 5200);
+  }
+  function hideCap() { const c = $('cap'); if (c) c.classList.remove('on'); clearTimeout(capT); }
+
+  /* look around: move the phone and the view follows */
+  const EUL = new T.Euler(), Q1 = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), Q0 = new T.Quaternion(), ZEE = new T.Vector3(0, 0, 1);
+  function onOri(e) {
+    if (e.alpha == null && e.beta == null) return;
+    look.got = true;
+    const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D2R;
+    EUL.set((e.beta || 0) * D2R, (e.alpha || 0) * D2R, -(e.gamma || 0) * D2R, 'YXZ');
+    const q = new T.Quaternion().setFromEuler(EUL).multiply(Q1).multiply(Q0.setFromAxisAngle(ZEE, -orient));
+    if (!look.base) look.base = q.clone().invert();
+    look.tgt.copy(look.base).multiply(q);
+  }
+  function lookOff(msg) {
+    look.on = false; look.base = null; removeEventListener('deviceorientation', onOri);
+    $('lookBtn').classList.remove('on'); $('lookBtn').setAttribute('aria-pressed', 'false'); if (msg) toast(msg, 4500);
+  }
+  async function toggleLook() {
+    if (look.on) { lookOff(); return; }
+    const DOE = window.DeviceOrientationEvent;
+    if (!DOE) { toast("This browser doesn't share the phone's motion, so Look around can't start here.", 4500); return; }
+    if (typeof DOE.requestPermission === 'function') {
+      let r = 'denied'; try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
+      if (r !== 'granted') { toast('Motion access is off, so Look around can\'t start. Safari asks again the next time you open this page.', 5500); return; }
+    }
+    look.on = true; look.got = false; look.base = null; addEventListener('deviceorientation', onOri);
+    $('lookBtn').classList.add('on'); $('lookBtn').setAttribute('aria-pressed', 'true');
+    toast('Move your phone to look around. Tap Look around again to stop.', 3500);
+    setTimeout(() => { if (look.on && !look.got) lookOff("No motion reading came in, so Look around can't work on this device."); }, 2500);
+  }
 
   function shotLine(p) {
     const bits = [];
@@ -890,6 +1056,7 @@
       else fresh.forEach(id => celebrate(BADGES.find(b => b.id === id)));
     }
     store.set('rank', ri);
+    if (sel.id && !MINE[sel.id] && R) unpeek(); else if (sel.id && R) peek(BY[norm(sel.id)]);
     drawFlat();
     if (Object.keys(got).length > store.get('seen', 0)) $('badgeDot').hidden = false;
     dirty = true;
@@ -919,7 +1086,7 @@
     toast(msg, 4000);
     pending = added.filter(p => !p.tid);
     if (pending.length) openMatch();
-    else if (newT.length) { const t = BY[norm(newT[newT.length - 1])]; if (t.pos) { viewTarget(t); setTimeout(() => openTarget(t.id), 900); } }
+    else if (newT.length) { const t = BY[norm(newT[newT.length - 1])]; if (t.pos && R) { peek(t); viewTarget(t); } else if (t.pos) openTarget(t.id); }
   }
 
   /* backup: one file with your pictures and badges, to move to another device or keep safe */
@@ -954,12 +1121,18 @@
   /* ---------- wiring ---------- */
   function bindUi() {
     document.querySelectorAll('input[data-add]').forEach(inp => inp.addEventListener('change', () => { const f = inp.files; addFiles(f).finally(() => { inp.value = ''; }); }));
-    $('zooms').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; closeSheet(); zoomTo(b.dataset.z); hideTip(); });
+    $('zooms').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; closeSheet(); if (sel.id) unpeek(); zoomTo(b.dataset.z); hideTip(); });
     $('pathsBtn').addEventListener('click', openPaths);
     $('badgesBtn').addEventListener('click', () => openBadges());
     $('rankBtn').addEventListener('click', () => openBadges());
     $('moreBtn').addEventListener('click', openMore);
     $('shClose').addEventListener('click', closeSheet);
+    $('pkMain').addEventListener('click', () => { if (sel.id) openTarget(sel.id); });
+    $('pkX').addEventListener('click', () => { closeSheet(); unpeek(); });
+    $('pkPrev').addEventListener('click', () => hop(-1));
+    $('pkNext').addEventListener('click', () => hop(1));
+    $('lookBtn').addEventListener('click', toggleLook);
+    if (!window.DeviceOrientationEvent || !matchMedia('(pointer:coarse)').matches) $('lookBtn').hidden = true;
     $('stage').addEventListener('click', e => { const b = e.target.closest('[data-flat]'); if (b) openTarget(b.dataset.flat); });
     $('shBody').addEventListener('click', async e => {
       const q = s => e.target.closest(s), body = $('shBody');
@@ -970,11 +1143,11 @@
       if ((b = q('[data-match]'))) { const p = PICS.find(x => x.id === b.dataset.match); openPicker('Which target is this?', p.guess, async id => { p.tid = id; await DB.put(p); pending = pending.filter(x => x !== p); await sync(true); toast(label(BY[norm(id)]) + ' is in your sky'); openMatch(); }); return; }
       if ((b = q('[data-follow]'))) { sel.path = sel.path === b.dataset.follow ? null : b.dataset.follow; store.set('path', sel.path); setGhosts(); openPaths(); if (sel.path) { closeSheet(); zoomTo('mine'); toast('Dashed rings are the targets this path still needs'); } return; }
       if ((b = q('[data-open]'))) { const el = b.closest('.path'); el.classList.toggle('open'); b.textContent = el.classList.contains('open') ? 'Hide steps' : 'Steps'; return; }
-      if ((b = q('[data-step]'))) { const id = b.dataset.step; if (!id) return; const t = BY[norm(id)]; if (b.dataset.done === '1') { openTarget(t.id); viewTarget(t); } else openGhost(t); return; }
+      if ((b = q('[data-step]'))) { const id = b.dataset.step; if (!id) return; const t = BY[norm(id)]; if (b.dataset.done === '1') { closeSheet(); peek(t); viewTarget(t); } else openGhost(t); return; }
       if ((b = q('[data-badge]'))) { const bd = BADGES.find(x => x.id === b.dataset.badge), got = store.get('badges', {}); toast(got[bd.id] ? bd.name + ', earned' : 'To earn it: ' + bd.how.charAt(0).toLowerCase() + bd.how.slice(1), 3500); return; }
       if (!(b = q('[data-act]'))) return;
       const act = b.dataset.act, p = PICS.find(x => x.id === body.dataset.pid);
-      if (act === 'fly') { const t = BY[norm(body.dataset.tid)]; viewTarget(t); if (matchMedia('(max-width:759px)').matches) { $('sheet').classList.add('off'); } }
+      if (act === 'fly') { const t = BY[norm(body.dataset.tid)]; peek(t); if (matchMedia('(max-width:759px)').matches) closeSheet(); viewTarget(t); }
       else if (act === 'rot') { p.rot = ((p.rot || 0) + 90) % 360; await DB.put(p); await sync(false); openTarget(p.tid, p.id); }
       else if (act === 'retarget') { openPicker('Which target is this?', p.guess, async id => { p.tid = id; await DB.put(p); await sync(true); const t = BY[norm(id)]; toast('Moved to ' + label(t)); if (t.pos) { viewTarget(t); openTarget(t.id, p.id); } else closeSheet(); }); }
       else if (act === 'del') { if (!(await ask('Remove this shot?', 'It is deleted from this device. Badges you already earned stay.', 'Remove'))) return; await DB.del(p.id); dropUrls(p); PICS = PICS.filter(x => x !== p); await sync(false); closeSheet(); toast('Removed'); }
@@ -990,7 +1163,10 @@
     rb.addEventListener('click', () => { const on = !isRed(); document.documentElement.classList.toggle('red', on); store.set('red', on); });
     new MutationObserver(paintRed).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     rb.setAttribute('aria-pressed', String(isRed()));
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { if (sheetOpen()) closeSheet(); else if (sel.id) unpeek(); }
+      if (sel.id && !sheetOpen() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) hop(e.key === 'ArrowRight' ? 1 : -1);
+    });
   }
   function viewer(pid) {
     const p = PICS.find(x => x.id === pid); if (!p) return;
