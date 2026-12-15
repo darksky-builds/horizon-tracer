@@ -2698,8 +2698,10 @@ const LOOK = (() => {
   const idOf = s => { s = tidy(s); const m = s.match(/^M (\d+)$/); return m ? 'M' + m[1] : s.replace(/^Sh 2-/, 'Sh2-'); };
   const saved = () => { const a = store.get('added', []); return Array.isArray(a) ? a : []; };
   function load() { saved().forEach(t => { if (t && t.id && !C.TARGETS.some(x => x.id === t.id)) C.TARGETS.push(t); }); }
-  function same(tg) { /* already in the list under another name, or at the same spot in the sky */
-    return C.TARGETS.find(x => x.id === tg.id || C.sepDeg(x.ra, x.dec, tg.ra, tg.dec) < 0.02);
+  function same(tg) { /* already in the list under one of its names, or at the same spot in the sky */
+    const k = n => idOf(n).toLowerCase().replace(/\s+/g, ''), mine = new Set([tg.id, ...(tg.also || [])].map(k));
+    return C.TARGETS.find(x => x !== tg && ([x.id, x.name || '', ...String(x.same || '').split(',')].some(n => n.trim() && mine.has(k(n)))
+      || C.sepDeg(x.ra, x.dec, tg.ra, tg.dec) < 0.02));
   }
   async function find(q) {
     const want = ask(q); if (!want) return { err: 'Type a name or number first.' };
@@ -2742,9 +2744,9 @@ const LOOK = (() => {
     return { tg };
   }
   function add(tg) {
-    const old = same(tg); if (old) return old.id;
+    const old = same(tg); if (old) return { id: old.id, isNew: false };
     C.TARGETS.push(tg); const a = saved().filter(t => t.id !== tg.id); a.push(tg); store.set('added', a);
-    S.night = null; if (typeof SKY !== 'undefined') SKY.dirty = true; return tg.id;
+    S.night = null; if (typeof SKY !== 'undefined') SKY.dirty = true; return { id: tg.id, isNew: true };
   }
   function remove(id) {
     store.set('added', saved().filter(t => t.id !== id));
@@ -3782,8 +3784,8 @@ async function lookUp(b) {
   const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q + ', this can take up to 30 seconds';
   const r = await LOOK.find(q); b.disabled = false; lab.textContent = was;
   if (r.err) { $('#srchNote').textContent = r.err; return; }
-  const id = LOOK.add(r.tg); renderAll(); openPic(id);
-  toast(r.tg.id === id ? tName(r.tg) + ' added to your targets' : 'That one is already in the list as ' + id);
+  const got = LOOK.add(r.tg), id = got.id; renderAll(); openPic(id);
+  toast(got.isNew ? tName(r.tg) + ' added to your targets' : 'That one is already in your list as ' + tName(C.TARGETS.find(x => x.id === id) || r.tg));
 }
 function openFind(q) {
   if (!S.spot) { toast('Pick or trace a spot first.'); return; }
