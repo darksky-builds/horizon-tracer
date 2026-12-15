@@ -78,12 +78,10 @@
       found: pick('f', 'found', 'discovered', 'discovery', 'history'),
       fact: pick('fact', 'cool', 'interesting', 'note'),
       dist: pick('d', 'distance', 'dist'),
-      size: pick('s'), mass: pick('m'),
+      size: pick('s'), mass: pick('m'), src: pick('ds'), age: pick('a'),
       facts: Array.isArray(a.x) ? a.x.filter(v => typeof v === 'string' && v.trim()) : []
     };
   }
-  /* facts for the ride in. Numbers come from the app's own target notes (about.json, each with its source).
-     The comparisons are plain arithmetic on those numbers. */
   const LY_KM = 9.4607e12, MPH65_KM_YR = 104.607 * 8766, UNIVERSE_YR = 13.8e9;
   function lyOf(str) {
     const m = /([\d.,]+)\s*(thousand|million|billion)?\s*light/i.exec(str || ''); if (!m) return 0;
@@ -107,23 +105,29 @@
     }
     return `about ${big(round2(ly))} years ago${ly >= 350000 ? ', before our own species existed' : ''}`;
   }
-  function factsOf(tg, ph) {
-    const ab = aboutOf(tg), out = [], ly = lyOf(ab.dist);
-    if (ly) {
-      const yrs = ly * LY_KM / MPH65_KM_YR, r = yrs / UNIVERSE_YR;
-      const cmp = r >= 10 ? `, about ${round2(r).toLocaleString('en-US')} times the age of the universe` : r >= 1.4 ? `, about ${Math.round(r * 10) / 10} times the age of the universe` : r >= 0.75 ? ', about as long as the universe has existed' : '';
-      out.push({ k: 'How far', t: `${capF(ab.dist)} away. Driving there at 65 mph would take about ${big(round2(yrs))} years${cmp}.` });
-      const yr = new Date(ph.t).getUTCFullYear();
-      out.push({ k: 'Time travel', t: `The light in your picture left it ${lightLeft(ly, yr)}. You caught it the night it finally arrived.` });
-    }
-    const sz = lyOf(ab.size);
-    if (ab.size && sz >= 1) out.push({ k: 'How big', t: `It is ${ab.size}. Even light needs ${big(sz)} years to cross it.${ab.mass ? ` It weighs ${ab.mass}.` : ''}` });
-    else { const sl = sizeLine(tg); if (sl) out.push({ k: 'How big', t: capF(sl) }); }
-    const fx = ab.facts.length ? ab.facts : ab.fact ? [ab.fact] : [];
-    if (fx[0]) out.push({ k: 'Did you know', t: fx[0] });
-    if (!out.length && tg.mag != null) out.push({ k: 'How bright', t: tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 7.5 ? `Magnitude ${tg.mag}, a binocular target.` : `Magnitude ${tg.mag}, too faint for the eye. Your camera saw it.` });
-    return out;
+  /* what we say on arrival: a sticker word, a big line and a small line. Numbers come from the app's own target notes
+     (about.json, each with its source) and from your own picture's measured scale. Comparisons are plain arithmetic */
+  /* one distance per target everywhere on screen: the one your picture's 3D model uses, or the notes' figure */
+  function distOf(x) { const dp = x.ph.deep && x.ph.deep.ok ? x.ph.deep : null; return (dp && dp.D) || lyOf(aboutOf(x.tg).dist); }
+  function frameLy(x) {
+    /* how wide your picture is out at the target: its measured scale times its width times the distance */
+    const dp = x.ph.deep && x.ph.deep.ok ? x.ph.deep : null, D = distOf(x);
+    if (!D) return 0;
+    const wRad = dp ? dp.s * dp.w : SEESTAR.w * D2R;
+    return 2 * D * Math.tan(wRad / 2);
   }
+  function factsOf(tg, ph) {
+    const ab = aboutOf(tg), x = { tg, ph }, out = [], ly = distOf(x), nm = nameOf(tg);
+    if (ly) out.push({ k: 'True size', h: () => { const w = frameLy(x); return w ? `Your picture is ${fmtLy(w)} light years wide` : `${fmtLy(ly)} light years away`; },
+      s: () => ab.size ? `${nm} itself is ${ab.size.replace(/^about /, 'about ')}` : `Light needs ${fmtLy(frameLy(x))} years just to cross it` });
+    if (ly) { const yr = new Date(ph.t).getUTCFullYear(); out.push({ k: 'Time machine', h: () => `This light left ${lightLeft(ly, yr)}`, s: () => 'and landed on your camera tonight' }); }
+    const fx = ab.facts.length ? ab.facts : ab.fact ? [ab.fact] : [];
+    if (fx[0]) out.push({ k: 'Fun fact', h: () => fx[0], s: () => '', long: true });
+    else if (ly) { const yrs = ly * LY_KM / MPH65_KM_YR; out.push({ k: 'Road trip', h: () => 'Driving there at 65 mph', s: () => `would take about ${big(round2(yrs))} years` }); }
+    if (!out.length && tg.mag != null) out.push({ k: 'How bright', h: () => `Magnitude ${tg.mag}`, s: () => tg.mag <= 5 ? 'bright enough to see by eye from a dark site' : tg.mag <= 7.5 ? 'a binocular target' : 'too faint for your eye, but not your camera' });
+    return out.slice(0, 3);
+  }
+  function fmtLy(n) { return n >= 100 ? Math.round(n).toLocaleString('en-US') : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10); }
 
   /* ---------- reading pictures ---------- */
   function readExif(buf) {
@@ -338,7 +342,9 @@
     const lamp = new T3.PointLight(0xff3020, 1.4, 3.2, 2); scene.add(lamp);
     const me = buildMe(), scope = buildScope();
     scene.add(me.root); scene.add(scope.root); scope.root.position.set(0.95, 0, -0.25);
-    R = { renderer, gl, scene, cam, dome, sky, stars, starMat, lines, lineMat, moon, moonMat, ground, hemi, moonLight, lamp, me, scope, skyline: null, planes: [], spotId: null };
+    /* your ship, waiting over your spot at the start and coming home at the end */
+    const ship3 = window.NSHIP ? NSHIP.build(P.coat) : null; if (ship3) { ship3.root.visible = false; scene.add(ship3.root); }
+    R = { renderer, gl, scene, cam, dome, sky, stars, starMat, lines, lineMat, moon, moonMat, ground, hemi, moonLight, lamp, me, scope, ship3, skyline: null, planes: [], spotId: null };
   }
   function lam(c) { return new T3.MeshLambertMaterial({ color: c }); }
   function buildMe() {
@@ -422,26 +428,41 @@
     });
   }
 
-  /* ---------- the film's timeline ---------- */
+  /* ---------- the film's timeline ----------
+     Everything lands on the beat of the music. One beat is 60/116 of a second, or longer on the Slower pace. Each
+     target is one trip from Earth: the launch and course (6 beats), the cruise past real stars (8), arrival (4), up to
+     three facts (5 each) and a jump into the light toward the next one (2) */
   let TL = null;
-  const J0 = 2.4;
+  const J0 = 2.4, BPM = 116, BEAT = { intro: 12, A: 6, C: 8, S: 4, F: 5, X: 2, outro: 16 };
+  function sepDeg(a, b) { const v1 = S.vec(a.ra, a.dec), v2 = S.vec(b.ra, b.dec); return Math.acos(clamp(v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2], -1, 1)) * R2D; }
   function buildTimeline() {
     const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && typeof x.ph.t === 'number' && isFinite(x.ph.t));
-    const k = P.pace, segs = [], intro = 6.5 * k, outro = 6.5 * k;
-    let t = intro;
-    /* each target is one unbroken flight, in units that the pace stretches: out of the light, across open space while
-       the target grows from a far glow until it fills the screen (0 to J0), into it past its real stars with facts,
-       arrive, then on through its middle into the light that carries us to the next one */
-    items.forEach(x => {
-      let c = J0 + 0.5; const chips = factsOf(x.tg, x.ph).map(f => { const d = clamp(1.5 + f.t.split(/\s+/).length * 0.2, 2.8, 4.9), o = Object.assign({ a: c, b: c + d }, f); c += d; return o; });
-      const jEnd = c + 0.3, aEnd = jEnd + 3.8, len = aEnd + 0.9;
-      segs.push({ a: t, b: t + len * k, x, n: segs.length + 1, chips, j0: J0, jEnd, aEnd, len }); t += len * k;
+    const k = P.pace, b = 60 / BPM * k, segs = [];
+    let beat = BEAT.intro;
+    items.forEach((x, i) => {
+      const facts = factsOf(x.tg, x.ph), nf = facts.length;
+      const lenB = BEAT.A + BEAT.C + BEAT.S + BEAT.F * nf + BEAT.X, jEnd = J0 + 4, aEnd = jEnd + 3.8;
+      const sg = { a: beat * b, b: (beat + lenB) * b, x, n: i + 1, facts, B0: beat, lenB, j0: J0, jEnd, aEnd, len: aEnd + 0.9 };
+      sg.tArr = (beat + BEAT.A + BEAT.C) * b;
+      const D = distOf(x);
+      sg.D = D;
+      if (i > 0) { const pv = items[i - 1], th = sepDeg(pv.tg, x.tg), Dp = distOf(pv); sg.turn = th; sg.prev = pv; if (D && Dp) sg.dPrev = Math.sqrt(Math.max(0, D * D + Dp * Dp - 2 * D * Dp * Math.cos(th * D2R))); }
+      segs.push(sg); beat += lenB;
     });
     const t0 = items.length ? items[0].ph.t : nightStart(P.date, P.spot.tz) + 10 * 3600000;
     const tl = items.length ? items[items.length - 1].ph.t : t0;
-    TL = { items, segs, intro, outro, dur: t + outro, k, start: t0 - 70 * 60000, end: tl + 40 * 60000 };
+    const introB = BEAT.intro, outB = items.length ? BEAT.outro : 12;
+    TL = { items, segs, b, intro: introB * b, outro: outB * b, dur: (beat + outB) * b, k, start: t0 - 70 * 60000, end: tl + 40 * 60000 };
     TL.frames = {};
     return TL;
+  }
+  /* where in a target's flight we are, from the beats since that target's trip began */
+  function uOf(sg, bt) {
+    const A = BEAT.A, C = BEAT.C, F = BEAT.S + BEAT.F * sg.facts.length;
+    if (bt < A) return J0 * Math.max(0, bt) / A;
+    if (bt < A + C) { const q = (bt - A) / C; return J0 + (sg.jEnd - J0) * (1 - Math.pow(1 - q, 2.2)); }
+    if (bt < A + C + F) return sg.jEnd + (sg.aEnd - sg.jEnd) * (bt - A - C) / F;
+    const q = clamp((bt - A - C - F) / BEAT.X, 0, 1); return sg.aEnd + 0.9 * q * q;
   }
   function frameAt(ms) { return S.frame(ms, P.spot.lat, P.spot.lon); }
   function dirOf(f, tg) { const v = S.toWorld(f, tg.ra, tg.dec); return new T3.Vector3(v[0], v[1], v[2]); }
@@ -472,56 +493,89 @@
   function altAzOf(d) { const a = S.altaz([d.x, d.y, d.z]); return a; }
 
   /* state of the film at time t in seconds */
+  const fr1 = x => x - Math.floor(x);
   function stateAt(t, asp) {
-    const st = { t, black: 0, flash: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.12, zoom: 1, arm: 0 };
-    const segs = TL.segs, k = TL.k;
+    const st = { t, black: 0, flash: 0, photoA: [], marks: [], title: 0, outro: 0, clock: 1, lines: 0.12, zoom: 1, arm: 0, punch: 0, shake: 0, hit: 0, ship3: null, shipR: null };
+    const segs = TL.segs, k = TL.k, b = TL.b, B = t / b;
+    st.B = B;
     let ms, shot, aim;
     if (!segs.length) {
       ms = TL.start + (t / TL.dur) * (TL.end - TL.start);
       const f = frameAt(ms), d = new T3.Vector3(0, 0.5, -0.86).normalize();
       shot = shotWide(d, asp); aim = altAzOf(d); st.title = win(t, 0.6 * k, TL.dur - 0.5, 1, 1); st.f = f;
     } else if (t < TL.intro) {
-      const first = segs[0].x, u = t / TL.intro;
+      /* the opening: your spot under tonight's sky, your ship waiting just above you, then launch toward the first
+         target along its real direction in your sky */
+      const first = segs[0].x, u = t / TL.intro, IB = BEAT.intro;
       ms = lerp(TL.start, first.ph.t, ease(u * 1.05));
-      const f = frameAt(ms), d = dirOf(f, first.tg), end = shotWide(dirOf(frameAt(first.ph.t), first.tg), asp);
+      const f = frameAt(ms), d = dirOf(f, first.tg), dEnd = dirOf(frameAt(first.ph.t), first.tg), end = shotWide(dEnd, asp);
       const startPos = end.pos.clone().multiplyScalar(2.3).add(new T3.Vector3(0, 9, 0));
       const s0 = { pos: startPos, q: lookQ(startPos, new T3.Vector3(0, 0.6, 0).sub(startPos).normalize().add(new T3.Vector3(0, 0.55, 0)).normalize(), UP), fov: end.fov * 1.12 };
-      shot = blend(s0, end, ease(u)); aim = { alt: lerp(20, altAzOf(d).alt, ease(u)), az: altAzOf(d).az };
-      st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 1.6 * k, 0.8 * k, 0.7 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
+      shot = blend(s0, end, ease(clamp(B / (IB - 4), 0, 1))); aim = { alt: lerp(20, altAzOf(d).alt, ease(u)), az: altAzOf(d).az };
+      st.black = 1 - clamp(B / 1, 0, 1); st.title = 1; st.clock = clamp((B - 2) / 1.5, 0, 1) * (1 - clamp((B - (IB - 3)) / 1, 0, 1)); st.f = f;
       st.lines = 0.12 * clamp(u * 2, 0, 1);
-      /* where tonight's targets sit in your sky, then a push toward the first one and into the light */
-      segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(t, (2.2 + i * 0.2) * k, TL.intro - 0.9 * k, 0.5 * k, 0.5 * k), tg: sg.x.tg, big: false, small: true }));
-      const push = ease(clamp((t - (TL.intro - 1.3 * k)) / (1.3 * k), 0, 1));
+      segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(B, 4 + i * 0.5, IB - 0.5, 0.6, 0.5), tg: sg.x.tg, big: false, small: true }));
+      /* the ship: hovering in front of you and a little up, nose already on the first target. On beat 8 the engines
+         light, on beat 9 it goes, and it rides the real line to the target until it is a spark in that spot */
+      const dh = horizDir(dEnd), hov = dh.clone().multiplyScalar(9).add(new T3.Vector3(0, 4.2 + 0.25 * Math.sin(t * 1.7), 0));
+      const go = clamp(B - 9, 0, 3), dist = 6 * go * go * go + 10 * go * go;
+      st.ship3 = { pos: hov.add(dEnd.clone().multiplyScalar(dist)), dir: dEnd.clone(), thrust: B < 8 ? 0.15 : B < 9 ? 0.15 + 0.6 * (B - 8) : 1, a: clamp((B - 3) / 1.2, 0, 1) };
+      if (B >= 9) st.shake = 0.5 * Math.exp(-3 * (B - 9));
+      /* push after it, into the light, landing on the drop */
+      const push = ease(clamp((B - (IB - 2.5)) / 2.5, 0, 1));
       if (push > 0) { const pp = shot.pos.clone().lerp(HEAD.clone().add(new T3.Vector3(0, 0.55, 0)).add(d.clone().multiplyScalar(0.7)), 0.9 * push); shot = { pos: pp, q: shot.q.clone().slerp(lookQ(pp, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
-      st.flash = ease(clamp((t - (TL.intro - 0.8 * k)) / (0.8 * k), 0, 1));
+      st.flash = Math.pow(clamp((B - (IB - 1)) / 1, 0, 1), 2);
+      st.phase = 'intro';
     } else if (t < TL.dur - TL.outro) {
       let si = 0; while (si < segs.length - 1 && t >= segs[si].b) si++;
-      const sg = segs[si], x = sg.x, u = (t - sg.a) / k;
+      const sg = segs[si], x = sg.x, bt = B - sg.B0, u = uOf(sg, bt), u0 = uOf(sg, bt - (1 / 60) / b);
       ms = x.ph.t; const f = frameAt(ms), d = dirOf(f, x.tg);
-      st.f = f; st.seg = si; st.clock = 0;
+      st.f = f; st.seg = si; st.clock = 0; st.bt = bt; st.phase = 'ride';
       shot = shotWide(d, asp); aim = altAzOf(d);
-      st.ride = { x, sg, u, a: 1 };
-      if (u > sg.jEnd) st.card = { x, a: win(u, sg.jEnd + 0.15, sg.aEnd, 0.45, 0.35), u };
-      /* out of the light at the start, and into it at the end, so one target flows into the next with no cut */
-      st.flash = Math.max(1 - ease(clamp(u / 0.6, 0, 1)), ease(clamp((u - (sg.len - 0.8)) / 0.8, 0, 1)));
+      st.ride = { x, sg, u, dtu: Math.max(1e-4, u - u0), a: 1 };
+      const A = BEAT.A, C = BEAT.C, arr = A + C, end = sg.lenB;
+      /* out of the light on the downbeat, into it on the last beat */
+      st.flash = Math.max(Math.pow(1 - clamp(bt / 0.75, 0, 1), 2), Math.pow(clamp((bt - (end - 1.2)) / 1.2, 0, 1), 2));
+      /* a small kick of the picture on every beat once the music is in, bigger on arrival */
+      const full = bt > 0.5 && bt < end - 0.5;
+      st.punch = full ? 0.016 * Math.exp(-7 * fr1(bt)) : 0;
+      if (bt >= arr) { st.punch += 0.07 * Math.exp(-4 * (bt - arr)); st.shake = Math.exp(-5 * (bt - arr)); st.hit = Math.exp(-6 * (bt - arr)); }
+      if (bt < 1) st.hit = Math.max(st.hit, 0.6 * Math.exp(-6 * bt));
+      /* the ship: rises in, banks onto its new course, cruises, then shoots ahead into the target as you arrive */
+      if (bt < arr + 2) {
+        const enter = si === 0 ? 1 : easeOut(clamp(bt / 1.6, 0, 1)), turnS = sg.turn ? (Math.sin(((x.tg.ra - sg.prev.tg.ra) * D2R)) > 0 ? 1 : -1) : 0;
+        const brake = clamp((bt - (arr - 2.5)) / 2.5, 0, 1), dash = clamp((bt - arr) / 2, 0, 1);
+        st.shipR = {
+          y: -7 * (1 - enter) + 0.18 * Math.sin(t * 2.1), x: 0.35 * Math.sin(t * 0.9), z: -70 * dash * dash,
+          bank: turnS * 0.75 * (1 - easeOut(clamp(bt / 3, 0, 1))) + 0.06 * Math.sin(t * 1.3), pitch: -0.05 + 0.04 * Math.sin(t * 1.1) - 0.12 * dash,
+          thrust: bt < arr - 2.5 ? 0.85 + 0.15 * Math.exp(-6 * fr1(bt)) : bt < arr ? 0.85 - 0.6 * brake : 1,
+          a: 1 - clamp((dash - 0.75) / 0.25, 0, 1)
+        };
+      }
     } else {
-      const u = (t - (TL.dur - TL.outro)) / k, last = segs[segs.length - 1].x;
-      ms = lerp(last.ph.t, TL.end, ease(u / 6.5));
+      /* home again: the ship comes back down out of the sky and the night adds up */
+      const u = (t - (TL.dur - TL.outro)) / b, last = segs[segs.length - 1].x, OB = BEAT.outro;
+      ms = lerp(last.ph.t, TL.end, ease(u / OB));
       const f = frameAt(ms); st.f = f;
-      const ds = segs.map(s => dirOf(f, s.x.tg)), avg = ds.reduce((a, b) => a.add(b), new T3.Vector3()).normalize();
+      const ds = segs.map(s => dirOf(f, s.x.tg)), avg = ds.reduce((a, c) => a.add(c), new T3.Vector3()).normalize();
       const base = shotWide(avg.lengthSq() ? avg : new T3.Vector3(0, 0.6, -0.8), asp), hi = base.pos.clone().multiplyScalar(1.9).add(new T3.Vector3(0, 1.2, 0));
       const aimAlt = clamp(altAzOf(avg).alt * 0.55, 18, 50), az = altAzOf(avg).az * D2R, lk = new T3.Vector3(Math.cos(aimAlt * D2R) * Math.sin(az), Math.sin(aimAlt * D2R), -Math.cos(aimAlt * D2R) * Math.cos(az));
       const s1 = { pos: hi, q: lookQ(hi, lk, UP), fov: base.fov * 1.15 };
-      shot = blend(base, s1, ease(u / 3));
+      shot = blend(base, s1, ease(u / 6));
       aim = altAzOf(ds[ds.length - 1]);
-      ds.forEach((d, i) => st.marks.push({ d, a: win(u, 0.8 + i * 0.15, 6.2, 0.5, 0.6), tg: segs[i].x.tg, big: false, small: true }));
-      st.outro = win(u, 1.2, 6.5, 0.8, 0.9); st.black = 1 - clamp((6.5 - u) / 0.8, 0, 1);
-      st.flash = 1 - ease(clamp(u / 0.7, 0, 1));
+      ds.forEach((d, i) => st.marks.push({ d, a: win(u, 1 + i * 0.25, OB - 1, 0.5, 0.6), tg: segs[i].x.tg, big: false, small: true }));
+      const dl = ds[ds.length - 1], dh = horizDir(dl), hov = dh.clone().multiplyScalar(9).add(new T3.Vector3(0, 4.2 + 0.25 * Math.sin(t * 1.7), 0));
+      const back = Math.max(0, 3 - u), dist = 6 * back * back * back + 10 * back * back;
+      st.ship3 = { pos: hov.add(dl.clone().multiplyScalar(dist)), dir: dl.clone(), thrust: u < 3 ? 0.9 : 0.15, a: 1, back: true };
+      st.outro = 1; st.ob = u; st.phase = 'outro';
+      st.black = 1 - clamp((OB - u) / 1.2, 0, 1);
+      st.flash = Math.pow(1 - clamp(u / 0.75, 0, 1), 2);
+      st.punch = u > 0.5 && u < OB - 2 ? 0.012 * Math.exp(-7 * fr1(u)) : 0;
+      st.hit = 0.6 * Math.exp(-6 * u);
     }
     st.ms = ms; st.shot = shot; st.aim = aim;
     return st;
   }
-
   /* ---------- drawing one frame ---------- */
   function applyPose(st) {
     const me = R.me, aim = st.aim, a = clamp(aim.alt, -5, 80);
@@ -560,7 +614,18 @@
     R.planes.forEach((pl, i) => { if (pl) pl.mesh.material.uniforms.uA.value = st.photoA[i] || 0; });
     applyPose(st);
     /* camera */
-    const cam = R.cam; cam.aspect = asp; cam.fov = st.shot.fov; cam.position.copy(st.shot.pos); cam.quaternion.copy(st.shot.q); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const cam = R.cam; cam.aspect = asp; cam.fov = st.shot.fov; cam.position.copy(st.shot.pos); cam.quaternion.copy(st.shot.q);
+    if (st.shake > 0.01 && !st.ride) { const a = st.shake * 0.012; cam.quaternion.multiply(new T3.Quaternion().setFromEuler(new T3.Euler(a * Math.sin(t * 53), a * Math.sin(t * 47 + 1), 0))); }
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    /* your ship in the sky scene */
+    if (R.ship3) {
+      const s3 = st.ship3, on = !!(s3 && s3.a > 0.01); R.ship3.root.visible = on;
+      if (on) {
+        R.ship3.root.position.copy(s3.pos); R.ship3.root.quaternion.copy(lookQ(s3.pos, s3.back && s3.thrust > 0.5 ? s3.dir.clone().negate() : s3.dir, UP));
+        R.ship3.body.rotation.z = 0.05 * Math.sin(t * 1.3); NSHIP.thrust(R.ship3, s3.thrust, t);
+        R.ship3.root.scale.setScalar(0.75 * s3.a);
+      }
+    }
     const px = Math.max(1, Math.min(W, H) / 560); R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
     R.starMat.uniforms.uZoom.value = 1 + 0.5 * clamp((20 - st.shot.fov) / 15, 0, 1);
     if (st.ride && st.ride.a >= 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
@@ -570,103 +635,51 @@
     overlay(ctx, W, H, st);
   }
 
-  /* ---------- the ride in toward a target ---------- */
+  /* ---------- the trip to a target ---------- */
   const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  function countLeft(v) { return v >= 1e6 ? `${(Math.round(v / 1e5) / 10).toLocaleString('en-US')} MILLION` : Math.round(v).toLocaleString('en-US'); }
   function drawRide(ctx, W, H, st) {
-    const r = st.ride, ph = r.x.ph, sg = r.sg, u = r.u, U = Math.min(W, H) / 1080, port = W < H;
+    const r = st.ride, ph = r.x.ph, sg = r.sg, u = r.u, U = Math.min(W, H) / 1080;
     const pw = ph.w, phh = ph.h, sC = Math.min(W / pw, H / phh), sV = Math.max(W / pw, H / phh);
     const j0 = sg.j0, j1 = sg.jEnd, q = ease((u - j0) / (j1 - j0)), ap = window.NDEEP ? NDEEP.approach(u, j0) : 0;
-    let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
-    if (u < j0 && window.NDEEP) sc *= Math.exp(Math.log(NDEEP.ZS) * ap);
-    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.7 * ease((u - sg.aEnd) / 0.9));
-    const cx = pw / 2 + Math.sin(u * 0.37) * pw * 0.012 * q, cy = phh / 2 + Math.cos(u * 0.29) * phh * 0.012 * q;
     const dp = ph.deep && ph.deep.ok && window.NDEEP ? ph.deep : null;
-    let dpose = null;
-    ctx.save(); ctx.globalAlpha = r.a; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const sk = st.shake > 0.01 ? st.shake * 14 * U : 0, kx = sk * Math.sin(st.t * 53), ky = sk * Math.cos(st.t * 41);
+    ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    /* the beat: the whole view kicks forward a touch and settles */
+    const pz = 1 + st.punch; ctx.translate(W / 2 + kx, H / 2 + ky); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2);
     if (dp) {
       /* the real flight: stars at their measured distances, the target on a layer at its own distance */
-      const fr = NDEEP.frame(dp, W, H, u, (1 / 60) / TL.k, j0, j1, sg.aEnd, U, FONT); dpose = fr.pose;
+      const fr = NDEEP.frame(dp, W, H, u, r.dtu, j0, j1, sg.aEnd, U, FONT); r.pose = fr.pose; r.D = dp.D;
       ctx.drawImage(fr.cv, 0, 0, W, H);
       ctx.fillStyle = vig(ctx, W, H, 'rd', 0.3, 0.55, 0.4, 0.5); ctx.fillRect(0, 0, W, H);
     } else {
-    const vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2, core = ph.core;
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    if (core && sx >= pw * 0.25 && sy >= phh * 0.25 && sx + vw <= pw * 0.75 && sy + vh <= phh * 0.75) {
-      const kx = core.width / (pw * 0.5), ky = core.height / (phh * 0.5);
-      ctx.drawImage(core, (sx - pw * 0.25) * kx, (sy - phh * 0.25) * ky, vw * kx, vh * ky, 0, 0, W, H);
-    } else {
-      /* draw only the part of the picture that is on screen, so no browser has to clip the source */
+      let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
+      if (u < j0 && window.NDEEP) sc *= Math.exp(Math.log(NDEEP.ZS) * ap);
+      if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.7 * ease((u - sg.aEnd) / 0.9));
+      const cx = pw / 2, cy = phh / 2, vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(pw, sx + vw), by = Math.min(phh, sy + vh);
       if (bx > ax && by > ay) ctx.drawImage(ph.cv, ax, ay, bx - ax, by - ay, (ax - sx) * sc, (ay - sy) * sc, (bx - ax) * sc, (by - ay) * sc);
-    }
-    if (window.NDEEP) {
-      NDEEP.orb(ctx, W, H, W / 2, H / 2, pw * sc, phh * sc, ap);
-      const spc = NDEEP.space(W, H, u, (1 / 60) / TL.k, j0, U);
-      if (spc) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(spc, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
-    }
-    /* darker edges so the words read */
-    ctx.fillStyle = vig(ctx, W, H, 'rp', 0.25, 0.55, 0.55, 0.5); ctx.fillRect(0, 0, W, H);
-    /* light streaks flying past */
-    const I = clamp((u - j0 - 0.3) / 0.8, 0, 1) * clamp((j1 - u) / 0.9, 0, 1);
-    if (I > 0) {
-      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-      const mx = W / 2, my = H / 2, Rm = Math.hypot(W, H) * 0.62, tt = u * 0.9, NB = 4;
-      /* four strokes a frame instead of 150: the streaks are grouped by how far out they are, which sets their
-         brightness and thickness */
-      for (let b = 0; b < NB; b++) {
-        const rm = (b + 0.5) / NB; ctx.beginPath();
-        for (let i = 0; i < 150; i++) {
-          const h1 = hash(i * 3 + 1), h2 = hash(i * 3 + 2), h3 = hash(i * 3 + 3);
-          const r0 = (h2 + tt * (0.25 + 0.5 * h3)) % 1; if (Math.min(NB - 1, Math.floor(r0 * NB)) !== b) continue;
-          const ang = h1 * Math.PI * 2, rr = r0 * r0, r1 = 30 * U + rr * Rm, len = (6 + 280 * rr) * U * I, ca = Math.cos(ang), sa = Math.sin(ang);
-          ctx.moveTo(mx + ca * r1, my + sa * r1); ctx.lineTo(mx + ca * (r1 + len), my + sa * (r1 + len));
-        }
-        ctx.strokeStyle = STREAK[b] || (STREAK[b] = `rgb(228,235,255)`); ctx.globalAlpha = r.a * I * clamp(rm * 1.6, 0, 1) * 0.7;
-        ctx.lineWidth = (1 + 2.4 * rm * rm) * U; ctx.stroke();
+      if (window.NDEEP) {
+        NDEEP.orb(ctx, W, H, W / 2, H / 2, pw * sc, phh * sc, ap);
+        const spc = NDEEP.space(W, H, u, r.dtu, j0, U);
+        if (spc) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(spc, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
       }
-      ctx.globalAlpha = r.a; ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = vig(ctx, W, H, 'rp', 0.25, 0.55, 0.55, 0.5); ctx.fillRect(0, 0, W, H);
     }
-    }
-    /* flash on arrival */
-    const fl = win(u, j1 - 0.12, j1 + 0.5, 0.12, 0.38); if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${(0.3 * fl).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
-    /* cockpit readout */
-    const hud = win(u, 0.45, j1 + 0.25, 0.5, 0.35) * r.a;
-    if (hud > 0) {
-      ctx.save(); ctx.globalAlpha = hud; ctx.strokeStyle = 'rgba(242,169,59,0.7)'; ctx.lineWidth = 3 * U;
-      const ix = 44 * U, iy = (port ? 170 : 44) * U, bl = 60 * U, by2 = H - (port ? 330 : 44) * U, rx = W - (port ? 44 : 44) * U;
-      [[ix, iy, 1, 1], [rx, iy, -1, 1], [ix, by2, 1, -1], [rx, by2, -1, -1]].forEach(([x0, y0, sx2, sy2]) => { ctx.beginPath(); ctx.moveTo(x0, y0 + bl * sy2); ctx.lineTo(x0, y0); ctx.lineTo(x0 + bl * sx2, y0); ctx.stroke(); });
-      ctx.textAlign = 'center';
-      const ty = (port ? 250 : 110) * U, ly = lyOf(aboutOf(r.x.tg).dist), T = (s2, x, y) => TXT(ctx, s2, x, y, 16 * U, 'rgba(0,0,0,0.7)');
-      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; T(u < j0 ? `TARGET ${sg.n} OF ${TL.segs.length}  ·  ${fmtTime(r.x.ph.t, P.spot.tz).toUpperCase()}` : 'EN ROUTE TO', W / 2, ty);
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; T(nameOf(r.x.tg), W / 2, ty + 58 * U);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(26 * U)}px ${FONT}`;
-      const togo = dpose ? dpose.left : ly ? ly * (1 - q) : 0;
-      const lyNow = ly || (dp ? dp.D : 0);
-      /* the countdown changes every frame, so it gets a thin dark edge instead of a cached soft shadow */
-      const cd = u < j0 ? (lyNow ? `${countLeft(lyNow)} LIGHT YEARS FROM EARTH` : typeOf(r.x.tg).toUpperCase()) : q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY';
-      if (u < j0 || q > 0.97 || !togo) T(cd, W / 2, ty + 102 * U);
-      else { ctx.lineJoin = 'round'; ctx.lineWidth = 5 * U; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeText(cd, W / 2, ty + 102 * U); ctx.fillText(cd, W / 2, ty + 102 * U); }
-      ctx.restore();
+    /* your ship, seen from just behind */
+    const sr = st.shipR;
+    if (sr && sr.a > 0.01 && window.NSHIP) {
+      const port = W < H, sh = Math.round(H * (port ? 0.5 : 0.62)), lite = (navigator.hardwareConcurrency || 4) <= 2 || (window.NV_PERF && NV_PERF.lv >= 2);
+      const sw = lite && W > 700 ? Math.round(W / 2) : W, shh = lite && W > 700 ? Math.round(sh / 2) : sh;
+      const cv = NSHIP.render({ w: sw, h: shh, x: sr.x, y: sr.y, z: sr.z, bank: sr.bank, pitch: sr.pitch, thrust: sr.thrust, t: st.t, accent: P.coat, lite });
+      if (cv) { ctx.save(); ctx.globalAlpha = sr.a; ctx.drawImage(cv, kx * 0.5, H - sh + (port ? 0 : sh * 0.04) + ky * 0.5, W, sh); ctx.restore(); }
     }
-    /* one fact at a time */
-    const n = sg.chips.length;
-    sg.chips.forEach((c, i) => {
-      const a = win(u, c.a, c.b, 0.35, 0.3) * r.a; if (a <= 0) return;
-      const pad = 40 * U, cw = port ? W - 56 * U - 150 * U : Math.min(W * 0.46, 860 * U), x0 = port ? 56 * U : 64 * U;
-      ctx.save(); ctx.font = `600 ${Math.round(42 * U)}px ${FONT}`;
-      const lines = wrap(ctx, c.t, cw - 2 * pad).slice(0, 7), h = pad * 2 + 34 * U + lines.length * 54 * U;
-      const y0 = (port ? H * 0.52 : H - h - 70 * U) + (1 - easeOut(a)) * 30 * U;
-      ctx.globalAlpha = a; rr(ctx, x0, y0, cw, h, 26 * U); ctx.fillStyle = 'rgba(9,11,15,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1.5 * U; ctx.stroke();
-      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText(c.k.toUpperCase(), x0 + pad, y0 + pad + 18 * U);
-      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillText(`${i + 1} OF ${n}`, x0 + cw - pad, y0 + pad + 18 * U);
-      ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.round(42 * U)}px ${FONT}`;
-      lines.forEach((l, j) => ctx.fillText(l, x0 + pad, y0 + pad + 34 * U + (j + 1) * 54 * U - 12 * U));
-      ctx.restore();
-    });
+    /* a quick white hit on the big beats */
+    if (st.hit > 0.01) { ctx.fillStyle = `rgba(255,255,255,${(0.32 * st.hit).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   }
 
+  /* ---------- 2D titles and cards ---------- */
   /* ---------- 2D titles and cards ---------- */
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function wrap(ctx, text, maxW) {
@@ -689,17 +702,6 @@
     return `${dims} on the sky, ${cmp}.`;
   }
   function fmtN(x) { return x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10); }
-  function cardText(x) {
-    const tg = x.tg, ab = aboutOf(tg), body = [];
-    if (ab.what) body.push(ab.what);
-    if (ab.found) body.push(/^(first|discovered|found|seen|known)/i.test(ab.found) ? capF(ab.found) : `First spotted by ${ab.found}`);
-    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 7.5 ? `Magnitude ${tg.mag}, a binocular target.` : `Magnitude ${tg.mag}, too faint for the eye, a camera target.`); }
-    const ph = x.ph, meta = [];
-    if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; meta.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`, sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min of light` : `${Math.max(1, Math.round(sec / 60))} min of light`); }
-    meta.push(fmtTime(ph.t, P.spot.tz));
-    const a = altAzOf(dirOf(frameAt(ph.t), tg)); meta.push(`${Math.round(a.alt)}° up`);
-    return { kick: `${typeOf(tg)}  ·  ${tg.id}`.toUpperCase(), title: nameOf(tg), body: body.join(' '), meta: meta.join('  ·  '), note: ph.note };
-  }
   /* gradients that only depend on the frame size are made once per canvas */
   const STREAK = [];
   function vig(ctx, W, H, key, a, b, dark, cy) {
@@ -744,49 +746,7 @@
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `500 ${Math.round(22 * u)}px ${FONT}`; T(short(P.spot.name).toUpperCase(), x, y + 32 * u);
       ctx.restore();
     }
-    /* opening title */
-    if (st.title > 0) {
-      ctx.save(); ctx.globalAlpha = st.title; shadow(true); ctx.textAlign = 'center';
-      const cy = port ? H * 0.36 : H * 0.42, title = P.title || `A night at ${short(P.spot.name)}`;
-      ctx.font = `700 ${Math.round(74 * u)}px ${FONT}`; ctx.fillStyle = '#fff';
-      const lines = wrap(ctx, title, W * 0.82); lines.forEach((l, i) => T(l, W / 2, cy + i * 84 * u));
-      const y2 = cy + lines.length * 84 * u + 6 * u;
-      ctx.font = `500 ${Math.round(30 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.78)'; T(fmtDay(P.date), W / 2, y2);
-      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)';
-      const n = TL.segs.length; T(n ? `${n} target${n > 1 ? 's' : ''}  ·  ${SEESTAR.name}`.toUpperCase() : SEESTAR.name.toUpperCase(), W / 2, y2 + 48 * u);
-      ctx.restore();
-    }
-    /* card for the target in view */
-    if (st.card && st.card.a > 0) {
-      const c = cardText(st.card.x), a = st.card.a, pad = 44 * u, cw = port ? W - 56 * u - 150 * u : Math.min(W * 0.42, 820 * u);
-      ctx.save(); ctx.globalAlpha = a;
-      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; const body = c.body ? wrap(ctx, c.body, cw - 2 * pad) : [];
-      const bodyLines = body.slice(0, port ? 6 : 5); if (body.length > bodyLines.length) bodyLines[bodyLines.length - 1] = bodyLines[bodyLines.length - 1].replace(/[\s,.;]*\S*$/, '') + '…';
-      ctx.font = `italic 500 ${Math.round(27 * u)}px ${FONT}`; const note = c.note ? wrap(ctx, c.note, cw - 2 * pad).slice(0, 3) : [];
-      ctx.font = `700 ${Math.round(60 * u)}px ${FONT}`; const tl = wrap(ctx, c.title, cw - 2 * pad).slice(0, 2);
-      const h = pad + 30 * u + tl.length * 66 * u + 10 * u + bodyLines.length * 40 * u + (note.length ? 16 * u + note.length * 38 * u : 0) + 22 * u + 30 * u + pad * 0.8;
-      const x = port ? 56 * u : W - cw - 64 * u, y = (port ? H * 0.5 : H - h - 64 * u) + (1 - easeOut(a)) * 40 * u;
-      rr(ctx, x, y, cw, h, 28 * u); ctx.fillStyle = 'rgba(9,11,15,0.74)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
-      let yy = y + pad + 18 * u;
-      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(c.kick, x + pad, yy); yy += 16 * u;
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(60 * u)}px ${FONT}`; tl.forEach(l => { yy += 62 * u; ctx.fillText(l, x + pad, yy); }); yy += 14 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.86)'; ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; bodyLines.forEach(l => { yy += 40 * u; ctx.fillText(l, x + pad, yy); });
-      if (note.length) { yy += 16 * u; ctx.fillStyle = 'rgba(255,236,205,0.95)'; ctx.font = `italic 500 ${Math.round(27 * u)}px ${FONT}`; note.forEach(l => { yy += 38 * u; ctx.fillText(l, x + pad, yy); }); }
-      yy += 22 * u + 30 * u; ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `600 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(c.meta, x + pad, yy);
-      ctx.restore();
-    }
-    /* closing */
-    if (st.outro > 0) {
-      ctx.save(); ctx.globalAlpha = st.outro; shadow(true); ctx.textAlign = 'center';
-      const cy = port ? H * 0.70 : H * 0.72, n = TL.segs.length, span = TL.items.length ? TL.items[TL.items.length - 1].ph.t - TL.items[0].ph.t : 0;
-      let light = 0; TL.items.forEach(x => { if (x.ph.nm.frames && x.ph.nm.exp) light += x.ph.nm.frames * x.ph.nm.exp; });
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(58 * u)}px ${FONT}`; T(short(P.spot.name), W / 2, cy);
-      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; T(fmtDay(P.date), W / 2, cy + 46 * u);
-      const bits = [`${n} target${n > 1 ? 's' : ''}`]; if (light) bits.push(`${hm(light)} of light collected`); else if (span > 0) bits.push(`${hm(span / 1000)} under the sky`);
-      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; T(bits.join('  ·  ').toUpperCase(), W / 2, cy + 94 * u);
-      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; T('Made with Sky Planner', W / 2, port ? cy + 140 * u : H - 50 * u);
-      ctx.restore();
-    }
+    caps(ctx, W, H, st);
     if (st.flash > 0.003) {
       /* the light between targets: a soft glow that opens from the middle, never a hard white flash */
       const f = st.flash, R0 = Math.hypot(W, H) * (0.25 + 0.6 * f);
@@ -796,65 +756,235 @@
     }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }
+  /* ---------- words that pop on the beat ----------
+     Bold white lines, a warm yellow for names, and small tilted stickers for the kind of fact. Each one springs in on
+     its beat and snaps out. Steady words reuse a picture of themselves; the counter is drawn fresh */
+  const YEL = '#FFD24A';
+  function spring(ts) { if (ts <= 0) return 0; return 1 - Math.exp(-11 * ts) * Math.cos(19 * ts); }
+  function life(st, tb, t0, t1) { /* tb, t0, t1 in beats. Returns [scale, alpha] */
+    const b = TL.b, ts = (tb - t0) * b, te = (t1 - tb) * b;
+    if (ts <= 0 || te <= 0) return [0, 0];
+    const out = clamp(te / 0.14, 0, 1);
+    return [spring(ts) * (0.85 + 0.15 * out), clamp(ts / 0.07, 0, 1) * out];
+  }
+  function word(ctx, text, x, y, px, wt, col, al, sc, a, U) {
+    if (a <= 0.01 || sc <= 0.01) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc);
+    ctx.font = `${wt} ${Math.round(px)}px ${FONT}`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'alphabetic';
+    TXT(ctx, text, 0, 0, 16 * U, 'rgba(0,0,0,0.75)'); ctx.restore();
+  }
+  function lines(ctx, text, x, y, px, wt, col, al, sc, a, U, maxW, lh, maxN) {
+    ctx.save(); ctx.font = `${wt} ${Math.round(px)}px ${FONT}`; const L = wrap(ctx, text, maxW).slice(0, maxN || 4); ctx.restore();
+    L.forEach((l, i) => word(ctx, l, x, y + i * lh, px, wt, col, al, sc, a, U));
+    return L.length * lh;
+  }
+  const STK = new Map();
+  function sticker(ctx, text, x, y, px, tilt, al, sc, a, U, bg) {
+    if (a <= 0.01 || sc <= 0.01) return;
+    const key = text + '|' + Math.round(px) + '|' + (bg || YEL);
+    let e = STK.get(key);
+    if (!e) {
+      const c = document.createElement('canvas'), f = `800 ${Math.round(px)}px ${FONT}`, x2 = c.getContext('2d'); x2.font = f;
+      const w = Math.ceil(x2.measureText(text).width), ph = Math.round(px * 0.5), pv = Math.round(px * 0.32);
+      c.width = w + ph * 2; c.height = Math.round(px * 1.0 + pv * 2);
+      const g = c.getContext('2d'); g.fillStyle = bg || YEL; rr(g, 0, 0, c.width, c.height, c.height / 2); g.fill();
+      g.font = f; g.fillStyle = '#15171c'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, c.width / 2, c.height / 2 + px * 0.04);
+      e = { c }; if (STK.size > 60) STK.delete(STK.keys().next().value); STK.set(key, e);
+    }
+    const cw = e.c.width, ch = e.c.height, ox = al === 'center' ? cw / 2 : al === 'right' ? cw : 0;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(sc, sc); ctx.drawImage(e.c, -ox, -ch / 2); ctx.restore();
+  }
+  function speedWord(D, secs) { const f = D * 31557600 / secs; return f >= 1e6 ? big(round2(f)) : Math.round(f).toLocaleString('en-US'); }
+  function caps(ctx, W, H, st) {
+    const U = Math.min(W, H) / 1080, port = W < H, cx = W / 2, mw = W * (port ? 0.86 : 0.7), TOT = TL.segs.length;
+    if (!TOT) { if (st.title > 0) { const [sc, a] = [1, st.title]; word(ctx, P.title || `A night at ${short(P.spot.name)}`, cx, H * 0.4, 70 * U, 800, '#fff', 'center', sc, a, U); } return; }
+    if (st.phase === 'intro') {
+      const B = st.B, t1 = BEAT.intro - 6.2;
+      const ttl = P.title || `A night at ${short(P.spot.name)}`, y0 = port ? H * 0.27 : H * 0.3;
+      let [sc, a] = life(st, B, 1, t1);
+      const h = lines(ctx, ttl, cx, y0, 84 * U, 800, '#fff', 'center', sc, a, U, mw, 92 * U, 3);
+      [sc, a] = life(st, B, 2.5, t1); sticker(ctx, fmtDay(P.date).replace(/, \d{4}$/, ''), cx, y0 + h + 22 * U, 34 * U, -0.05, 'center', sc, a, U);
+      [sc, a] = life(st, B, 4, t1); word(ctx, `${TOT} target${TOT > 1 ? 's' : ''} tonight`, cx, y0 + h + 120 * U, 44 * U, 700, 'rgba(255,255,255,0.92)', 'center', sc, a, U);
+      /* the countdown, one number a beat */
+      ['3', '2', '1', 'GO'].forEach((n, i) => { const [s2, a2] = life(st, B, 6 + i, 6.95 + i); word(ctx, n, cx, port ? H * 0.42 : H * 0.5, (n === 'GO' ? 230 : 260) * U, 900, n === 'GO' ? YEL : '#fff', 'center', s2, a2, U); });
+      if (B > 9.3) { const [s3, a3] = life(st, B, 9.3, 11.6); word(ctx, `Course set for ${nameOf(TL.segs[0].x.tg)}`, cx, port ? H * 0.52 : H * 0.62, 40 * U, 700, '#fff', 'center', s3, a3, U); }
+      return;
+    }
+    if (st.phase === 'ride') {
+      const sg = TL.segs[st.seg], x = sg.x, tb = st.bt, nm = nameOf(x.tg), A = BEAT.A, C = BEAT.C, arr = A + C, y0 = port ? H * 0.14 : H * 0.12;
+      if (tb < A) {
+        let [sc, a] = life(st, tb, 0.25, A - 0.4); sticker(ctx, `STOP ${sg.n} OF ${TOT}`, cx, y0, 30 * U, -0.06, 'center', sc, a, U);
+        [sc, a] = life(st, tb, 0.75, A - 0.4); const h = lines(ctx, nm, cx, y0 + 110 * U, 78 * U, 900, YEL, 'center', sc, a, U, mw, 84 * U, 2);
+        [sc, a] = life(st, tb, 1.5, A - 0.4); if (sg.D) word(ctx, `${fmtLy(sg.D)} light years from Earth`, cx, y0 + 110 * U + h + 4 * U, 42 * U, 700, '#fff', 'center', sc, a, U);
+        if (sg.turn != null) { [sc, a] = life(st, tb, 2.5, A - 0.4); lines(ctx, `${Math.round(sg.turn)}° across your sky from ${nameOf(sg.prev.tg)}${sg.dPrev ? `, ${fmtLy(sg.dPrev)} light years from it` : ''}`, cx, y0 + 110 * U + h + 66 * U, 30 * U, 600, 'rgba(255,255,255,0.82)', 'center', sc, a, U, mw, 40 * U, 2); }
+        return;
+      }
+      if (tb < arr) {
+        /* the trip counter. Light years flown so far, counted from your own picture's 3D model */
+        const [sc, a] = life(st, tb, A, arr - 0.25);
+        const D = st.ride.D || sg.D || 0, left = st.ride.pose && isFinite(st.ride.pose.left) ? st.ride.pose.left : D * (1 - clamp((tb - A) / C, 0, 1));
+        const flown = Math.max(0, D - left);
+        if (a > 0.01 && D) {
+          ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, y0 + 70 * U); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+          ctx.font = `900 ${Math.round(120 * U)}px ${FONT}`; ctx.lineJoin = 'round'; ctx.lineWidth = 8 * U; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          const n = Math.round(flown).toLocaleString('en-US'); ctx.strokeText(n, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(n, 0, 0); ctx.restore();
+          word(ctx, 'light years flown', cx, y0 + 130 * U, 38 * U, 700, YEL, 'center', sc, a, U);
+          const [s2, a2] = life(st, tb, A + 1.5, arr - 0.25);
+          lines(ctx, `Sped up about ${speedWord(D, (A + C) * TL.b)} times. Light takes ${fmtLy(D)} years for this trip.`, cx, y0 + 190 * U, 26 * U, 600, 'rgba(255,255,255,0.72)', 'center', s2, a2, U, mw * 0.9, 34 * U, 2);
+        }
+        return;
+      }
+      const yA = port ? H * 0.3 : H * 0.34;
+      if (tb < arr + BEAT.S) {
+        let [sc, a] = life(st, tb, arr, arr + BEAT.S - 0.2);
+        const h = lines(ctx, nm.toUpperCase(), cx, yA, 104 * U, 900, '#fff', 'center', sc, a, U, mw, 108 * U, 2);
+        [sc, a] = life(st, tb, arr + 0.4, arr + BEAT.S - 0.2); sticker(ctx, `${typeOf(x.tg)} · ${x.tg.id}`.toUpperCase(), cx, yA - 120 * U, 28 * U, -0.05, 'center', sc, a, U);
+        const ph = x.ph; [sc, a] = life(st, tb, arr + 1, arr + BEAT.S - 0.2);
+        word(ctx, `Shot at ${fmtTime(ph.t, P.spot.tz)}`, cx, yA + h + 8 * U, 44 * U, 700, YEL, 'center', sc, a, U);
+        if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; [sc, a] = life(st, tb, arr + 1.6, arr + BEAT.S - 0.2); word(ctx, `${ph.nm.frames} shots of ${fmtN(ph.nm.exp)} s, ${hm(sec)} of light`, cx, yA + h + 64 * U, 34 * U, 600, '#fff', 'center', sc, a, U); }
+        return;
+      }
+      const fi = Math.floor((tb - arr - BEAT.S) / BEAT.F), f0 = arr + BEAT.S + fi * BEAT.F, fc = sg.facts[fi];
+      if (fc) {
+        const yF = port ? H * 0.6 : H * 0.62;
+        let [sc, a] = life(st, tb, f0, f0 + BEAT.F - 0.3); sticker(ctx, fc.k.toUpperCase(), cx, yF - 70 * U, 32 * U, (fi % 2 ? 0.05 : -0.05), 'center', sc, a, U);
+        [sc, a] = life(st, tb, f0 + 0.5, f0 + BEAT.F - 0.3); const h = lines(ctx, fc.h(), cx, yF + 10 * U, (fc.long ? 46 : 62) * U, 800, '#fff', 'center', sc, a, U, mw, (fc.long ? 56 : 70) * U, fc.long ? 5 : 3);
+        const sub = fc.s(); if (sub) { [sc, a] = life(st, tb, f0 + 1.5, f0 + BEAT.F - 0.3); lines(ctx, sub, cx, yF + h + 14 * U, 40 * U, 700, YEL, 'center', sc, a, U, mw, 48 * U, 2); }
+      }
+      return;
+    }
+    if (st.phase === 'outro') {
+      const u = st.ob, y0 = port ? H * 0.2 : H * 0.18, OB = BEAT.outro;
+      let [sc, a] = life(st, u, 0.5, 6);
+      word(ctx, "That's a wrap", cx, y0, 96 * U, 900, '#fff', 'center', sc, a, U);
+      let shots = 0, light = 0, far = 0; TL.items.forEach(x => { if (x.ph.nm.frames) shots += x.ph.nm.frames; if (x.ph.nm.frames && x.ph.nm.exp) light += x.ph.nm.frames * x.ph.nm.exp; });
+      TL.segs.forEach(sg2 => { far = Math.max(far, sg2.D || 0); });
+      const stats = [`${TOT} target${TOT > 1 ? 's' : ''}`]; if (shots) stats.push(`${shots.toLocaleString('en-US')} shots`); if (light) stats.push(`${hm(light)} of light`); if (far) stats.push(`Oldest light ${fmtLy(far)} years`);
+      stats.forEach((tx, i) => { const [s2, a2] = life(st, u, 1.5 + i * 0.75, 6); word(ctx, tx, cx, y0 + (100 + i * 64) * U, 48 * U, 800, i === stats.length - 1 && far ? YEL : '#fff', 'center', s2, a2, U); });
+      /* every target side by side at its true size: each picture drawn as wide as it really is out in space */
+      const list = TL.items.map(x => ({ x, w: frameLy(x) })).filter(o => o.w > 0).slice(0, 4);
+      if (list.length) {
+        [sc, a] = life(st, u, 6.25, 11.6);
+        const maxW = Math.max(...list.map(o => o.w)), gap = 24 * U, room = W * (port ? 0.9 : 0.7) - gap * (list.length - 1), each = room / list.length, yB = port ? H * 0.5 : H * 0.55;
+        word(ctx, 'True size, side by side', cx, y0 + 40 * U, 60 * U, 900, '#fff', 'center', sc, a, U);
+        let xx = cx - (each * list.length + gap * (list.length - 1)) / 2;
+        list.forEach((o, i) => {
+          const [s2, a2] = life(st, u, 6.75 + i * 0.5, 11.6); const w = each * o.w / maxW, ph = o.x.ph, h = w * ph.h / ph.w, cxx = xx + each / 2;
+          if (a2 > 0.01) {
+            ctx.save(); ctx.globalAlpha = a2; ctx.translate(cxx, yB); ctx.scale(s2, s2);
+            ctx.drawImage(ph.cv, -w / 2, -h / 2, w, h); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.restore();
+            word(ctx, o.x.tg.id, cxx, yB + Math.max(h, 40 * U) / 2 + 50 * U, 34 * U, 800, YEL, 'center', s2, a2, U);
+            word(ctx, `${fmtLy(o.w)} ly wide`, cxx, yB + Math.max(h, 40 * U) / 2 + 92 * U, 28 * U, 600, '#fff', 'center', s2, a2, U);
+          }
+          xx += each + gap;
+        });
+      }
+      [sc, a] = life(st, u, 12, OB + 1);
+      word(ctx, short(P.spot.name), cx, port ? H * 0.4 : H * 0.42, 66 * U, 900, '#fff', 'center', sc, a, U);
+      word(ctx, fmtDay(P.date), cx, (port ? H * 0.4 : H * 0.42) + 58 * U, 34 * U, 600, 'rgba(255,255,255,0.85)', 'center', sc, a, U);
+      const srcs = [...new Set(TL.items.map(x => aboutOf(x.tg).src).filter(Boolean))].slice(0, 3);
+      [sc, a] = life(st, u, 12.75, OB + 1);
+      lines(ctx, `Distances from ${srcs.length ? srcs.join('; ') : 'published catalogs'}. Star distances from Gaia DR3. Trip speed and ship size not to scale.`, cx, (port ? H * 0.4 : H * 0.42) + 130 * U, 24 * U, 500, 'rgba(255,255,255,0.6)', 'center', sc, a, U, mw, 32 * U, 4);
+      [sc, a] = life(st, u, 13.5, OB + 1); word(ctx, 'Made with Sky Planner', cx, H - (port ? 160 : 60) * U, 28 * U, 700, YEL, 'center', sc, a, U);
+    }
+  }
   function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); if (m === 60) return `${h + 1} h`; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
 
 
   /* ---------- music ----------
-     Written fresh on the device for each video: slow chords, a low hum, soft bells and a rush of air on each fly in.
-     Nothing is sampled or copied, so the soundtrack is yours to post anywhere. */
+     Written fresh on the device for each video, at 116 beats a minute (slower on the Slower pace): a four on the floor
+     kick, claps, offbeat hats, a pumping bass, a plucked arpeggio and a pad, built up and dropped so every big moment
+     of the film lands on a beat. Short loops are made once and repeated, so an older iPad isn't asked to play hundreds
+     of notes. Nothing is sampled or copied, so the soundtrack is yours to post anywhere. */
   const SR = 48000;
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  function musicKey() { return [P.spot && P.spot.id, P.date, TL.dur.toFixed(2), TL.segs.map(s => s.a.toFixed(2) + ':' + s.jEnd.toFixed(2)).join(',')].join('|'); }
+  function musicKey() { return [P.spot && P.spot.id, P.date, TL.dur.toFixed(3), TL.b.toFixed(4), TL.segs.map(s => s.B0 + ':' + s.lenB).join(',')].join('|'); }
+  function noiseBuf(ac, sec, R0) { const nb = ac.createBuffer(1, Math.ceil(SR * sec), SR), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R0() * 2 - 1; return nb; }
+  /* render a short piece offline, then fold its tail back onto its start so it loops with no seam */
+  async function loopOf(OAC, len, tail, draw) {
+    const ac = new OAC(2, Math.ceil((len + tail) * SR), SR); draw(ac);
+    const buf = await ac.startRendering(), n = Math.round(len * SR), out = new (window.AudioBuffer ? AudioBuffer : Object)({ length: n, numberOfChannels: 2, sampleRate: SR });
+    for (let c = 0; c < 2; c++) { const src = buf.getChannelData(c), dst = out.getChannelData(c); dst.set(src.subarray(0, n)); for (let i = n; i < src.length; i++) dst[i - n] += src[i]; }
+    return out;
+  }
   async function makeMusic() {
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return null;
-    const dur = TL.dur + 0.3, ac = new OAC(2, Math.ceil(dur * SR), SR);
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC || !window.AudioBuffer) return null;
+    const b = TL.b, bar = 4 * b, dur = TL.dur + 0.4;
     let seed = 7; String(P.date + (P.spot ? P.spot.id : '')).split('').forEach(ch => { seed = Math.imul(seed ^ ch.charCodeAt(0), 2654435761); });
-    const R0 = rng(seed);
-    const out = ac.createGain(), comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
-    out.gain.setValueAtTime(0, 0); out.gain.linearRampToValueAtTime(1.9, 2.5); out.gain.setValueAtTime(1.9, Math.max(2.6, dur - 3.2)); out.gain.linearRampToValueAtTime(0, dur - 0.2);
-    /* a big soft room */
-    const rv = ac.createConvolver(), ir = ac.createBuffer(2, Math.round(SR * 4.5), SR);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (R0() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); }
-    rv.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55; rv.connect(wet); wet.connect(out);
-    const dry = ac.createGain(); dry.gain.value = 0.6; dry.connect(out);
-    const echo = ac.createDelay(2), fb = ac.createGain(); echo.delayTime.value = 0.42; fb.gain.value = 0.38; echo.connect(fb); fb.connect(echo); echo.connect(rv);
-    const roots = [50, 45, 52, 48], root = roots[Math.floor(R0() * roots.length)];
-    const prog = [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], CH = 6.4;
-    const env = (g, t0, t1, peak, at, rl) => { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + at); g.gain.setValueAtTime(peak, Math.max(t0 + at, t1 - rl)); g.gain.linearRampToValueAtTime(0, t1); };
-    for (let t = 0, n = 0; t < dur; t += CH, n++) {
-      const ch = prog[n % prog.length], t1 = Math.min(dur, t + CH + 2.2);
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
-      lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1300, t + CH * 0.55); lp.frequency.linearRampToValueAtTime(650, t1);
-      lp.connect(dry); lp.connect(rv);
-      ch.forEach((iv, k) => {
-        [-7, 7].forEach(cents => {
-          const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root + iv); o.detune.value = cents + (R0() - 0.5) * 4;
-          env(g, t, t1, 0.028 - k * 0.004, 1.8, 2.2); o.connect(g); g.connect(lp); o.start(t); o.stop(t1 + 0.05);
-        });
-      });
-      const b = ac.createOscillator(), bg = ac.createGain(); b.type = 'sine'; b.frequency.value = hz(root + ch[0] - 24);
-      env(bg, t, t1, 0.16, 1.2, 2.0); b.connect(bg); bg.connect(dry); b.start(t); b.stop(t1 + 0.05);
-      /* bells, sparse and high */
-      for (let s2 = t + 0.4; s2 < Math.min(dur - 1, t + CH); s2 += 0.8) {
-        if (R0() > 0.55) continue;
-        const note = root + ch[Math.floor(R0() * 3)] + 24 + (R0() > 0.7 ? 12 : 0);
-        [1, 2.01].forEach((m, j) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(note) * m; g.gain.setValueAtTime(0, s2); g.gain.linearRampToValueAtTime(j ? 0.008 : 0.03, s2 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s2 + 2.2); o.connect(g); g.connect(echo); g.connect(rv); o.start(s2); o.stop(s2 + 2.3); });
-      }
-    }
-    /* a rush of air on each fly in, and a soft chime on arrival */
-    const nb = ac.createBuffer(1, SR * 3, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R0() * 2 - 1;
-    TL.segs.forEach(sg => {
-      const a = sg.a, e = sg.a + sg.jEnd * TL.k, w0 = Math.max(0, a - 0.9 * TL.k);
-      const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.9;
-      bp.frequency.setValueAtTime(180, w0); bp.frequency.exponentialRampToValueAtTime(2600, a + 0.2 * TL.k); bp.frequency.exponentialRampToValueAtTime(420, a + sg.j0 * TL.k); bp.frequency.exponentialRampToValueAtTime(900, e);
-      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.22, a + 0.15 * TL.k); g.gain.linearRampToValueAtTime(0.05, a + sg.j0 * TL.k); g.gain.setValueAtTime(0.05, Math.max(a + sg.j0 * TL.k + 0.1, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
-      /* a deep swell under the light */
-      const sw = ac.createOscillator(), sg2 = ac.createGain(), s0 = Math.max(0, a - 0.7 * TL.k); sw.type = 'sine'; sw.frequency.setValueAtTime(hz(root - 12), s0); sw.frequency.exponentialRampToValueAtTime(hz(root - 24), a + 1.6);
-      sg2.gain.setValueAtTime(0, s0); sg2.gain.linearRampToValueAtTime(0.16, a); sg2.gain.exponentialRampToValueAtTime(0.0001, a + 2.4); sw.connect(sg2); sg2.connect(dry); sg2.connect(rv); sw.start(s0); sw.stop(a + 2.5);
-      src.connect(bp); bp.connect(g); g.connect(dry); g.connect(rv); src.start(w0); src.stop(e + 0.4);
-      [0, 7, 12, 19].forEach((iv, j) => { const o = ac.createOscillator(), g2 = ac.createGain(), t2 = e + j * 0.09; o.type = 'triangle'; o.frequency.value = hz(root + 24 + iv); g2.gain.setValueAtTime(0, t2); g2.gain.linearRampToValueAtTime(0.03, t2 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 2.6); o.connect(g2); g2.connect(echo); g2.connect(rv); o.start(t2); o.stop(t2 + 2.7); });
+    const R0 = rng(seed), roots = [45, 50, 52, 48], root = roots[Math.floor(R0() * roots.length)];
+    const prog = [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]];
+    const NZ = noiseBuf({ createBuffer: (c, n, r) => new AudioBuffer({ numberOfChannels: c, length: n, sampleRate: r }) }, 2, R0);
+    const kick = (ac, t, g0, dst) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(155, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.11); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38); o.connect(g); g.connect(dst); o.start(t); o.stop(t + 0.4); };
+    const nz = (ac, t, len, type, f, q, g0, dst, dec) => { const s2 = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s2.buffer = NZ; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + (dec || len)); s2.connect(fl); fl.connect(g); g.connect(dst); s2.start(t, R0() * 1.2); s2.stop(t + len + 0.02); };
+    const clap = (ac, t, g0, dst) => [0, 0.011, 0.023].forEach((o, i) => nz(ac, t + o, i === 2 ? 0.2 : 0.03, 'bandpass', 1350, 0.9, g0 * (i === 2 ? 1 : 0.7), dst, i === 2 ? 0.18 : 0.025));
+    /* one bar of drums, full and light */
+    const drums = lite => loopOf(OAC, bar, 0.5, ac => {
+      const out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+      for (let i = 0; i < 4; i++) { if (!lite) kick(ac, i * b, 1.0, out); if (i % 2) clap(ac, i * b, 0.55, out); }
+      for (let i = 0; i < 16; i++) { const off = i % 4 === 2, g0 = off ? 0.22 : lite ? 0 : (i % 2 ? 0.07 : 0); if (g0) nz(ac, i * b / 4, 0.06, 'highpass', 7500, 0.7, g0, out, off ? 0.055 : 0.03); }
     });
+    /* four bars of the tune: bass, arpeggio and pad, ducking under each kick */
+    const groove = loopOf(OAC, 4 * bar, 2.5, ac => {
+      const out = ac.createGain(); out.gain.value = 0.8; out.connect(ac.destination);
+      const duck = ac.createGain(); duck.connect(out);
+      for (let i = 0; i < 16; i++) { const t = i * b; duck.gain.setValueAtTime(0.35, t); duck.gain.linearRampToValueAtTime(1, t + 0.55 * b); }
+      const echo = ac.createDelay(2), fb = ac.createGain(), ew = ac.createGain(); echo.delayTime.value = 0.75 * b; fb.gain.value = 0.35; ew.gain.value = 0.45; echo.connect(fb); fb.connect(echo); echo.connect(ew); ew.connect(duck);
+      prog.forEach((ch, n) => {
+        const t0 = n * bar;
+        /* pad */
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 0.6; lp.connect(duck);
+        ch.forEach((iv, kk) => [-9, 9].forEach(c => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root + 12 + iv); o.detune.value = c; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.022 - kk * 0.003, t0 + 0.08); g.gain.setValueAtTime(0.022 - kk * 0.003, t0 + bar - 0.06); g.gain.linearRampToValueAtTime(0, t0 + bar + 0.05); o.connect(g); g.connect(lp); o.start(t0); o.stop(t0 + bar + 0.1); }));
+        /* bass on the offbeats */
+        for (let i = 0; i < 4; i++) { const t = t0 + (i + 0.5) * b, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root - 12 + ch[0]); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.35 * b); g.gain.setValueAtTime(0.0, t); g.gain.linearRampToValueAtTime(0.34, t + 0.01); g.gain.setValueAtTime(0.34, t + 0.38 * b); g.gain.linearRampToValueAtTime(0, t + 0.46 * b); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + 0.5 * b); }
+        /* plucked arpeggio, eighth notes */
+        const pat = [0, 1, 2, 3, 2, 1, 2, 3], tones = [ch[0], ch[1], ch[2], ch[0] + 12];
+        for (let i = 0; i < 8; i++) { const t = t0 + i * b / 2, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = hz(root + 24 + tones[pat[i]]); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28); o.connect(g); g.connect(duck); g.connect(echo); o.start(t); o.stop(t + 0.3); }
+      });
+    });
+    const [dFull, dLite, grv] = await Promise.all([drums(false), drums(true), groove]);
+
+    /* the whole film */
+    const ac = new OAC(2, Math.ceil(dur * SR), SR);
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ac.destination);
+    const out = ac.createGain(); out.connect(comp);
+    out.gain.setValueAtTime(0.0001, 0); out.gain.exponentialRampToValueAtTime(1, 1.2 * b);
+    const rv = ac.createConvolver(), ir = ac.createBuffer(2, Math.round(SR * 2.6), SR);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (R0() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+    rv.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.35; rv.connect(wet); wet.connect(out);
+    const lane = (buf, g0) => { const s2 = ac.createBufferSource(), g = ac.createGain(); s2.buffer = buf; s2.loop = true; g.gain.setValueAtTime(g0, 0); s2.connect(g); s2.start(0); s2.stop(dur); return g; };
+    const gF = lane(dFull, 0), gL = lane(dLite, 0), gG = lane(grv, 0), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.1;
+    gF.connect(out); gL.connect(out); gG.connect(lp); lp.connect(out); gG.connect(rv);
+    const set = (g, t, v, ramp) => { if (ramp) g.gain.linearRampToValueAtTime(v, t); else g.gain.setValueAtTime(v, t); };
+    const I = TL.intro, end = TL.dur - TL.outro;
+    /* intro: the tune fades in behind a closed filter, light drums from beat 4, a roll into launch, the drop at the
+       start of the first trip */
+    set(gG, 1 * b, 0); set(gG, 3 * b, 0.75, true); lp.frequency.setValueAtTime(320, 0); lp.frequency.exponentialRampToValueAtTime(1400, 9 * b); lp.frequency.exponentialRampToValueAtTime(5200, I - 0.05); lp.frequency.setValueAtTime(18000, I);
+    set(gL, 4 * b - 0.01, 0); set(gL, 4 * b, 0.85);
+    const impact = (t, big) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.1); g.gain.setValueAtTime(big ? 0.9 : 0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.35);
+      kick(ac, t, 1.1, out); nz(ac, t, 1.6, 'highpass', 3800, 0.5, big ? 0.32 : 0.22, out, 1.5); nz(ac, t, 1.0, 'highpass', 3800, 0.5, 0.25, rv, 0.9);
+    };
+    const riser = (t0, t1) => { const s2 = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s2.buffer = NZ; s2.loop = true; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(7000, t1); g.gain.setValueAtTime(0.001, t0); g.gain.exponentialRampToValueAtTime(0.28, t1 - 0.02); g.gain.linearRampToValueAtTime(0, t1); s2.connect(f); f.connect(g); g.connect(out); g.connect(rv); s2.start(t0); s2.stop(t1 + 0.02); };
+    const roll = (t0, t1) => { const n = Math.round((t1 - t0) / (b / 4)); for (let i = 0; i < n; i++) { const t = t0 + i * b / 4; if (i < n / 2 && i % 2) continue; clap(ac, t, 0.18 + 0.32 * i / n, out); } };
+    /* countdown ticks on 3, 2, 1, then the engines */
+    [6, 7, 8].forEach(B2 => { const t = B2 * b, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(root + 36); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(out); g.connect(rv); o.start(t); o.stop(t + 0.32); });
+    nz(ac, 9 * b, 3 * b, 'lowpass', 260, 0.7, 0.55, out, 3 * b); riser(9 * b, I); roll(10 * b, I);
+    impact(I, true); set(gL, I - 0.01, 0.85); set(gL, I, 0); set(gF, I, 1);
+    TL.segs.forEach((sg, i) => {
+      const a = sg.a, arr = sg.tArr, endS = sg.b;
+      if (i > 0) { impact(a, true); set(gF, a, 1); set(gL, a, 0); }
+      /* the kick drops out for the last two beats before arrival, then everything lands together */
+      riser(arr - 2 * b, arr); set(gF, arr - 2 * b, 0); set(gL, arr - 2 * b, 0.8); set(gF, arr, 1); set(gL, arr, 0); impact(arr, false);
+      /* the jump to the next target, or home */
+      riser(endS - BEAT.X * b, endS); roll(endS - BEAT.X * b, endS); set(gF, endS - BEAT.X * b, 0); set(gL, endS - BEAT.X * b, 0.7);
+    });
+    /* home: one more drop, then a last hit and the room rings out */
+    impact(end, true); set(gF, end, 1); set(gL, end, 0);
+    const last = end + 12 * b; set(gF, last, 0); set(gL, last, 0); gG.gain.setValueAtTime(0.75, last); gG.gain.linearRampToValueAtTime(0, last + 0.08);
+    impact(last, true);
+    prog[0].concat([12]).forEach(iv => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root + 12 + iv); g.gain.setValueAtTime(0.03, last); g.gain.exponentialRampToValueAtTime(0.001, last + 3 * b); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2000; o.connect(f); f.connect(g); g.connect(out); g.connect(rv); o.start(last); o.stop(last + 3 * b); });
+    out.gain.setValueAtTime(1, dur - 0.6); out.gain.linearRampToValueAtTime(0.0001, dur - 0.05);
     return await ac.startRendering();
   }
   const MUS = { key: '', buf: null, job: null };
@@ -919,7 +1049,7 @@
   function watchOff(on) { clearInterval(watchT); watchT = on ? setInterval(() => { if (offScreen()) hush(); }, 600) : 0; }
   function poster() {
     if (!R || !P.spot) return; buildTimeline(); fitScreen();
-    const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
+    const t = TL.segs.length ? TL.segs[0].tArr + 1.6 * TL.b : 3;
     renderFrame(t, out, true); $('ov').hidden = true;
     $('play').disabled = !TL.segs.length; $('make').disabled = !TL.segs.length;
     $('how').textContent = TL.segs.length ? `${P.spot.name} · ${shortDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap Fix below and pick the target.';
@@ -1030,7 +1160,7 @@
      one this device can draw 30 times a second, or the file comes out choppy. Time a few frames of the busiest part
      and step down until it keeps up */
   async function recSize() {
-    const base = sizes('rec'), sg = TL.segs[0], ts = sg ? [sg.a + (sg.jEnd * 0.6) * TL.k, sg.a + 1.0 * TL.k] : [3];
+    const base = sizes('rec'), sg = TL.segs[0], ts = sg ? [sg.a + (BEAT.A + BEAT.C * 0.5) * TL.b, sg.a + 1.0 * TL.b] : [3];
     for (const q of [1, 0.8, 0.66, 0.54]) {
       const W = Math.round(base[0] * q / 2) * 2, H = Math.round(base[1] * q / 2) * 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       renderFrame(ts[0], cv); await new Promise(r => setTimeout(r, 0));
@@ -1078,7 +1208,7 @@
     const v = $('vid'), alt = $('vidAlt');
     if (v.dataset.u) URL.revokeObjectURL(v.dataset.u);
     alt.hidden = true; v.hidden = false;
-    try { const c = document.createElement('canvas'), [w, h] = sizes('prev'); c.width = w; c.height = h; renderFrame(TL.segs[0].a + (TL.segs[0].jEnd + 1.2) * TL.k, c); v.poster = c.toDataURL('image/jpeg', 0.82); } catch (e) {}
+    try { const c = document.createElement('canvas'), [w, h] = sizes('prev'); c.width = w; c.height = h; renderFrame(TL.segs[0].tArr + 1.6 * TL.b, c); v.poster = c.toDataURL('image/jpeg', 0.82); } catch (e) {}
     v.onerror = () => { v.hidden = true; alt.hidden = false; };
     v.dataset.u = URL.createObjectURL(blob);
     v.setAttribute('type', blob.type); v.src = v.dataset.u; v.load();
@@ -1126,7 +1256,7 @@
   }
   function changed() {
     const run = ++deepRun; setTimeout(() => prepDeep().then(() => { if (run === deepRun && R && !playing) poster(); }), 400);
-    sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); buildPlanes(); poster(); }
+    sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); if (R.ship3) R.ship3.trim.color.set(P.coat); buildPlanes(); poster(); }
   }
   /* target picker: a sheet with a tap list, so no keyboard is needed. Search only filters it. */
   const PIX = (typeof devicePixelRatio === 'number' && devicePixelRatio > 1.4) ? 2 : 1;

@@ -341,14 +341,14 @@
     const tx = 0.08 * W, ty = (L.low ? (port ? 0.735 : 0.72) : (port ? 0.255 : 0.2)) * H;
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
     /* a thin pointer from the caption to the star, and a ring on the star */
-    ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = 1.6 * U;
+    ctx.strokeStyle = 'rgba(255,210,74,0.6)'; ctx.lineWidth = 1.6 * U;
     const r = 20 * U, ay = L.low ? ty - 30 * U : ty + 72 * U, dx = o.sx - tx, dy = o.sy - ay, dl = Math.hypot(dx, dy) || 1;
     ctx.beginPath(); ctx.moveTo(tx, ay); ctx.lineTo(o.sx - dx / dl * r, o.sy - dy / dl * r); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U;
     ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.textAlign = 'left'; const T = (s2, x, y) => txt(ctx, s2, x, y, 14 * U, 'rgba(0,0,0,0.85)');
-    ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; T('PASSING', tx, ty);
-    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(38 * U)}px ${font}`; T(L.t.name, tx, ty + 38 * U);
+    ctx.fillStyle = '#FFD24A'; ctx.font = `800 ${Math.round(24 * U)}px ${font}`; T('Passing', tx, ty);
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(40 * U)}px ${font}`; T(L.t.name, tx, ty + 38 * U);
     ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; T(`${fmtLy(L.t.ly)} light years from Earth`, tx, ty + 70 * U - 6 * U);
     ctx.restore();
   }
