@@ -96,7 +96,7 @@
     const ab = aboutOf(tg), out = [], ly = lyOf(ab.dist);
     if (ly) {
       const yrs = ly * LY_KM / MPH65_KM_YR, r = yrs / UNIVERSE_YR;
-      const cmp = r >= 2 ? `, about ${round2(r).toLocaleString('en-US')} times the age of the universe` : r >= 0.75 ? ', about as long as the universe has existed' : '';
+      const cmp = r >= 10 ? `, about ${round2(r).toLocaleString('en-US')} times the age of the universe` : r >= 1.4 ? `, about ${Math.round(r * 10) / 10} times the age of the universe` : r >= 0.75 ? ', about as long as the universe has existed' : '';
       out.push({ k: 'How far', t: `${capF(ab.dist)} away. Driving there at 65 mph would take about ${big(round2(yrs))} years${cmp}.` });
       const yr = new Date(ph.t).getUTCFullYear();
       out.push({ k: 'Time travel', t: `The light in your picture left it ${lightLeft(ly, yr)}. You caught it the night it finally arrived.` });
@@ -726,7 +726,7 @@
     let seed = 7; String(P.date + (P.spot ? P.spot.id : '')).split('').forEach(ch => { seed = Math.imul(seed ^ ch.charCodeAt(0), 2654435761); });
     const R0 = rng(seed);
     const out = ac.createGain(), comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
-    out.gain.setValueAtTime(0, 0); out.gain.linearRampToValueAtTime(0.85, 2.5); out.gain.setValueAtTime(0.85, Math.max(2.6, dur - 3.2)); out.gain.linearRampToValueAtTime(0, dur - 0.2);
+    out.gain.setValueAtTime(0, 0); out.gain.linearRampToValueAtTime(1.9, 2.5); out.gain.setValueAtTime(1.9, Math.max(2.6, dur - 3.2)); out.gain.linearRampToValueAtTime(0, dur - 0.2);
     /* a big soft room */
     const rv = ac.createConvolver(), ir = ac.createBuffer(2, Math.round(SR * 4.5), SR);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (R0() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); }
@@ -762,7 +762,7 @@
       const a = sg.a + 3.0 * TL.k, e = sg.a + sg.jEnd * TL.k, w0 = Math.max(0, a - 0.3);
       const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.9;
       bp.frequency.setValueAtTime(180, w0); bp.frequency.exponentialRampToValueAtTime(2400, a + 1.4); bp.frequency.exponentialRampToValueAtTime(500, e);
-      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.11, a + 1.2); g.gain.linearRampToValueAtTime(0.035, a + 2.6); g.gain.setValueAtTime(0.035, Math.max(a + 2.7, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
+      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.2, a + 1.2); g.gain.linearRampToValueAtTime(0.05, a + 2.6); g.gain.setValueAtTime(0.05, Math.max(a + 2.7, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
       src.connect(bp); bp.connect(g); g.connect(dry); g.connect(rv); src.start(w0); src.stop(e + 0.4);
       [0, 7, 12, 19].forEach((iv, j) => { const o = ac.createOscillator(), g2 = ac.createGain(), t2 = e + j * 0.09; o.type = 'triangle'; o.frequency.value = hz(root + 24 + iv); g2.gain.setValueAtTime(0, t2); g2.gain.linearRampToValueAtTime(0.03, t2 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 2.6); o.connect(g2); g2.connect(echo); g2.connect(rv); o.start(t2); o.stop(t2 + 2.7); });
     });
