@@ -239,11 +239,11 @@ function latDemo() {
       var a = f * 10 * D2R, x1 = ox + 60 * Math.cos(a), y1 = oy - 60 * Math.sin(a), x2 = ox + 68 * Math.cos(a), y2 = oy - 68 * Math.sin(a);
       svg.appendChild(s('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: f * 10 <= lat ? 'var(--acc)' : 'var(--line2)', 'stroke-width': 3, 'stroke-linecap': 'round' }));
     }
-    var px = ox + L * Math.cos(lat * D2R), py = oy - L * Math.sin(lat * D2R) * 0.68;
+    var len = Math.min(L, 165 / Math.max(Math.sin(lat * D2R), 0.01)), px = ox + len * Math.cos(lat * D2R), py = oy - len * Math.sin(lat * D2R); /* true angle, so the line matches the fist ticks */
     svg.appendChild(s('line', { x1: ox, y1: oy, x2: px, y2: py, stroke: 'var(--acc)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
     svg.appendChild(s('circle', { cx: ox, cy: oy - 4, r: 5, fill: 'var(--text)' }));
     svg.appendChild(s('circle', { cx: px, cy: py, r: 6, fill: 'var(--text)' }));
-    var t = s('text', { x: Math.min(px + 10, 262), y: Math.max(py + 4, 16) }); t.textContent = 'Polaris'; svg.appendChild(t);
+    var t = s('text', { x: Math.min(px + 10, 262), y: Math.max(py + 4, 12) }); t.textContent = 'Polaris'; svg.appendChild(t);
     var t2 = s('text', { x: 16, y: oy + 15 }); t2.textContent = 'You, facing north'; svg.appendChild(t2);
     var fists = lat / 10;
     out.textContent = lat + ' degrees north puts Polaris ' + lat + ' degrees up. That’s about ' + (fists < 0.5 ? 'right on the horizon' : (Math.round(fists * 2) / 2) + (fists >= 0.75 && fists < 1.25 ? ' fist' : ' fists') + ' at arm’s length') + '.';
