@@ -3806,7 +3806,7 @@ function bindNite() { PF.bind(); GOW.bind(); NV.bind(); }
    Each page keeps its own folder and owner. The app loads it once in a frame, keeps it alive
    across tab switches, and handles the shared parts here: red light, sizing, and the way back. */
 const EMB = (() => {
-  const PAGES = { learn: { path: 'learn/', panel: 'pLearn' }, night: { path: 'night/', panel: 'pNight' } };
+  const PAGES = { learn: { path: 'learn/', panel: 'pLearn', red: 'learn1:red' }, night: { path: 'night/', panel: 'pNight', red: 'nreel:red' } };
   const st = {};
   const fr = t => $('#' + PAGES[t].panel + ' iframe');
   const isRedNow = () => document.documentElement.classList.contains('red');
@@ -3825,7 +3825,7 @@ const EMB = (() => {
     const on = isRedNow(), d = f.contentDocument;
     if (d && d.documentElement) {
       d.documentElement.classList.toggle('red', on);
-      if (t === 'learn') { try { localStorage.setItem('learn1:red', JSON.stringify(on)); } catch (e) {} }
+      try { localStorage.setItem(PAGES[t].red, JSON.stringify(on)); } catch (e) {} /* the page's own memory of red light follows the app's */
     }
     const nat = st[t] && st[t].native;
     f.style.filter = on && !nat ? 'grayscale(1) sepia(1) saturate(6) hue-rotate(-38deg) brightness(.62)' : '';
