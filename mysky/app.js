@@ -407,26 +407,26 @@
   function buildGalaxy() {
     let seed = 20261215; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const gauss = () => { let u = 0, v = 0; while (u === 0) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-    const N = LITE ? 16000 : 52000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N);
+    const N = LITE ? 18000 : 70000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N);
     const k = Math.tan(12 * D2R), r0 = 13000, th0 = Math.log(22600 / r0) / k, ph0 = Math.PI - th0; /* one arm passes inside the Sun at about 22,600 ly */
     const bar = 27 * D2R, CX = SUN_GC;
     for (let i = 0; i < N; i++) {
       const q = rnd(); let x, y, z, c, s;
-      if (q < 0.14) { /* bar and bulge */
+      if (q < 0.1) { /* bar and bulge */
         const a = gauss() * 9000, b = gauss() * 3200; y = gauss() * 1600;
         x = -Math.cos(bar) * a - Math.sin(bar) * b; z = -Math.sin(bar) * a + Math.cos(bar) * b;
         c = [1, 0.82, 0.58]; s = 260 + rnd() * 260;
-      } else if (q < 0.72) { /* arms */
+      } else if (q < 0.82) { /* arms */
         const arm = Math.floor(rnd() * 4), th = rnd() * 2.6 * Math.PI, r = r0 * Math.exp(k * th) * (1 + gauss() * 0.06);
         if (r > 52000) { i--; continue; }
-        const ph = ph0 + arm * Math.PI / 2 + th + gauss() * 0.05, sp = 900 + r * 0.03;
+        const ph = ph0 + arm * Math.PI / 2 + th + gauss() * 0.035, sp = 500 + r * 0.022;
         x = Math.cos(ph) * r + gauss() * sp; z = Math.sin(ph) * r + gauss() * sp; y = gauss() * 280;
-        const knot = rnd() < 0.08; c = knot ? [1, 0.45, 0.6] : [0.66, 0.78, 1]; s = knot ? 220 : 180 + rnd() * 160;
+        const knot = rnd() < 0.07; c = knot ? [1, 0.42, 0.58] : [0.72, 0.82, 1]; s = knot ? 260 : 200 + rnd() * 180;
       } else { /* smooth disk */
         const r = -Math.log(1 - rnd() * 0.995) * 10500, ph = rnd() * Math.PI * 2;
         if (r > 55000) { i--; continue; }
         x = Math.cos(ph) * r; z = Math.sin(ph) * r; y = gauss() * 450;
-        c = [0.9, 0.86, 0.82]; s = 160 + rnd() * 140;
+        c = [0.62, 0.58, 0.55]; s = 150 + rnd() * 120;
       }
       pos[i * 3] = x + CX; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; col.set(c, i * 3); sz[i] = s;
     }
@@ -434,7 +434,7 @@
     const mat = new T.ShaderMaterial({
       uniforms: { uScale: { value: 800 }, uA: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
       vertexShader: 'attribute float sz; varying vec3 vC; varying float vF; uniform float uScale; void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mv; float d=-mv.z; vF=smoothstep(600.0,5000.0,d); gl_PointSize=clamp(sz*uScale/max(d,1.0),0.6,' + (LITE ? '5.0' : '7.0') + '); }',
-      fragmentShader: 'varying vec3 vC; varying float vF; uniform float uA; void main(){ vec2 d=gl_PointCoord-0.5; float a=exp(-dot(d,d)*14.0)*vF*uA*' + (LITE ? '0.34' : '0.2') + '; gl_FragColor=vec4(vC*a,1.0); }'
+      fragmentShader: 'varying vec3 vC; varying float vF; uniform float uA; void main(){ vec2 d=gl_PointCoord-0.5; float a=exp(-dot(d,d)*14.0)*vF*uA*' + (LITE ? '0.42' : '0.3') + '; gl_FragColor=vec4(vC*a,1.0); }'
     });
     R.galaxy = new T.Points(g, mat); R.galaxy.frustumCulled = false; R.scene.add(R.galaxy);
     const core = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: 0xffd89a, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }));
