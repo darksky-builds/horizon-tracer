@@ -1,0 +1,1957 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Sky mask planner</title>
+<script>try{if(JSON.parse(localStorage.getItem('smp3:red')))document.documentElement.classList.add('red')}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+[hidden]{display:none!important}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--bg:#0c0e13;--panel:#141821;--panel2:#1b212d;--line:#283041;--text:#ebeff6;--dim:#9ba6b9;--acc:#9cc2ff;--accInk:#0c0e13;
+--clear:#5fd0b4;--twi:#3f7f78;--blk:#4a3d55;--day:#2a2f3c;--moon:#efe1ae;--warn:#ffab85;--sky:#1f3150;--path:#ffd27a}
+:root.red{--bg:#0a0000;--panel:#140202;--panel2:#1d0404;--line:#3a0a08;--text:#ff6a55;--dim:#c2483a;--acc:#ff5a44;--accInk:#120000;
+--clear:#ff4a36;--twi:#9e2418;--blk:#3a0907;--day:#220403;--moon:#ff7a62;--warn:#ff8a70;--sky:#2a0504;--path:#ff6e58}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;
+padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--dim)}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=search],input[type=date],select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;font-size:16px}
+input[type=range]{accent-color:var(--acc);width:100%}
+h1,h2{margin:0;line-height:1.1}
+h1{font-size:clamp(26px,5.5vw,40px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:800}
+.muted{color:var(--dim);margin:.4em 0}
+.skip{position:absolute;left:-999px;top:0}.skip:focus{left:8px;z-index:9;background:var(--acc);color:var(--accInk);padding:8px 12px;border-radius:8px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg)}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px max(12px,env(safe-area-inset-left));background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:15px;color:var(--dim);margin-right:auto}
+.spotbtn{font-weight:700;display:flex;gap:6px;align-items:center;max-width:46vw}
+.spotbtn #spotName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.car{color:var(--dim)}
+.date{display:flex;align-items:center;gap:4px}
+.ic{min-width:44px;padding:0;font-size:22px;line-height:1}
+.dlbl{position:relative;display:flex;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-weight:600;cursor:pointer;white-space:nowrap}
+.dlbl input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.redbtn{font-size:14px}
+.tabs{display:flex;gap:6px;padding:8px 12px;background:var(--bg);max-width:1100px;margin:0 auto}
+.tabs button{flex:1;font-weight:700;border-radius:999px}
+.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+main{max-width:1100px;margin:0 auto;padding:4px 12px 40px}
+.hero{padding:18px 4px 14px}
+.hero p{margin:.5em 0 0;color:var(--dim);font-size:17px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+/* timeline */
+.tl{position:relative;height:24px;border-radius:6px;overflow:hidden;background:var(--day)}
+.tl .seg{position:absolute;top:0;bottom:0}
+.tl .dk{background:var(--sky)}
+.tl .tw{background:var(--sky);background:color-mix(in srgb,var(--sky) 55%,var(--day))}
+.tl .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text)}
+.tl.big{height:58px;margin-top:6px;overflow:visible}
+.tl.big .blk{position:absolute;top:8px;bottom:8px;border-radius:6px;background:var(--clear);color:var(--accInk);font-size:13px;font-weight:700;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.tl.big .blk.bad{background:var(--warn)}
+.tl .moonb{position:absolute;bottom:0;height:4px;background:var(--moon);opacity:.8}
+.tl.axis{height:22px;background:none;overflow:visible;margin:6px 0 2px}
+.tick{position:absolute;top:0;transform:translateX(-50%);font-size:12px;color:var(--dim);white-space:nowrap}
+.tl.big .tick{top:auto;bottom:-20px}
+#tlNight{margin-bottom:26px}
+.plan{list-style:none;margin:8px 0 0;padding:0}
+.plan li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.plan .when{font-weight:800;font-size:17px;white-space:nowrap}
+.plan .what b{display:block}
+.plan .what span{color:var(--dim);font-size:14px}
+.plan .flag{grid-column:2/4;color:var(--warn);font-size:14px}
+.plan input[type=time]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;min-height:40px;font-size:16px;color:var(--text)}
+.plan .edit{grid-column:1/4;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ptext{display:flex;gap:10px;align-items:center;margin-top:10px}
+/* list */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border-radius:999px;padding:6px 14px}
+.filters input{flex:1;min-width:160px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:4px 0}
+.lg{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lg.high{background:var(--clear);background:color-mix(in srgb,var(--clear) 45%,var(--day))}.lg.clear{background:var(--clear)}.lg.twi{background:var(--twi)}.lg.blk{background:var(--blk)}
+.list{list-style:none;margin:0;padding:0}
+.list>li{border-top:1px solid var(--line)}
+.rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:12px 2px;min-height:0}
+.rowb:hover{background:var(--panel2)}
+.rowb .nm{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowb .nm small{font-weight:500;color:var(--dim);font-size:13px;margin-left:6px}
+.rowb .hr{font-weight:800;color:var(--clear);font-size:17px;text-align:right}
+.rowb .when{grid-column:1/3;font-size:14px;color:var(--dim)}
+.rowb .when b{color:var(--text);font-weight:700}
+.rowb .tl{grid-column:1/3;height:14px;margin-top:6px}
+.rowb .tl .c2{background:var(--clear)}.rowb .tl .c3{background:var(--twi)}.rowb .tl .c1{background:var(--blk)}
+.rowb .tl .c4{background:var(--clear);background:color-mix(in srgb,var(--clear) 45%,var(--day))}
+.planned{display:inline-block;font-size:12px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.more{width:100%;margin-top:8px}
+.det{padding:4px 2px 16px}
+.det .facts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0}
+.det .facts p{margin:0}
+.det .facts b{font-weight:700}
+.chart{width:100%;height:190px;display:block;margin-top:6px}
+.chart text{fill:var(--dim);font-size:12px;font-family:inherit}
+.det .acts{margin-top:10px}
+.set summary{cursor:pointer;font-weight:700;min-height:28px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row input[type=range]{flex:1;min-width:140px}
+/* sky */
+.stage{position:relative;height:min(62vh,640px);min-height:340px;border-radius:16px;overflow:hidden;background:#05070b;border:1px solid var(--line);margin-top:6px;touch-action:none}
+:root.red .stage{background:#050000}
+#gl,.flat{position:absolute;inset:0;width:100%;height:100%;display:block}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--text);text-shadow:0 0 4px #000,0 0 2px #000}
+.lab.hr{color:var(--path)}
+.lab.cmp{font-size:14px;color:var(--dim)}
+.lab.tg{color:var(--path);font-size:13px}
+.lab.mo{color:var(--moon)}
+.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1.5px solid rgba(150,160,180,.6);border:1.5px solid color-mix(in srgb,var(--text) 60%,transparent);border-radius:50%}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;padding:0;font-size:22px;background:var(--panel);background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(4px)}
+.look{position:absolute;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:13px;font-weight:700;background:var(--bg);background:color-mix(in srgb,var(--bg) 75%,transparent);padding:3px 8px;border-radius:6px;white-space:nowrap}
+.glfail{position:absolute;left:10px;right:60px;top:10px;margin:0;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:8px;z-index:2}
+.scrub{display:flex;align-items:center;gap:10px;margin:10px 0}
+.scrub b{min-width:7em;text-align:right;font-size:17px}
+.skybar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.skybar label{display:flex;gap:8px;align-items:center;flex:1;flex-wrap:wrap}
+.skybar select{flex:1;min-width:180px}
+.skyinfo{font-size:17px;margin:12px 2px}
+/* spots */
+.spots{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.spots li{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.spots li.on{border-color:var(--acc)}
+.spots .thumb{display:block;width:100%;height:84px;object-fit:cover;background:var(--panel2)}
+.spots .sk{display:block;width:100%;height:84px}
+.spots .info{padding:10px 12px;flex:1}
+.spots .info b{display:block;font-size:17px}
+.spots .info span{color:var(--dim);font-size:14px}
+.spots .btns{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}
+.spots .btns button{flex:1}
+.steps{display:flex;gap:6px;list-style:none;padding:0;margin:8px 0 14px;counter-reset:s}
+.steps li{flex:1;text-align:center;font-size:13px;font-weight:700;color:var(--dim);border-bottom:3px solid var(--line);padding-bottom:6px}
+.steps li.on{color:var(--text);border-color:var(--acc)}
+.steps li.done{border-color:var(--twi)}
+.choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:12px 0}
+.choice{position:relative;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;min-height:110px}
+.choice:hover,.choice:focus-within{border-color:var(--acc)}
+.choice b{font-size:18px}
+.choice span{color:var(--dim);font-size:14px}
+.choice input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.field{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-weight:600}
+.msg{min-height:1.2em;margin:.5em 0}
+.tracebox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+.tracebox h3{margin:0 0 4px;font-size:17px}
+.tracebox a.lbtn{display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:inherit;text-decoration:none;font-weight:700}
+.tracebox .row{margin-top:8px}
+.tracebox .trprev{display:block;width:100%;height:84px;border-radius:10px;margin:8px 0}
+.tracebox textarea{width:100%;min-height:120px;font:12px ui-monospace,monospace;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px}
+.msg.ok{color:var(--clear)}
+.msg.bad{color:var(--warn)}
+progress{width:100%;accent-color:var(--acc)}
+.wnav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+.ed{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#05070b;touch-action:pan-x}
+.ed canvas{display:block;height:300px;cursor:crosshair}
+.edtools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0}
+.grp{display:flex;gap:4px;align-items:center}
+.grp span{color:var(--dim);font-size:14px;margin-right:4px}
+.grp b{min-width:3.4em;text-align:center}
+.grp button{min-width:44px;padding:6px 10px}
+.tapdir{background:var(--panel);border:1px solid var(--acc);border-radius:12px;padding:10px 12px}
+.tapdir p{margin:0 0 8px;font-weight:700}
+.dirs{display:flex;flex-wrap:wrap;gap:6px}
+.dirs button{min-width:52px}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);background:color-mix(in srgb,#000 60%,transparent);display:flex;align-items:flex-end;justify-content:center}
+.sheetin{background:var(--bg);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px;width:min(720px,100%);max-height:85vh;overflow:auto;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;z-index:11;max-width:90vw}
+@media (min-width:860px){
+  .det .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  .brand{display:none}
+  .top{gap:6px}
+  .redbtn{padding:6px 10px}
+  html{scroll-padding-top:170px}
+  .stage{height:56svh}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.choice.off{opacity:.5;pointer-events:none}
+
+</style>
+<a class="skip" href="#main">Skip to content</a>
+<div class="bar">
+<header class="top">
+  <div class="brand">Sky mask planner</div>
+  <button id="spotBtn" class="spotbtn" type="button" aria-label="Change spot"><span id="spotName">Spot</span><span class="car" aria-hidden="true">▾</span></button>
+  <div class="date" role="group" aria-label="Night">
+    <button id="dPrev" type="button" class="ic" aria-label="Previous night">‹</button>
+    <label class="dlbl"><span id="dLbl">Tonight</span><input id="dIn" type="date" aria-label="Pick a night"></label>
+    <button id="dNext" type="button" class="ic" aria-label="Next night">›</button>
+  </div>
+  <button id="redBtn" type="button" class="redbtn" aria-pressed="false" title="Red light mode keeps your night vision">Red light</button>
+</header>
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tPlan" data-tab="plan" aria-controls="pPlan">Plan</button>
+  <button role="tab" id="tSky" data-tab="sky" aria-controls="pSky">Sky</button>
+  <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot">Spot</button>
+</nav>
+</div>
+<main id="main">
+
+<section id="pPlan" role="tabpanel" aria-labelledby="tPlan">
+  <div class="hero">
+    <h1 id="sumTitle">Loading the sky…</h1>
+    <p id="sumSub"></p>
+  </div>
+
+  <div class="card" id="nightCard">
+    <div class="cardhead">
+      <h2>Your night</h2>
+      <div class="acts"><button id="autoBtn" type="button" class="pri">Build my night</button><button id="clrBtn" type="button">Clear</button></div>
+    </div>
+    <div class="tl big" id="tlNight" aria-hidden="true"></div>
+    <ol id="planList" class="plan"></ol>
+    <p id="planEmpty" class="muted">Nothing planned yet. Tap Build my night, or add targets from the list below.</p>
+    <div id="planText" class="ptext" hidden><button id="copyBtn" type="button">Copy plan</button><span id="copyMsg" role="status"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2 id="listHead">What's up tonight</h2>
+      <span id="listNote" class="muted" aria-live="polite"></span>
+    </div>
+    <div class="filters">
+      <div class="chips" role="group" aria-label="Kind of target">
+        <button type="button" data-kind="all" aria-pressed="true">All</button>
+        <button type="button" data-kind="nebula" aria-pressed="false">Nebulae</button>
+        <button type="button" data-kind="galaxy" aria-pressed="false">Galaxies</button>
+        <button type="button" data-kind="cluster" aria-pressed="false">Clusters</button>
+      </div>
+      <input id="q" type="search" placeholder="Search M31, Orion…" aria-label="Search targets" autocomplete="off">
+    </div>
+    <div class="legend" aria-hidden="true"><span><i class="lg clear"></i>Clear and dark</span><span><i class="lg twi"></i>Clear in twilight</span><span><i class="lg blk"></i>Behind your skyline</span><span><i class="lg high"></i>Too close to overhead</span></div>
+    <div class="tl axis" id="tlAxis" aria-hidden="true"></div>
+    <ul id="list" class="list"></ul>
+    <button id="moreBtn" type="button" class="more">Show more</button>
+  </div>
+  <details class="card set">
+    <summary>Settings</summary>
+    <label class="row">Lowest height worth shooting <input id="minAlt" type="range" min="0" max="45" step="1"> <b id="minAltV"></b></label>
+    <p class="muted">Below this the air is thick and the Seestar struggles. 20° to 25° is a good default.</p>
+    <label class="row">Safety margin around your skyline <select id="pad"><option value="0">None</option><option value="1">Small, 2° up and 1° to the sides</option><option value="2">Large, 3° up and 2° to the sides</option></select></label>
+    <p class="muted">A traced skyline can be a few degrees off, and the Seestar's frame is about 4° wide. The margin stops a target from showing as clear while it still clips a treetop.</p>
+  </details>
+</section>
+
+<section id="pSky" role="tabpanel" aria-labelledby="tSky" hidden>
+  <div class="stage" id="stage">
+    <canvas id="gl" tabindex="0" aria-label="Sky view. Drag to look around, pinch or use the buttons to zoom. Arrow keys turn."></canvas>
+    <div id="labels" class="labels" aria-hidden="true"></div>
+    <div id="cross" class="cross" aria-hidden="true"></div>
+    <div class="zoom">
+      <button id="zIn" type="button" aria-label="Zoom in">+</button>
+      <button id="zOut" type="button" aria-label="Zoom out">−</button>
+    </div>
+    <div id="lookInfo" class="look" aria-live="polite"></div>
+    <p id="glFail" class="glfail" hidden>This device can't draw the 3D view, so here's the flat 360° view instead.</p>
+    <canvas id="flat" class="flat" hidden aria-label="Flat 360 degree view of the skyline and the target path"></canvas>
+  </div>
+  <div class="scrub">
+    <button id="nowBtn" type="button">Now</button>
+    <input id="tRange" type="range" min="0" max="191" step="1" aria-label="Time">
+    <b id="tLbl"></b>
+  </div>
+  <div class="skybar">
+    <label>Show path of <select id="skySel"></select></label>
+    <button id="aimBtn" type="button" class="pri">Look at it</button>
+  </div>
+  <p id="skyInfo" class="skyinfo"></p>
+</section>
+
+<section id="pSpot" role="tabpanel" aria-labelledby="tSpot" hidden>
+  <div id="spotHome">
+    <div class="cardhead"><h2>Your spots</h2><button id="newSpot" type="button" class="pri">Scan a new spot</button></div>
+    <p class="muted">A scan is a panorama, a few photos or a short video of the view from where your scope sits. It turns into your skyline and the 3D view. Scans stay on this device.</p>
+    <div class="tracebox" id="traceBox">
+      <h3>Trace your horizon</h3>
+      <p class="muted">Two ways to add a spot. A scan uses daytime photos of the view. A trace uses the tracer page on your phone: stand where the scope sits, aim at the top of each tree and roof, and tap all the way around. It saves a skyline file, and you bring that file in here.</p>
+      <p id="trLinkP" hidden><a id="trLink" class="lbtn" target="_blank" rel="noopener">Open the tracer on your phone</a></p>
+      <div class="row"><button id="trImport" type="button" class="pri">Import a traced skyline</button><button id="trExport" type="button">Export the spot in use as CSV</button><input id="trFile" type="file" accept=".csv,text/csv,text/plain" hidden></div>
+      <div id="trForm" hidden>
+        <img id="trPrev" class="trprev" alt="Preview of the traced skyline">
+        <p id="trInfo" class="muted"></p>
+        <label class="field">Name<input id="trName" type="text" maxlength="40" placeholder="Backyard"></label>
+        <label class="field">Location (latitude, longitude)<input id="trLoc" type="text" placeholder="40.7128, -74.0060" autocomplete="off"></label>
+        <p id="trLocNote" class="muted" hidden></p>
+        <label class="field">Time zone<select id="trTz"></select></label>
+        <div class="wnav"><button id="trCancel" type="button">Cancel</button><button id="trSave" type="button" class="pri">Save as a spot</button></div>
+      </div>
+      <div id="trOut" hidden><p class="muted">Saving files isn't available here, so copy this text into a file ending in .csv.</p><textarea id="trText" readonly></textarea></div>
+      <p id="trMsg" class="msg" role="status"></p>
+    </div>
+    <ul id="spots" class="spots"></ul>
+  </div>
+
+  <div id="wiz" hidden>
+    <ol class="steps" aria-label="Scan steps"><li data-s="1">Capture</li><li data-s="2">Location</li><li data-s="3">Line up</li><li data-s="4">Skyline</li></ol>
+
+    <div class="wstep" data-s="1">
+      <h2>Capture the view</h2>
+      <p class="muted">Stand where the scope will sit. Hold the phone level with the horizon in the middle of the screen, and turn slowly.</p>
+      <div class="choices">
+        <label class="choice"><b>Panorama photo</b><span>Best. Shoot it with Pano in the Camera app first, then pick it from your photo library.</span><input id="inPano" type="file" accept="image/*"></label>
+        <label class="choice"><b>Several photos</b><span>Take them in the Camera app first, turning a little each time so they overlap, then pick them all.</span><input id="inPhotos" type="file" accept="image/*" multiple></label>
+        <label class="choice"><b>Video</b><span>Turn slowly in one full circle, about 30 seconds.</span><input id="inVideo" type="file" accept="video/*"></label>
+      </div>
+      <p class="muted">Scan in daylight or at dusk if you can. A dark sky makes the skyline hard to find.</p>
+      <div id="capMsg" class="msg" role="status"></div>
+      <progress id="capProg" max="1" value="0" hidden></progress>
+      <div class="wnav"><button id="wCancel" type="button">Cancel</button></div>
+    </div>
+
+    <div class="wstep" data-s="2" hidden>
+      <h2>Where is this?</h2>
+      <p id="locFound" class="msg ok" hidden></p>
+      <label class="field">Name<input id="wName" type="text" maxlength="40" placeholder="Back field"></label>
+      <label class="field">Coordinates or grid<input id="wLoc" type="text" placeholder="51.4779, -0.0015" autocomplete="off" inputmode="text"></label>
+      <p class="muted">In Google or Apple Maps, press and hold your spot and copy the numbers. An MGRS grid works too.</p>
+      <label class="field">Time zone<select id="wTz"></select></label>
+      <p id="locMsg" class="msg" role="status"></p>
+      <div class="wnav"><button type="button" data-go="1">Back</button><button id="wLocNext" type="button" class="pri">Next</button></div>
+    </div>
+
+    <div class="wstep" data-s="3" hidden>
+      <h2>Line it up with the compass</h2>
+      <p id="alignHint" class="muted"></p>
+      <div class="ed"><canvas id="ed" aria-label="Your scan laid out from north all the way around"></canvas></div>
+      <div class="edtools" id="alignTools">
+        <div class="grp"><span>Turn</span><button type="button" data-turn="-5">‹‹</button><button type="button" data-turn="-1">‹</button><button type="button" data-turn="1">›</button><button type="button" data-turn="5">››</button></div>
+        <div class="grp"><span>Tilt</span><button type="button" data-tilt="1" aria-label="Tilt up">▲</button><button type="button" data-tilt="-1" aria-label="Tilt down">▼</button></div>
+        <div class="grp" id="spanGrp"><span>Width</span><button type="button" data-span="-10" aria-label="Narrower">−</button><b id="spanV"></b><button type="button" data-span="10" aria-label="Wider">+</button></div>
+        <div class="grp" id="photoGrp" hidden><span>Photo</span><button type="button" id="phPrev" aria-label="Previous photo">‹</button><b id="phV"></b><button type="button" id="phNext" aria-label="Next photo">›</button></div>
+      </div>
+      <div id="tapDir" class="tapdir" hidden>
+        <p>Which way is the spot you tapped?</p>
+        <div class="dirs"></div>
+      </div>
+      <div class="wnav"><button type="button" data-go="2">Back</button><button id="wAlignNext" type="button" class="pri">Next</button></div>
+    </div>
+
+    <div class="wstep" data-s="4" hidden>
+      <h2>Check the skyline</h2>
+      <p class="muted">The line marks where open sky ends. Anything under it counts as blocked. Drag along the photo to redraw any part that's wrong.</p>
+      <div class="ed"><canvas id="ed2" aria-label="Your scan with the skyline drawn over it"></canvas></div>
+      <div class="edtools">
+        <div class="grp" role="group" aria-label="Drawing tool"><button type="button" data-tool="draw" aria-pressed="true">Redraw line</button><button type="button" data-tool="open" aria-pressed="false">Open sky</button></div>
+        <button type="button" id="reTrace">Find it again</button>
+        <button type="button" id="undoBtn">Undo</button>
+        <label class="row">Parts not scanned count as <select id="unscan"><option value="0">open sky</option><option value="15">15° blocked</option><option value="30">30° blocked</option></select></label>
+      </div>
+      <p id="saveMsg" class="msg" role="status"></p>
+      <div class="wnav"><button type="button" data-go="3">Back</button><button id="wSave" type="button" class="pri">Save spot</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="pick" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="pickH">
+  <div class="sheetin">
+    <h2 id="pickH">Choose a spot</h2>
+    <ul id="pickList" class="spots"></ul>
+    <div class="wnav"><button id="pickClose" type="button">Close</button><button id="pickNew" type="button" class="pri">Scan a new spot</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+/* Sky mask planner core: grid parsing, astronomy, horizon maths. No DOM. */
+(function (root) {
+  'use strict';
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+  /* ---------- UTM / MGRS ---------- */
+  function utmToLL(zone, north, E, N) {
+    const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
+    const n2 = n * n, n3 = n2 * n, n4 = n3 * n;
+    const A = a / (1 + n) * (1 + n2 / 4 + n4 / 64);
+    const B = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360, n2 / 48 + n3 / 15 - 437 * n4 / 1440,
+      17 * n3 / 480 - 37 * n4 / 840, 4397 * n4 / 161280];
+    const Dl = [2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45, 7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45,
+      56 * n3 / 15 - 136 * n4 / 35, 4279 * n4 / 630];
+    const xi = (north ? N : N - 1e7) / (k0 * A), eta = (E - 500000) / (k0 * A);
+    let xi2 = xi, eta2 = eta;
+    for (let j = 1; j <= 4; j++) {
+      xi2 -= B[j - 1] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta);
+      eta2 -= B[j - 1] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta);
+    }
+    const chi = Math.asin(Math.sin(xi2) / Math.cosh(eta2));
+    let phi = chi;
+    for (let j = 1; j <= 4; j++) phi += Dl[j - 1] * Math.sin(2 * j * chi);
+    const lam = ((zone - 1) * 6 - 180 + 3) * D2R + Math.atan2(Math.sinh(eta2), Math.cos(xi2));
+    return { lat: phi * R2D, lon: lam * R2D };
+  }
+
+  const BANDS = 'CDEFGHJKLMNPQRSTUVWX', COLSETS = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'], ROWS = 'ABCDEFGHJKLMNPQRSTUV';
+
+  function parseMGRS(input) {
+    const s = String(input || '').toUpperCase().replace(/[\s\-.,]/g, '');
+    const m = /^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d*)$/.exec(s);
+    if (!m) return { error: 'Use a grid like 11S LT 8007 7606, or latitude and longitude like 41.66, -77.82' };
+    const zone = +m[1];
+    if (zone < 1 || zone > 60) return { error: 'Zone must be 1 to 60' };
+    const d = m[5];
+    if (d.length > 10) return { error: 'Use at most 5 easting and 5 northing digits' };
+    if (d.length % 2) return { error: 'Use the same number of easting and northing digits' };
+    if (!d.length) return { error: 'Add the easting and northing digits after the square letters' };
+    const h = d.length / 2, size = Math.pow(10, 5 - h);
+    const eIn = +d.slice(0, h) * size, nIn = +d.slice(h) * size;
+    const colIdx = COLSETS[(zone - 1) % 3].indexOf(m[3]);
+    if (colIdx < 0) return { error: 'Square letter ' + m[3] + ' does not exist in zone ' + zone };
+    const E = (colIdx + 1) * 100000 + eIn + size / 2;
+    let rowIdx = ROWS.indexOf(m[4]);
+    if (zone % 2 === 0) rowIdx = (rowIdx - 5 + 20) % 20;
+    const bi = BANDS.indexOf(m[2]), latMin = -80 + 8 * bi, latMax = bi === 19 ? 84 : latMin + 8, north = bi >= 10;
+    for (let k = 0; k < 6; k++) {
+      const N = k * 2000000 + rowIdx * 100000 + nIn + size / 2;
+      if (N > 1e7) break;
+      const ll = utmToLL(zone, north, E, N);
+      if (ll.lat >= latMin - 1e-6 && ll.lat <= latMax + 1e-6)
+        return { lat: ll.lat, lon: ll.lon, zone, band: m[2], e: E, n: N, precision: size,
+          display: zone + m[2] + ' ' + m[3] + m[4] + ' ' + d.slice(0, h) + ' ' + d.slice(h) };
+    }
+    return { error: 'That square is not inside latitude band ' + m[2] };
+  }
+
+  /* Decimal latitude and longitude, like "41.6628, -77.8155" or "41.6628 N 77.8155 W". */
+  function parseLatLon(input) {
+    const s = String(input || '').trim().toUpperCase();
+    const m = /^([+-]?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?$/.exec(s);
+    if (!m) return null;
+    let lat = +m[1], lon = +m[3];
+    if (m[2] === 'S') lat = -Math.abs(lat);
+    if (m[4] === 'W') lon = -Math.abs(lon);
+    if (Math.abs(lat) > 84 || Math.abs(lon) > 180) return { error: 'Latitude must be within 84 degrees and longitude within 180' };
+    const dec = Math.min((m[1].split('.')[1] || '').length, (m[3].split('.')[1] || '').length);
+    return { lat, lon, precision: dec >= 5 ? 1 : dec === 4 ? 10 : dec === 3 ? 100 : 1000,
+      display: lat.toFixed(5) + ', ' + lon.toFixed(5) };
+  }
+
+  function parsePlace(input) {
+    const ll = parseLatLon(input);
+    if (ll) return ll;
+    return parseMGRS(input);
+  }
+
+  /* ---------- astronomy ---------- */
+  const jd = ms => ms / 86400000 + 2440587.5;
+  function gmst(j) {
+    const T = j - 2451545.0;
+    return (((280.46061837 + 360.98564736629 * T + 0.000387933 * Math.pow(T / 36525, 2)) % 360) + 360) % 360;
+  }
+  function precess(raDeg, decDeg, years) {
+    const ra = raDeg * D2R, dec = decDeg * D2R;
+    return [raDeg + (3.07496 + 1.33621 * Math.sin(ra) * Math.tan(dec)) * 15 / 3600 * years,
+      decDeg + 20.0431 * Math.cos(ra) / 3600 * years];
+  }
+  function altAz(raDeg, decDeg, latDeg, lonDeg, j) {
+    const H = (gmst(j) + lonDeg - raDeg) * D2R, lat = latDeg * D2R, dec = decDeg * D2R;
+    const alt = Math.asin(Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(H));
+    const az = Math.atan2(-Math.cos(dec) * Math.sin(H), Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(H));
+    return { alt: alt * R2D, az: ((az * R2D) + 360) % 360 };
+  }
+  function sunEcl(j) {
+    const n = j - 2451545.0, L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * D2R;
+    return { lam: L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g), eps: 23.439 - 0.0000004 * n };
+  }
+  function sunEq(j) {
+    const e = sunEcl(j), lam = e.lam * D2R, eps = e.eps * D2R;
+    return { ra: ((Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * R2D) + 360) % 360, dec: Math.asin(Math.sin(eps) * Math.sin(lam)) * R2D };
+  }
+  function sunAlt(j, lat, lon) { const s = sunEq(j); return altAz(s.ra, s.dec, lat, lon, j).alt; }
+
+  /* Moon: main terms of the Meeus (ELP 2000) series, good to about 0.05 degrees in longitude.
+     Topocentric parallax is applied to altitude. Coordinates are of date, which is what altAz expects. */
+  const ML = [[0,0,1,0,6288774],[2,0,-1,0,1274027],[2,0,0,0,658314],[0,0,2,0,213618],[0,1,0,0,-185116],[0,0,0,2,-114332],
+    [2,0,-2,0,58793],[2,-1,-1,0,57066],[2,0,1,0,53322],[2,-1,0,0,45758],[0,1,-1,0,-40923],[1,0,0,0,-34720],[0,1,1,0,-30383],
+    [2,0,0,-2,15327],[0,0,1,2,-12528],[0,0,1,-2,10980],[4,0,-1,0,10675],[0,0,3,0,10034],[4,0,-2,0,8548],[2,1,-1,0,-7888],
+    [2,1,0,0,-6766],[1,0,-1,0,-5163],[1,1,0,0,4987],[2,-1,1,0,4036],[2,0,2,0,3994],[4,0,0,0,3861],[2,0,-3,0,3665],[0,1,-2,0,-2689]];
+  const MB = [[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],
+    [2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200]];
+  const MR = [[0,0,1,0,-20905355],[2,0,-1,0,-3699111],[2,0,0,0,-2955968],[0,0,2,0,-569925],[0,1,0,0,48888],[0,0,0,2,-3149],
+    [2,0,-2,0,246158],[2,-1,-1,0,-152138],[2,0,1,0,-170733],[2,-1,0,0,-204586],[0,1,-1,0,-129620],[1,0,0,0,108743],[0,1,1,0,104755]];
+  function moonEcl(j) {
+    const T = (j - 2451545) / 36525;
+    const Lp = 218.3164477 + 481267.88123421 * T, Dm = (297.8501921 + 445267.1114034 * T) * D2R,
+      M = (357.5291092 + 35999.0502909 * T) * D2R, Mp = (134.9633964 + 477198.8675055 * T) * D2R,
+      F = (93.2720950 + 483202.0175233 * T) * D2R, E = 1 - 0.002516 * T;
+    let l = 0, b = 0, r = 0;
+    const arg = t => t[0] * Dm + t[1] * M + t[2] * Mp + t[3] * F, ef = t => Math.abs(t[1]) === 1 ? E : Math.abs(t[1]) === 2 ? E * E : 1;
+    for (const t of ML) l += t[4] * ef(t) * Math.sin(arg(t));
+    for (const t of MB) b += t[4] * ef(t) * Math.sin(arg(t));
+    for (const t of MR) r += t[4] * ef(t) * Math.cos(arg(t));
+    return { lam: Lp + l / 1e6, bet: b / 1e6, dist: 385000.56 + r / 1000, eps: 23.439291 - 0.0130042 * T };
+  }
+  function moonPos(j, lat, lon) {
+    const m = moonEcl(j), la = m.lam * D2R, be = m.bet * D2R, ep = m.eps * D2R;
+    const ra = Math.atan2(Math.sin(la) * Math.cos(ep) - Math.tan(be) * Math.sin(ep), Math.cos(la)) * R2D;
+    const dec = Math.asin(Math.sin(be) * Math.cos(ep) + Math.cos(be) * Math.sin(ep) * Math.sin(la)) * R2D;
+    const h = altAz((ra + 360) % 360, dec, lat, lon, j), par = Math.asin(6378.14 / m.dist) * R2D;
+    const s = sunEcl(j), cpsi = Math.cos(be) * Math.cos((m.lam - s.lam) * D2R), psi = Math.acos(Math.max(-1, Math.min(1, cpsi)));
+    const i = Math.atan2(149597870 * Math.sin(psi), m.dist - 149597870 * Math.cos(psi));
+    const waxing = (((m.lam - s.lam) % 360) + 360) % 360 < 180;
+    return { ra: (ra + 360) % 360, dec, alt: h.alt - par * Math.cos(h.alt * D2R), az: h.az, illum: (1 + Math.cos(i)) / 2, waxing };
+  }
+  function moonAltAz(j, lat, lon) { const m = moonPos(j, lat, lon); return { alt: m.alt, az: m.az }; }
+  function sepDeg(ra1, de1, ra2, de2) {
+    const a = Math.sin(de1 * D2R) * Math.sin(de2 * D2R) + Math.cos(de1 * D2R) * Math.cos(de2 * D2R) * Math.cos((ra1 - ra2) * D2R);
+    return Math.acos(Math.max(-1, Math.min(1, a))) * R2D;
+  }
+  function sepAltAz(a1, z1, a2, z2) { return sepDeg(z1, a1, z2, a2); }
+
+  /* Fallback list, replaced by catalog.json at start. SIMBAD ICRS J2000. */
+  const TARGETS = [
+    ['Andromeda Galaxy', 'M31', 'Galaxy', 0.71231, 41.2688, 'galaxy', 199.5, 70.8],
+    ['Orion Nebula', 'M42', 'Emission nebula', 5.58801, -5.3876, 'emission', 66, 66],
+    ['North America Nebula', 'NGC 7000', 'Emission nebula', 20.97972, 44.3300, 'emission', 120, 100],
+    ['Pleiades', 'M45', 'Open cluster', 3.77339, 24.1139, 'cluster', 150, 150],
+  ].map(t => ({ name: t[0], id: t[1], type: t[2], ra: t[3] * 15, dec: t[4], kind: t[5], maj: t[6], min: t[7] }));
+
+  /* ---------- terrain ---------- */
+  function decodeDem(d) {
+    const bin = atob(d.b64), n = bin.length >> 1, z = new Float32Array(n);
+    for (let i = 0; i < n; i++) z[i] = d.lo + (bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) / 100;
+    return { n: d.n, half: d.half, cell: 2 * d.half / d.n, z };
+  }
+  function sample(g, x, y) {
+    const n = g.n, c = (x + g.half) / g.cell - 0.5, r = (g.half - y) / g.cell - 0.5;
+    const c0 = Math.floor(c), r0 = Math.floor(r), fc = c - c0, fr = r - r0;
+    const cl = v => v < 0 ? 0 : v > n - 1 ? n - 1 : v, z = g.z;
+    const a = z[cl(r0) * n + cl(c0)], b = z[cl(r0) * n + cl(c0 + 1)], c1 = z[cl(r0 + 1) * n + cl(c0)], d = z[cl(r0 + 1) * n + cl(c0 + 1)];
+    return (a * (1 - fc) + b * fc) * (1 - fr) + (c1 * (1 - fc) + d * fc) * fr;
+  }
+  /* Near grid inside, far grid outside, blended over the last 24 m of the near grid so there is no step. */
+  function makeElev(dem) {
+    if (!dem) return { elev: () => 0, near: null, far: null, reach: 3000 };
+    const near = decodeDem(dem.near), far = decodeDem(dem.far), e0 = near.half - 4, BL = 24;
+    const elev = (x, y) => {
+      const m = Math.max(Math.abs(x), Math.abs(y));
+      if (m >= e0) return sample(far, x, y);
+      if (m <= e0 - BL) return sample(near, x, y);
+      const w = (e0 - m) / BL;
+      return sample(near, x, y) * w + sample(far, x, y) * (1 - w);
+    };
+    return { near, far, elev, reach: far.half - far.cell };
+  }
+
+  /* ---------- horizon ---------- */
+  function horizon(o) {
+    const step = o.step || 0.5, N = Math.round(360 / step), elev = o.elev, ox = o.ox || 0, oy = o.oy || 0;
+    const gz = elev(ox, oy), zEye = gz + o.eye, ter = new Float32Array(N), bld = new Float32Array(N);
+    const range = o.range || 3000, nearHalf = o.nearHalf || 0, nearCell = o.nearCell || 4, farCell = o.farCell || 15;
+    for (let i = 0; i < N; i++) {
+      const az = i * step * D2R, sx = Math.sin(az), cy = Math.cos(az);
+      let best = -90, t = 2;
+      while (t <= range) {
+        const z = elev(ox + sx * t, oy + cy * t) - t * t * 0.87 / 12742000;
+        const a = Math.atan2(z - zEye, t) * R2D;
+        if (a > best) best = a;
+        /* never step more than half a grid cell, so a narrow ridge cannot be skipped */
+        const px = Math.max(Math.abs(ox + sx * t), Math.abs(oy + cy * t));
+        t += px < nearHalf ? Math.min(nearCell / 2, Math.max(1, t * 0.01)) : farCell / 2;
+      }
+      ter[i] = best;
+    }
+    for (const b of o.buildings || []) {
+      const r = b.r, m = r.length / 2, p = new Float64Array(r.length);
+      let base = Infinity;
+      for (let k = 0; k < r.length; k += 2) { p[k] = r[k] - ox; p[k + 1] = r[k + 1] - oy; base = Math.min(base, elev(r[k], r[k + 1])); }
+      const rel = base + (b.h == null ? o.assumedH : b.h) - zEye;
+      if (rel <= 0) continue;
+      for (let i = 0; i < N; i++) {
+        const az = i * step * D2R, rx = Math.sin(az), ry = Math.cos(az);
+        let tmin = Infinity;
+        for (let k = 0; k < m; k++) {
+          const px = p[2 * k], py = p[2 * k + 1], j = (k + 1) % m, sx = p[2 * j] - px, sy = p[2 * j + 1] - py;
+          const den = rx * sy - ry * sx;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = (px * sy - py * sx) / den, u = (px * ry - py * rx) / den;
+          if (t > 0.05 && u >= 0 && u <= 1 && t < tmin) tmin = t;
+        }
+        if (tmin < Infinity) { const a = Math.atan2(rel, tmin) * R2D; if (a > bld[i]) bld[i] = a; }
+      }
+    }
+    return { step, N, ter, bld, groundZ: gz, range };
+  }
+
+  /* Hand drawn floors and ceilings. A segment runs clockwise from "from" to "to". from > to wraps through north.
+     A zero width segment is ignored unless it is 0 to 360. */
+  function normSeg(s) {
+    let f = +s.from, t = +s.to;
+    if (!isFinite(f) || !isFinite(t)) return null;
+    const full = t - f >= 360; /* 0 to 360 is all the way round; 360 to 0 is the same direction twice, so it covers nothing */
+    f = ((f % 360) + 360) % 360; t = ((t % 360) + 360) % 360;
+    if (full) return { f: 0, t: 360 };
+    if (f === t) return null;
+    return { f, t };
+  }
+  function manualLayers(segs, step) {
+    const N = Math.round(360 / step), floor = new Float32Array(N), ceil = new Float32Array(N).fill(90);
+    for (const s of segs) {
+      const w = normSeg(s);
+      if (!w) continue;
+      const alt = Math.max(0, Math.min(90, +s.alt || 0));
+      for (let i = 0; i < N; i++) {
+        const az = i * step, inside = w.f <= w.t ? (az >= w.f && az <= w.t) : (az >= w.f || az <= w.t);
+        if (!inside) continue;
+        if (s.kind === 'ceiling') { if (alt < ceil[i]) ceil[i] = alt; } else if (alt > floor[i]) floor[i] = alt;
+      }
+    }
+    return { floor, ceil };
+  }
+
+  function combine(h, man) {
+    const N = h.N, lo = new Float32Array(N), src = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      let v = 0, s = 0;
+      if (h.ter[i] > v) { v = h.ter[i]; s = 1; }
+      if (h.bld[i] > v) { v = h.bld[i]; s = 2; }
+      if (man.floor[i] > v) { v = man.floor[i]; s = 3; }
+      lo[i] = v; src[i] = s;
+    }
+    return { N, step: h.step, lo, hi: man.ceil, src };
+  }
+
+  /* Open means above the floor and below the ceiling. Used everywhere so the rules agree. */
+  const isOpen = (mk, i, alt) => alt >= mk.lo[i] && alt < mk.hi[i];
+  const azIndex = (mk, az) => Math.round((((az % 360) + 360) % 360) / mk.step) % mk.N;
+
+  function clearArcs(mk, minAlt) {
+    const N = mk.N, open = new Array(N);
+    let cnt = 0;
+    for (let i = 0; i < N; i++) { open[i] = isOpen(mk, i, minAlt); if (open[i]) cnt++; }
+    if (cnt === 0) return [];
+    if (cnt === N) return [{ from: 0, to: 360, width: 360, all: true }];
+    let s0 = 0;
+    while (open[s0]) s0++;
+    const arcs = [];
+    let a = -1, n = 0;
+    for (let k = 1; k <= N; k++) {
+      const i = (s0 + k) % N;
+      if (open[i]) { if (a < 0) { a = i; n = 0; } n++; }
+      if (a >= 0 && (!open[i] || k === N)) {
+        const last = (a + n - 1) % N;
+        arcs.push({ from: a * mk.step, to: last * mk.step, width: n * mk.step });
+        a = -1;
+      }
+    }
+    return arcs.sort((x, y) => y.width - x.width);
+  }
+
+  function openFraction(mk, minAlt, maxAlt) {
+    const top = maxAlt == null ? 90 : maxAlt;
+    let open = 0, tot = 0;
+    const tm = Math.sin(top * D2R) - Math.sin(minAlt * D2R);
+    for (let i = 0; i < mk.N; i++) {
+      tot += tm;
+      const lo = Math.max(mk.lo[i], minAlt), hi = Math.min(mk.hi[i], top);
+      if (hi > lo) open += Math.sin(hi * D2R) - Math.sin(lo * D2R);
+    }
+    return tot > 0 ? open / tot : 0;
+  }
+
+  /* ---------- Seestar S30 Pro field ----------
+     160 mm focal length, Sony IMX585 3840 x 2160 at 2.9 microns, so 11.14 x 6.26 mm.
+     Field = 2 atan(size / 2f) = 3.99 x 2.24 degrees; pixel scale = 206.265 x 2.9 / 160 = 3.74 arcsec. */
+  const SEESTAR = { fl: 160, w: 3840, h: 2160, px: 2.9 };
+  SEESTAR.fovW = 2 * Math.atan(SEESTAR.w * SEESTAR.px / 1000 / 2 / SEESTAR.fl) * R2D;
+  SEESTAR.fovH = 2 * Math.atan(SEESTAR.h * SEESTAR.px / 1000 / 2 / SEESTAR.fl) * R2D;
+  SEESTAR.scale = 206.265 * SEESTAR.px / SEESTAR.fl;
+  function frameFit(maj, min) {
+    if (maj == null) return { tier: 'unknown' };
+    const W = SEESTAR.fovW * 60, H = SEESTAR.fovH * 60, mn = min == null ? maj : min, px = Math.round(maj * 60 / SEESTAR.scale);
+    if (maj <= H && mn <= H) return { tier: maj < H * 0.075 ? 'small' : maj > H * 0.85 ? 'tight' : 'fits', px };
+    if (maj <= W && mn <= H) return { tier: 'long', px };
+    const tiles = Math.ceil(maj / (W * 0.85)) * Math.ceil(mn / (H * 0.85));
+    return { tier: 'big', px, tiles };
+  }
+
+  const api = { utmToLL, parseMGRS, parseLatLon, parsePlace, jd, gmst, precess, altAz, sunEcl, sunEq, sunAlt, moonPos, moonAltAz,
+    sepDeg, sepAltAz, TARGETS, decodeDem, sample, makeElev, horizon, normSeg, manualLayers, combine, isOpen, azIndex, clearArcs,
+    openFraction, SEESTAR, frameFit, D2R, R2D };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---------- small helpers ---------- */
+const C = window.Core, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrap360 = a => ((a % 360) + 360) % 360;
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const dirName = az => DIRS[Math.round(wrap360(az) / 22.5) % 16];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('smp3:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('smp3:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* ---------- time zones ---------- */
+function tzOff(tz, t) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t));
+  const g = k => +p.find(x => x.type === k).value;
+  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(t / 1000) * 1000;
+}
+function localToUtc(y, mo, d, h, mi, tz) {
+  let t = Date.UTC(y, mo - 1, d, h, mi);
+  t = Date.UTC(y, mo - 1, d, h, mi) - tzOff(tz, t);
+  return Date.UTC(y, mo - 1, d, h, mi) - tzOff(tz, t);
+}
+const _fmt = {};
+function fmtCache(tz, key, opt) { const k = tz + key; if (!_fmt[k]) _fmt[k] = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz }, opt)); return _fmt[k]; }
+const ampm = s => s.replace(/\s?AM/, ' am').replace(/\s?PM/, ' pm');
+function fmtT(ms, tz) { return ampm(fmtCache(tz, 't', { hour: 'numeric', minute: '2-digit' }).format(new Date(ms))); }
+function fmtH(ms, tz) { return fmtCache(tz, 'h', { hour: 'numeric' }).format(new Date(ms)).replace(/\s?AM/, 'a').replace(/\s?PM/, 'p'); }
+function hm24(ms, tz) { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)); }
+function ymdIn(tz, ms) { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms)); }
+function tzAbbr(ms, tz) { try { const x = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms)).find(v => v.type === 'timeZoneName'); return x ? x.value : tz; } catch (e) { return tz; } }
+function nightDateIn(tz) { const now = Date.now(), h = +new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)); return h < 8 ? ymdIn(tz, now - 12 * 3600000) : ymdIn(tz, now); }
+function fmtDate(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))); }
+function addDays(ymd, n) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+function guessTz(lon, lat) {
+  if (lat != null && lat > 24 && lat < 50 && lon > -125 && lon < -66) return lon < -114.5 ? 'America/Los_Angeles' : lon < -102 ? 'America/Denver' : lon < -87 ? 'America/Chicago' : 'America/New_York';
+  const b = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  try { const off = tzOff(b, Date.now()) / 3600000; if (Math.abs(off - lon / 15) <= 2.5) return b; } catch (e) {}
+  const h = Math.round(lon / 15); return h === 0 ? 'UTC' : 'Etc/GMT' + (h > 0 ? '-' : '+') + Math.abs(h);
+}
+function tzList() { try { return Intl.supportedValuesOf('timeZone'); } catch (e) { return ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'UTC', 'Europe/London', 'Europe/Berlin', 'Asia/Tokyo', 'Australia/Sydney']; } }
+
+/* ---------- target advice (Seestar S30 Pro rules of thumb, estimates) ---------- */
+const KIND_LABEL = { emission: 'Emission nebula', snr: 'Supernova remnant', reflection: 'Reflection nebula', planetary: 'Planetary nebula', galaxy: 'Galaxy', cluster: 'Open cluster', globular: 'Globular cluster' };
+const kgroup = k => k === 'emission' || k === 'snr' || k === 'reflection' || k === 'planetary' ? 'nebula' : k === 'galaxy' ? 'galaxy' : 'cluster';
+const ADV = { emission: [60, 120, true], snr: [90, 150, true], planetary: [30, 60, true], galaxy: [90, 150, false], cluster: [20, 45, false], globular: [20, 45, false], reflection: [60, 120, false] };
+const ADV_ID = { M42: [20, 45], M45: [20, 45], M31: [40, 90], M27: [30, 60] };
+function advise(tg) {
+  const a = ADV[tg.kind] || [60, 120, false]; let mn = a[0], gd = a[1];
+  if (tg.kind === 'galaxy' && tg.mag != null && tg.mag <= 8.8 && (tg.maj || 0) >= 10) { mn = 60; gd = 120; }
+  const o = ADV_ID[tg.id]; if (o) { mn = o[0]; gd = o[1]; }
+  return { lp: a[2], min: mn, good: gd };
+}
+function frameInfo(tg) {
+  const f = C.frameFit(tg.maj, tg.min), W = C.SEESTAR.fovW.toFixed(1), H = C.SEESTAR.fovH.toFixed(1);
+  if (f.tier === 'unknown') return 'Its size isn\'t listed, so frame it by eye.';
+  const sz = tg.maj >= 60 ? (tg.maj / 60).toFixed(1) + '°' : Math.round(tg.maj) + "'";
+  if (f.tier === 'small') return 'About ' + sz + ' across, so it looks small in the ' + W + '° by ' + H + '° frame. Crop it afterwards.';
+  if (f.tier === 'fits') return 'About ' + sz + ' across. It fits the Seestar frame with room around it.';
+  if (f.tier === 'tight') return 'About ' + sz + ' across. It just fits the frame, with little room around it.';
+  if (f.tier === 'long') return 'About ' + sz + ' long. It fits the frame only while its long side lies near level (estimate). A 2 panel mosaic covers it all night.';
+  return 'About ' + sz + ' across, bigger than the frame. Shoot the best part, or a mosaic of about ' + f.tiles + ' panels (estimate).';
+}
+const tName = tg => tg.name && tg.name !== tg.id ? tg.name : tg.id;
+
+/* ---------- night grid ----------
+   The chart runs 4 pm to 8 am local time at the spot, in 5 minute steps.
+   Target states per step: 0 below the horizon, 1 blocked (behind the skyline or under the lowest altitude), 2 clear, 3 too high for the mount. */
+const NSTEP = 192, DT = 300000, MSTEP = 0.5, MN = 720;
+const S = { spot: null, date: null, night: null, minAlt: store.get('minAlt', 20), maxAlt: 85, sel: null, tab: 'plan', k: 0, kind: 'all', q: '' };
+
+const PADS = [[0, 0], [2, 1], [3, 2]]; /* [degrees up, degrees to each side] */
+S.pad = Math.min(2, Math.max(0, +store.get('pad', 1) || 0)); S.eff = null;
+function effMask(m) { /* the skyline raised and widened by the safety margin */
+  const [up, side] = PADS[S.pad] || [0, 0]; if (!up && !side) return m;
+  const k = Math.round(side / MSTEP), o = new Float32Array(MN);
+  for (let b = 0; b < MN; b++) { let x = -90; for (let d = -k; d <= k; d++) x = Math.max(x, m[(b + d + MN) % MN]); o[b] = x + up; }
+  return o;
+}
+function maskAt(az) { return (S.eff || S.spot.mask)[Math.round(wrap360(az) / MSTEP) % MN]; }
+function scannedAt(az) { const s = S.spot.scanned; return !s || !!s[Math.round(wrap360(az) / MSTEP) % MN]; }
+
+function runs(n, test) { const out = []; let a = -1; for (let k = 0; k <= n; k++) { const on = k < n && test(k); if (on && a < 0) a = k; if (!on && a >= 0) { out.push([a, k]); a = -1; } } return out; }
+
+function crossTimes(arr, lvl, t0, dt) { /* times where arr goes from below to above lvl (up) and above to below (down), interpolated */
+  const up = [], down = [];
+  for (let k = 1; k < arr.length; k++) {
+    const a = arr[k - 1] - lvl, b = arr[k] - lvl;
+    if ((a < 0) !== (b < 0)) { const f = a / (a - b), t = t0 + (k - 1 + f) * dt; (b >= 0 ? up : down).push(t); }
+  }
+  return { up, down };
+}
+
+function getNight() {
+  if (S.night) return S.night;
+  const s = S.spot, [Y, M, D] = S.date.split('-').map(Number), t0 = localToUtc(Y, M, D, 16, 0, s.tz), dt = DT, n = NSTEP;
+  const yrs = (t0 - Date.UTC(2000, 0, 1, 12)) / 3.15576e10, sun = new Float32Array(n), moon = [], mAlt = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const j = C.jd(t0 + k * dt); sun[k] = C.sunAlt(j, s.lat, s.lon); const m = C.moonPos(j, s.lat, s.lon); moon.push(m); mAlt[k] = m.alt; }
+  const sc = crossTimes(sun, -0.833, t0, dt), dk = crossTimes(sun, -18, t0, dt), mc = crossTimes(mAlt, 0, t0, dt);
+  const dark = runs(n, k => sun[k] <= -18), darkR = dark.length ? dark.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : null;
+  const mid = darkR ? Math.round((darkR[0] + darkR[1]) / 2) : 96;
+  const rows = C.TARGETS.map(tg => {
+    const pr = C.precess(tg.ra, tg.dec, yrs), alt = new Float32Array(n), az = new Float32Array(n), st = new Uint8Array(n), lp = advise(tg).lp;
+    let hrs = 0, peak = -90, peakK = -1, score = 0, msep = 180;
+    for (let k = 0; k < n; k++) {
+      const a = C.altAz(pr[0], pr[1], s.lat, s.lon, C.jd(t0 + k * dt)); alt[k] = a.alt; az[k] = a.az;
+      st[k] = a.alt < 0 ? 0 : (a.alt < maskAt(a.az) || a.alt < S.minAlt) ? 1 : a.alt > S.maxAlt ? 3 : 2;
+      if (st[k] === 2 && sun[k] <= -18) {
+        hrs += dt / 3600000;
+        if (a.alt > peak) { peak = a.alt; peakK = k; }
+        const m = moon[k]; let pen = 0;
+        if (m.alt > 0) { const sp = C.sepDeg(pr[0], pr[1], m.ra, m.dec); if (sp < msep) msep = sp; const close = sp < 25 ? 1 : sp > 90 ? 0.25 : 1 - 0.75 * (sp - 25) / 65; pen = m.illum * close * (lp ? 0.4 : 0.85); }
+        score += (0.45 + 0.55 * Math.sin(a.alt * D2R)) * (1 - pen) * dt / 3600000;
+      }
+    }
+    const good = runs(n, k => st[k] === 2 && sun[k] <= -18), clear = runs(n, k => st[k] === 2);
+    const main = good.length ? good.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : null;
+    const hc = crossTimes(alt, 0, t0, dt);
+    return { tg, pr, alt, az, st, hrs, peak, peakK, score, msep, good, clear, main, rise: hc.up[0], set: hc.down[0] };
+  });
+  rows.sort((a, b) => b.score - a.score || b.hrs - a.hrs);
+  S.night = { t0, dt, n, sun, moon, rows, yrs, dark, darkR, sunset: sc.down[0], sunrise: sc.up[sc.up.length - 1], darkStart: dk.down[0], darkEnd: dk.up[dk.up.length - 1],
+    moonRise: mc.up, moonSet: mc.down, moonIllum: moon[mid].illum, moonWax: moon[mid].waxing };
+  return S.night;
+}
+const tOfK = k => { const nt = getNight(); return nt.t0 + k * nt.dt; };
+const kOfT = t => { const nt = getNight(); return clamp(Math.round((t - nt.t0) / nt.dt), 0, nt.n - 1); };
+const fT = t => fmtT(t, S.spot.tz), fH = t => fmtH(t, S.spot.tz);
+function rowById(id) { return getNight().rows.find(r => r.tg.id === id); }
+function defaultK() { const nt = getNight(), k = Math.round((Date.now() - nt.t0) / nt.dt); if (k >= 0 && k < nt.n) return k; return nt.darkR ? Math.min(nt.n - 1, nt.darkR[0] + 12) : 72; }
+
+/* Open fraction of the sky above the lowest altitude, used for the spot summary. */
+function openPct() { const mk = { N: MN, step: MSTEP, lo: S.spot.mask, hi: new Float32Array(MN).fill(90) }; return Math.round(C.openFraction(mk, S.minAlt, 90) * 100); }
+
+/* ---------- Plan tab ---------- */
+let SHOW = 20, OPEN = null;
+function win() { /* visible part of the chart: sunset minus 30 min to sunrise plus 30 min */
+  const nt = getNight();
+  const a = nt.sunset ? kOfT(nt.sunset - 1800000) : 0, b = nt.sunrise ? kOfT(nt.sunrise + 1800000) : nt.n - 1;
+  return [a, Math.max(a + 12, b)];
+}
+const pctK = (k, w) => clamp((k - w[0]) / (w[1] - w[0]) * 100, 0, 100);
+function lightOf(k) { const s = getNight().sun[k]; return s <= -18 ? 2 : s <= -6 ? 1 : 0; }
+function bgSegs(w) {
+  let h = '';
+  for (const r of runs(getNight().n, k => lightOf(k) >= 1)) {
+    for (const [a, b, c] of [[r[0], r[1], 'tw']]) h += '<i class="seg ' + c + '" style="left:' + pctK(a, w) + '%;width:' + (pctK(b, w) - pctK(a, w)) + '%"></i>';
+  }
+  for (const r of runs(getNight().n, k => lightOf(k) === 2)) h += '<i class="seg dk" style="left:' + pctK(r[0], w) + '%;width:' + (pctK(r[1], w) - pctK(r[0], w)) + '%"></i>';
+  return h;
+}
+function ticks(w, el) {
+  const nt = getNight(), narrow = (el && el.clientWidth || 600) < 520, out = [];
+  const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
+  for (let t = first; t <= tOfK(w[1]); t += 3600000) {
+    const hh = +hm24(t, S.spot.tz).slice(0, 2); if (narrow && hh % 2) continue;
+    const p = ((t - nt.t0) / nt.dt - w[0]) / (w[1] - w[0]) * 100; if (p < 2 || p > 98) continue;
+    out.push('<span class="tick" style="left:' + p + '%">' + fH(t) + '</span>');
+  }
+  return out.join('');
+}
+function nowMark(w) { const nt = getNight(), k = (Date.now() - nt.t0) / nt.dt; return k >= w[0] && k <= w[1] ? '<i class="now" style="left:' + pctK(k, w) + '%"></i>' : ''; }
+function rowSegs(r, w) {
+  const cls = k => { const s = r.st[k], L = lightOf(k); if (s === 2) return L === 2 ? 'c2' : L === 1 ? 'c3' : ''; if (s === 3) return L ? 'c4' : ''; if (s === 1) return L ? 'c1' : ''; return ''; };
+  let h = '', a = w[0], c = cls(w[0]);
+  for (let k = w[0] + 1; k <= w[1] + 1; k++) { const ck = k <= w[1] ? cls(k) : null; if (ck !== c) { if (c) h += '<i class="seg ' + c + '" style="left:' + pctK(a, w) + '%;width:' + (pctK(k, w) - pctK(a, w)) + '%"></i>'; a = k; c = ck; } }
+  return h;
+}
+/* run edges that touch the dark boundary snap to the exact dark start and end, so rows match the header */
+function edgeT(k) { const nt = getNight(), t = tOfK(k); if (nt.darkStart && Math.abs(t - nt.darkStart) < nt.dt) return Math.max(t, nt.darkStart); if (nt.darkEnd && Math.abs(t - nt.darkEnd) < nt.dt) return Math.min(t, nt.darkEnd); return t; }
+const span = (a, b) => fT(edgeT(a)) + ' to ' + fT(edgeT(b));
+const nightWord = () => S.date === nightDateIn(S.spot.tz) ? 'tonight' : 'on ' + fmtDate(S.date);
+function tooHighText(r) { const hk = []; for (let k = 0; k < r.st.length; k++) if (r.st[k] === 3 && lightOf(k)) hk.push(k); if (!hk.length) return ''; return ' Too high for the mount from ' + fT(tOfK(hk[0])) + ' to ' + fT(tOfK(hk[hk.length - 1] + 1)) + '.'; }
+function whenText(r) {
+  if (r.good.length) {
+    const parts = r.good.filter(g => g[1] - g[0] >= 3).map(g => '<b>' + span(g[0], g[1]) + '</b>');
+    return 'Clear and dark ' + (parts.length ? parts.join(' and ') : '<b>' + span(r.good[0][0], r.good[0][1]) + '</b>') + '. Best ' + Math.round(r.peak) + '° up at ' + fT(tOfK(r.peakK)) + '.' + tooHighText(r);
+  }
+  const tw = runs(r.st.length, k => r.st[k] === 2 && lightOf(k));
+  if (tw.length) return 'Clear only in twilight, <b>' + span(tw[0][0], tw[0][1]) + '</b>.';
+  let up = 0, pk = -90; for (let k = 0; k < r.st.length; k++) if (r.alt[k] > 0 && lightOf(k)) { up++; pk = Math.max(pk, r.alt[k]); }
+  if (up) { return pk < S.minAlt ? 'Up tonight but never higher than ' + Math.round(pk) + '°, under your ' + S.minAlt + '° limit.' : 'Up tonight but behind your skyline the whole dark time.'; }
+  return 'Doesn\'t rise while it\'s dark tonight.';
+}
+
+function renderHero() {
+  const nt = getNight(), s = S.spot, ill = Math.round(nt.moonIllum * 100);
+  const tonight = S.date === nightDateIn(s.tz) ? 'Tonight' : fmtDate(S.date);
+  $('#sumTitle').textContent = nt.darkStart && nt.darkEnd ? 'Dark from ' + fT(nt.darkStart) + ' to ' + fT(nt.darkEnd) : nt.dark.length ? 'Dark all night' : 'No full darkness ' + nightWord();
+  const mr = nt.moonRise.filter(t => t > nt.t0), ms = nt.moonSet.filter(t => t > nt.t0);
+  let moon = 'Moon ' + ill + '% lit';
+  const upAtDark = nt.darkStart ? nt.moon[kOfT(nt.darkStart)].alt > 0 : nt.moon[96].alt > 0;
+  if (ill < 3) moon = 'New moon, so no moonlight';
+  else if (upAtDark) moon += ms.length ? ', up until it sets at ' + fT(ms[0]) : ', up all night';
+  else moon += mr.length ? ', rises at ' + fT(mr[0]) : ', down all night';
+  $('#sumSub').textContent = tonight + ' at ' + s.name + '. ' + moon + '. ' + openPct() + '% of your sky is open above ' + S.minAlt + '°. Times are ' + tzAbbr(nt.t0 + 6 * 3600000, s.tz) + '.';
+}
+
+function filtered() {
+  const q = S.q.trim().toLowerCase().replace(/\s+/g, '');
+  return getNight().rows.filter(r => {
+    if (S.kind !== 'all' && kgroup(r.tg.kind) !== S.kind) return false;
+    if (q) return (r.tg.id + r.tg.name + (KIND_LABEL[r.tg.kind] || '')).toLowerCase().replace(/\s+/g, '').includes(q);
+    return r.hrs > 0;
+  });
+}
+function renderList() {
+  const w = win(), rows = filtered(), list = $('#list'), pl = planNow();
+  $('#tlAxis').innerHTML = ticks(w, $('#tlAxis'));
+  const n = rows.filter(r => r.hrs > 0).length;
+  $('#listHead').textContent = 'What\'s up ' + nightWord();
+  $('#listNote').textContent = S.q ? rows.length + ' found' : n + ' clear and dark ' + nightWord() + ', best first';
+  list.innerHTML = rows.slice(0, SHOW).map(r => {
+    const id = r.tg.id, op = OPEN === id, inPlan = pl.some(p => p.id === id);
+    return '<li data-id="' + esc(id) + '"><button type="button" class="rowb" aria-expanded="' + op + '">' +
+      '<span class="nm">' + esc(tName(r.tg)) + '<small>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</small>' + (inPlan ? '<span class="planned">Planned</span>' : '') + '</span>' +
+      '<span class="hr">' + (r.hrs ? r.hrs.toFixed(1) + ' h' : '') + '</span>' +
+      '<span class="when">' + whenText(r) + '</span>' +
+      '<span class="tl">' + bgSegs(w) + rowSegs(r, w) + nowMark(w) + '</span></button>' + (op ? detailHtml(r) : '') + '</li>';
+  }).join('') || '<li class="muted" style="padding:12px 0">Nothing matches. Try another name or kind.</li>';
+  $('#moreBtn').hidden = rows.length <= SHOW;
+  if (OPEN) drawChart(rowById(OPEN));
+}
+function detailHtml(r) {
+  const tg = r.tg, a = advise(tg), nt = getNight(), f = [];
+  if (r.rise && r.rise > tOfK(win()[0])) f.push('<p>Rises at <b>' + fT(r.rise) + '</b> toward the ' + dirName(r.az[kOfT(r.rise)]) + '.</p>');
+  r.clear.forEach(c => f.push('<p>Above your skyline from <b>' + span(c[0], c[1]) + '</b>' + (c[1] < nt.n - 1 ? ', then ' + (r.alt[c[1]] < 0 ? 'it sets' : r.alt[c[1]] < S.minAlt ? 'it drops under ' + S.minAlt + '°' : 'it goes behind your skyline to the ' + dirName(r.az[c[1]])) : '') + '.</p>'));
+  if (r.peakK >= 0) f.push('<p>Best at <b>' + fT(tOfK(r.peakK)) + '</b>, ' + Math.round(r.peak) + '° up toward the ' + dirName(r.az[r.peakK]) + '.</p>');
+  const ill = Math.round(nt.moonIllum * 100);
+  if (r.main) f.push('<p>' + (r.msep < 180 ? 'Moon ' + ill + '% lit and ' + Math.round(r.msep) + '° away at its closest' + (r.msep < 30 && ill > 30 ? ', which will wash it out some' : '') + '.' : 'The moon is down while it\'s clear.') + '</p>');
+  f.push('<p>' + frameInfo(tg) + '</p>');
+  f.push('<p>LP filter ' + (a.lp ? '<b>on</b>, it helps this kind of target.' : '<b>off</b>, the filter would cut most of its light.') + ' Plan ' + a.min + ' to ' + a.good + ' minutes of stacking (estimate).</p>');
+  const inPlan = planNow().some(p => p.id === tg.id);
+  return '<div class="det" id="det"><svg class="chart" id="chart" role="img" aria-label="Height of ' + esc(tName(tg)) + ' through the night"></svg><div class="facts">' + f.join('') + '</div>' +
+    '<div class="acts">' + (r.main ? '<button type="button" class="pri" data-add="' + esc(tg.id) + '"' + (inPlan ? ' disabled' : '') + '>' + (inPlan ? 'In your night' : 'Add to my night') + '</button>' : '') +
+    '<button type="button" data-sky="' + esc(tg.id) + '">Show in the sky</button></div></div>';
+}
+function drawChart(r) {
+  const svg = $('#chart'); if (!svg || !r) return;
+  const W = svg.clientWidth || 600, H = 190, L = 30, R = 8, T = 10, B = 24, w = win(), nt = getNight();
+  const x = k => L + (k - w[0]) / (w[1] - w[0]) * (W - L - R), y = a => T + (1 - clamp(a, 0, 90) / 90) * (H - T - B);
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue('--' + n).trim();
+  let h = '';
+  for (const rr of runs(nt.n, k => lightOf(k) >= 1)) h += '<rect x="' + x(Math.max(rr[0], w[0])) + '" y="' + T + '" width="' + Math.max(0, x(Math.min(rr[1], w[1])) - x(Math.max(rr[0], w[0]))) + '" height="' + (H - T - B) + '" fill="' + col('sky') + '" opacity=".5"/>';
+  for (const rr of runs(nt.n, k => lightOf(k) === 2)) h += '<rect x="' + x(Math.max(rr[0], w[0])) + '" y="' + T + '" width="' + Math.max(0, x(Math.min(rr[1], w[1])) - x(Math.max(rr[0], w[0]))) + '" height="' + (H - T - B) + '" fill="' + col('sky') + '"/>';
+  [30, 60].forEach(a => h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(a) + '" y2="' + y(a) + '" stroke="' + col('line') + '"/><text x="4" y="' + (y(a) + 4) + '">' + a + '°</text>');
+  /* obstruction along the target's path */
+  let ob = 'M' + x(w[0]) + ' ' + y(0);
+  for (let k = w[0]; k <= w[1]; k++) ob += 'L' + x(k).toFixed(1) + ' ' + y(Math.max(maskAt(r.az[k]), S.minAlt)).toFixed(1);
+  h += '<path d="' + ob + 'L' + x(w[1]) + ' ' + y(0) + 'Z" fill="' + col('blk') + '" opacity=".95"/>';
+  /* target curve, coloured by state */
+  let seg = '', last = null;
+  const pc = k => r.st[k] === 2 ? (lightOf(k) === 2 ? col('clear') : col('twi')) : col('dim');
+  for (let k = w[0]; k <= w[1]; k++) {
+    if (r.alt[k] < -2) { last = null; continue; }
+    const c = pc(k);
+    if (last !== null) seg += '<line x1="' + x(k - 1).toFixed(1) + '" y1="' + y(r.alt[k - 1]).toFixed(1) + '" x2="' + x(k).toFixed(1) + '" y2="' + y(r.alt[k]).toFixed(1) + '" stroke="' + c + '" stroke-width="' + (r.st[k] === 2 ? 3.5 : 2) + '" stroke-linecap="round"/>';
+    last = k;
+  }
+  h += seg;
+  const mm = nt.moon; let mp = '';
+  for (let k = w[0]; k <= w[1]; k++) if (mm[k].alt > 0) mp += (mp && mm[k - 1] && mm[k - 1].alt > 0 ? 'L' : 'M') + x(k).toFixed(1) + ' ' + y(mm[k].alt).toFixed(1);
+  if (mp && nt.moonIllum > 0.03) h += '<path d="' + mp + '" fill="none" stroke="' + col('moon') + '" stroke-dasharray="4 4" stroke-width="1.5" opacity=".8"/>';
+  if (r.peakK >= 0 && r.peakK >= w[0] && r.peakK <= w[1]) h += '<circle cx="' + x(r.peakK) + '" cy="' + y(r.peak) + '" r="4" fill="' + col('clear') + '"/><text x="' + clamp(x(r.peakK), L + 30, W - 50) + '" y="' + Math.max(T + 10, y(r.peak) - 8) + '" text-anchor="middle" style="fill:' + col('text') + '">' + Math.round(r.peak) + '° ' + fT(tOfK(r.peakK)) + '</text>';
+  const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000, every = W < 520 ? 2 : 1;
+  for (let t = first; t <= tOfK(w[1]); t += 3600000) { const hh = +hm24(t, S.spot.tz).slice(0, 2); if (hh % every) continue; const kk = (t - nt.t0) / nt.dt; h += '<text x="' + x(kk) + '" y="' + (H - 6) + '" text-anchor="middle">' + fH(t) + '</text>'; }
+  const nk = (Date.now() - nt.t0) / nt.dt; if (nk >= w[0] && nk <= w[1]) h += '<line x1="' + x(nk) + '" x2="' + x(nk) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col('text') + '" stroke-width="1.5"/>';
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = h;
+}
+
+/* ---------- your night ---------- */
+const planKey = () => 'plan:' + (S.spot ? S.spot.id : 'none') + ':' + S.date;
+function planNow() { const p = store.get(planKey(), []); return Array.isArray(p) ? p.filter(x => x && rowById(x.id) && isFinite(x.a) && isFinite(x.b)) : []; }
+function planSave(p) { p.sort((a, b) => a.a - b.a); store.set(planKey(), p); }
+function hmToMs(v) { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); if (!m) return null; const [Y, M, D] = S.date.split('-').map(Number), h = +m[1], mi = +m[2]; const d = new Date(Date.UTC(Y, M - 1, D + (h < 12 ? 1 : 0))); return localToUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), h, mi, S.spot.tz); }
+function addToPlan(id) {
+  const r = rowById(id); if (!r || !r.main) return;
+  const p = planNow(); if (p.some(x => x.id === id)) return;
+  let a = r.main[0], b = r.main[1];
+  /* take the free part of its best run around its peak, at most 2.5 hours */
+  const busy = k => p.some(x => tOfK(k) >= x.a && tOfK(k) < x.b);
+  const free = runs(getNight().n, k => k >= a && k < b && !busy(k));
+  if (!free.length) { toast('That time is already full. Edit a block to make room.'); return; }
+  { const best = free.reduce((u, v) => (v[1] - v[0]) > (u[1] - u[0]) ? v : u); a = best[0]; b = best[1]; }
+  if (b - a > 30) { const c = clamp(r.peakK, a + 15, b - 15); a = c - 15; b = c + 15; }
+  p.push({ id, a: tOfK(a), b: tOfK(b) }); planSave(p); toast(tName(r.tg) + ' added, ' + fT(tOfK(a)) + ' to ' + fT(tOfK(b)));
+  renderAll();
+}
+function autoPlan() {
+  const nt = getNight(); if (!nt.darkR) { toast('There\'s no full darkness this night to plan.'); return; }
+  const free = new Uint8Array(nt.n); for (let k = nt.darkR[0]; k < nt.darkR[1]; k++) free[k] = 1;
+  const p = [], used = new Set();
+  for (let pass = 0; pass < 8; pass++) {
+    let best = null;
+    for (const r of nt.rows.slice(0, 60)) {
+      const g = r.tg.same || r.tg.id; if (used.has(g) || !r.main) continue;
+      const fr = runs(nt.n, k => free[k] && r.st[k] === 2 && nt.sun[k] <= -18).filter(f => f[1] - f[0] >= 9);
+      for (const f of fr) {
+        const len = Math.min(f[1] - f[0], 24), c = clamp(r.peakK, f[0] + len / 2, f[1] - len / 2), a = Math.round(c - len / 2), b = a + len;
+        let v = 0; for (let k = a; k < b; k++) v += 0.45 + 0.55 * Math.sin(r.alt[k] * D2R);
+        v *= r.score / Math.max(0.1, r.hrs);
+        if (!best || v > best.v) best = { v, r, a, b };
+      }
+    }
+    if (!best) break;
+    for (let k = best.a; k < best.b; k++) free[k] = 0;
+    used.add(best.r.tg.same || best.r.tg.id); p.push({ id: best.r.tg.id, a: edgeT(best.a), b: edgeT(best.b) });
+  }
+  if (!p.length) { toast('Nothing clears your skyline while it\'s dark.'); return; }
+  planSave(p); toast('Planned ' + p.length + ' targets. Edit any time.'); renderAll();
+}
+function blockFlags(x, r) {
+  const a = kOfT(x.a), b = Math.max(a + 1, kOfT(x.b)), nt = getNight(), f = [];
+  let blk = -1, tw = 0, msep = 180;
+  for (let k = a; k < b; k++) { if (r.st[k] !== 2 && blk < 0) blk = k; if (nt.sun[k] > -18) tw++; const m = nt.moon[k]; if (m.alt > 0 && m.illum > 0.3) msep = Math.min(msep, C.sepDeg(r.pr[0], r.pr[1], m.ra, m.dec)); }
+  if (blk >= 0) f.push(r.alt[blk] < 0 ? 'Below the horizon from ' + fT(tOfK(blk)) + '.' : r.alt[blk] < S.minAlt ? 'Under ' + S.minAlt + '° from ' + fT(tOfK(blk)) + '.' : 'Behind your skyline from ' + fT(tOfK(blk)) + '.');
+  if (tw) f.push('Part of this block is in twilight.');
+  if (msep < 30) f.push('The moon is only ' + Math.round(msep) + '° away.');
+  const pl = planNow(); if (pl.some(y => y !== x && y.id !== x.id && y.a < x.b && y.b > x.a)) f.push('Overlaps another block.');
+  return f;
+}
+let EDIT = null;
+function renderPlan() {
+  const p = planNow(), w = win(), tl = $('#tlNight');
+  let blocks = '';
+  p.forEach(x => { const r = rowById(x.id), bad = blockFlags(x, r).length > 0, a = pctK((x.a - getNight().t0) / DT, w), b = pctK((x.b - getNight().t0) / DT, w); blocks += '<span class="blk' + (bad ? ' bad' : '') + '" style="left:' + a + '%;width:' + Math.max(1, b - a) + '%" title="' + esc(tName(r.tg)) + '">' + esc(tName(r.tg)) + '</span>'; });
+  const nt = getNight(); let moon = '';
+  if (nt.moonIllum > 0.03) for (const m of runs(nt.n, k => nt.moon[k].alt > 0)) moon += '<i class="moonb" style="left:' + pctK(m[0], w) + '%;width:' + (pctK(m[1], w) - pctK(m[0], w)) + '%"></i>';
+  tl.innerHTML = bgSegs(w) + moon + blocks + nowMark(w) + ticks(w, tl);
+  $('#planEmpty').hidden = p.length > 0; $('#planText').hidden = !p.length; $('#clrBtn').disabled = !p.length;
+  $('#planList').innerHTML = p.map((x, i) => {
+    const r = rowById(x.id), ka = kOfT(x.a), fl = blockFlags(x, r);
+    const ed = EDIT === i ? '<div class="edit"><label>Start <input type="time" data-ta="' + i + '" value="' + hm24(x.a, S.spot.tz) + '"></label><label>End <input type="time" data-tb="' + i + '" value="' + hm24(x.b, S.spot.tz) + '"></label><button type="button" data-done="' + i + '">Done</button><button type="button" data-rm="' + i + '">Remove</button></div>' : '';
+    return '<li><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span></span>' +
+      '<button type="button" data-ed="' + i + '" aria-expanded="' + (EDIT === i) + '">Edit</button>' + (fl.length ? '<span class="flag">' + fl.join(' ') + '</span>' : '') + ed + '</li>';
+  }).join('');
+}
+function planText() {
+  const p = planNow(), s = S.spot;
+  return 'Sky plan for ' + s.name + ', night of ' + fmtDate(S.date) + ' (' + tzAbbr(getNight().t0 + 6 * 3600000, s.tz) + ')\n' +
+    p.map(x => { const r = rowById(x.id), k = kOfT(x.a); return fT(x.a) + ' to ' + fT(x.b) + '  ' + tName(r.tg) + (r.tg.id !== tName(r.tg) ? ' (' + r.tg.id + ')' : '') + ', ' + Math.round(r.alt[k]) + '° ' + dirName(r.az[k]) + ', LP filter ' + (advise(r.tg).lp ? 'on' : 'off'); }).join('\n');
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, Math.max(3200, m.length * 55)); }
+
+function bindPlan() {
+  $('#list').addEventListener('click', e => {
+    const add = e.target.closest('[data-add]'); if (add) { addToPlan(add.dataset.add); return; }
+    const sk = e.target.closest('[data-sky]'); if (sk) { S.sel = sk.dataset.sky; setTab('sky'); aimAt(S.sel); return; }
+    const b = e.target.closest('.rowb'); if (!b) return;
+    const id = b.parentElement.dataset.id; OPEN = OPEN === id ? null : id; S.sel = OPEN || S.sel; renderList();
+    const li = $('#list li[data-id="' + CSS.escape(id) + '"] .rowb'); if (li) li.focus({ preventScroll: true });
+  });
+  $('#moreBtn').onclick = () => { SHOW += 20; renderList(); };
+  $$('.chips button').forEach(b => b.onclick = () => { S.kind = b.dataset.kind; $$('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); SHOW = 20; renderList(); });
+  $('#q').addEventListener('input', e => { S.q = e.target.value; SHOW = 20; renderList(); });
+  $('#autoBtn').onclick = () => { if (!S.spot) { toast('Pick or scan a spot first.'); return; } if (planNow().length && !$('#autoBtn').dataset.sure) { $('#autoBtn').dataset.sure = '1'; $('#autoBtn').textContent = 'Replace my night?'; setTimeout(() => { delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; }, 4000); return; } delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; EDIT = null; autoPlan(); };
+  $('#clrBtn').onclick = () => { planSave([]); EDIT = null; renderAll(); toast('Cleared. Tap Build my night to start again.'); };
+  $('#planList').addEventListener('click', e => {
+    const t = e.target, p = planNow();
+    if (t.dataset.ed != null) { EDIT = EDIT === +t.dataset.ed ? null : +t.dataset.ed; renderPlan(); const f = $('[data-ta="' + EDIT + '"]'); if (f) f.focus(); }
+    else if (t.dataset.done != null) { const i = EDIT; EDIT = null; renderPlan(); const b = $('[data-ed="' + i + '"]'); if (b) b.focus(); }
+    else if (t.dataset.rm != null) { const r = rowById(p[+t.dataset.rm].id); p.splice(+t.dataset.rm, 1); planSave(p); EDIT = null; renderAll(); toast(tName(r.tg) + ' removed'); }
+  });
+  $('#planList').addEventListener('change', e => {
+    const t = e.target, p = planNow(), i = +(t.dataset.ta ?? t.dataset.tb); if (!p[i]) return;
+    const v = hmToMs(t.value); if (v == null) return;
+    const nt = getNight(), lo = nt.t0, hi = nt.t0 + (nt.n - 1) * nt.dt, c = clamp(v, lo, hi);
+    if (t.dataset.ta != null) p[i].a = c; else p[i].b = c;
+    if (p[i].b <= p[i].a) { toast('The end has to be after the start.'); return; }
+    const keep = p[i], fld = t.dataset.ta != null ? 'ta' : 'tb'; planSave(p); const q = planNow(); EDIT = q.findIndex(x => x.id === keep.id && x.a === keep.a); if (EDIT < 0) EDIT = null; renderPlan(); renderList(); if (EDIT != null) { const f = $('[data-' + fld + '="' + EDIT + '"]'); if (f) f.focus(); }
+    if (v !== c) toast('Times have to fall between ' + fT(lo) + ' and ' + fT(hi) + '.');
+  });
+  $('#copyBtn').onclick = () => { const txt = planText(), m = $('#copyMsg'); const ok = () => m.textContent = 'Copied'; const fb = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length); let r = false; try { r = document.execCommand('copy'); } catch (e) {} ta.remove(); m.textContent = r ? 'Copied' : 'Copy didn\'t work here'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb(); setTimeout(() => m.textContent = '', 2500); };
+  $('#minAlt').addEventListener('input', e => { S.minAlt = +e.target.value; $('#minAltV').textContent = S.minAlt + '°'; store.set('minAlt', S.minAlt); S.night = null; clearTimeout(bindPlan.h); bindPlan.h = setTimeout(renderAll, 120); });
+}
+
+/* ---------- Spot scan ----------
+   Every scan becomes one flat 360 degree strip: x is compass direction, y is altitude, 0.125 degrees a pixel,
+   from 70 degrees up down to 30 degrees below level. The skyline is traced on that strip, so the photo and
+   the skyline always line up. */
+const SW = 2880, SH = 800, SPX = 0.125, ALT_TOP = 70, ALT_BOT = -30;
+const xOfAz = az => wrap360(az) / SPX, yOfAlt = alt => (ALT_TOP - alt) / SPX, altOfY = y => ALT_TOP - y * SPX;
+
+/* ---- EXIF from JPEG: location, compass heading, lens, time ---- */
+function readExif(buf) {
+  const v = new DataView(buf), out = {};
+  if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+  let p = 2;
+  while (p + 4 < v.byteLength) {
+    const mk = v.getUint16(p), len = v.getUint16(p + 2);
+    if (mk === 0xFFE1 && v.getUint32(p + 4) === 0x45786966) { parseTiff(v, p + 10, out); break; }
+    if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+    p += 2 + len;
+  }
+  return out;
+}
+function parseTiff(v, t, out) {
+  const le = v.getUint16(t) === 0x4949, u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+  const rat = o => { const d = u32(o + 4); return d ? u32(o) / d : 0; };
+  const str = (o, n) => { let s = ''; for (let i = 0; i < n; i++) { const c = v.getUint8(t + o + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+  function ifd(o, cb) { if (!o || t + o + 2 > v.byteLength) return; const n = u16(o); for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; if (t + e + 12 > v.byteLength) return; const tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), vo = cnt * ([0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8][type] || 1) > 4 ? u32(e + 8) : e + 8; cb(tag, type, cnt, vo); } }
+  let exifP = 0, gpsP = 0;
+  ifd(u32(4), (tag, type, cnt, vo) => { if (tag === 0x8769) exifP = u32(vo); if (tag === 0x8825) gpsP = u32(vo); if (tag === 0x0110) out.model = str(vo, cnt); });
+  ifd(exifP, (tag, type, cnt, vo) => {
+    if (tag === 0x9003) out.dt = str(vo, cnt); if (tag === 0x9011) out.off = str(vo, cnt);
+    if (tag === 0xA405) out.f35 = u16(vo); if (tag === 0x920A) out.fl = rat(vo);
+  });
+  const g = {};
+  ifd(gpsP, (tag, type, cnt, vo) => {
+    if (tag === 1 || tag === 3) g[tag] = str(vo, 2);
+    if (tag === 2 || tag === 4) g[tag] = rat(vo) + rat(vo + 8) / 60 + rat(vo + 16) / 3600;
+    if (tag === 0x11) g.dir = rat(vo); if (tag === 0x10) g.dref = str(vo, 2);
+  });
+  if (g[2] != null && g[4] != null && (g[2] || g[4])) { out.lat = g[1] === 'S' ? -g[2] : g[2]; out.lon = g[3] === 'W' ? -g[4] : g[4]; }
+  if (g.dir != null) { out.dir = g.dir; out.dref = g.dref; }
+}
+function exifTime(ex, tz) {
+  const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(ex.dt || ''); if (!m) return null;
+  const [Y, Mo, D, h, mi, s] = m.slice(1).map(Number), o = /^([+-])(\d\d):(\d\d)$/.exec(ex.off || '');
+  if (o) return Date.UTC(Y, Mo - 1, D, h, mi, s) - (o[1] === '-' ? -1 : 1) * (+o[2] * 60 + +o[3]) * 60000;
+  return localToUtc(Y, Mo, D, h, mi, tz) + s * 1000;
+}
+async function videoMeta(file) { /* iPhone videos keep location and time as text in the file */
+  const out = {}, chunk = 3 << 20, parts = [file.slice(0, chunk), file.size > chunk ? file.slice(Math.max(chunk, file.size - chunk)) : null].filter(Boolean);
+  for (const b of parts) {
+    const s = new TextDecoder('latin1').decode(await b.arrayBuffer());
+    const g = /([+-]\d{1,2}\.\d{3,})([+-]\d{1,3}\.\d{3,})/.exec(s.slice(Math.max(0, s.indexOf('ISO6709') - 200)) || '') || /\u00a9xyz.{0,8}?([+-]\d{1,2}\.\d{3,})([+-]\d{1,3}\.\d{3,})/.exec(s);
+    if (g && out.lat == null) { out.lat = +g[1]; out.lon = +g[2]; }
+    const d = /(20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4})/.exec(s);
+    if (d && !out.t) { const x = d[1]; out.t = Date.parse(x.slice(0, 22) + ':' + x.slice(22)); }
+  }
+  return out;
+}
+
+/* ---- image loading, scaled down so phones keep up ---- */
+async function loadImage(file, maxLong) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) {
+    bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('decode')); im.src = URL.createObjectURL(file); });
+  }
+  const w = bmp.width, h = bmp.height, k = Math.min(1, maxLong / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  if (bmp.close) bmp.close();
+  return { w: c.width, h: c.height, data: c.getContext('2d').getImageData(0, 0, c.width, c.height).data, canvas: c };
+}
+
+/* ---- composing the strip ---- */
+function composeRect(srcs, al, scale) { /* rectilinear photos or video frames */
+  const W = Math.round(SW * scale), H = Math.round(SH * scale), px = SPX / scale, out = new ImageData(W, H);
+  const acc = new Float32Array(W * H * 4);
+  const cs = new Float32Array(H), sn = new Float32Array(H);
+  for (let y = 0; y < H; y++) { const a = (ALT_TOP - (y + 0.5) * px) * D2R; cs[y] = Math.cos(a); sn[y] = Math.sin(a); }
+  srcs.forEach((s, i) => {
+    const yaw = s.yaw + al.rot + (al.dyaw[i] || 0), pit = (s.pitch + al.tilt + (al.dpit[i] || 0)) * D2R, f = s.w / 2 / Math.tan(s.hfov / 2 * D2R), cx = s.w / 2, cy = s.h / 2;
+    const sp = Math.sin(pit), cp = Math.cos(pit), half = Math.atan(Math.hypot(s.w, s.h) / 2 / f) * R2D + 2;
+    for (let x = 0; x < W; x++) {
+      let da = wrap360((x + 0.5) * px - yaw); if (da > 180) da -= 360;
+      if (Math.abs(da) > half) continue;
+      const sa = Math.sin(da * D2R), ca = Math.cos(da * D2R);
+      for (let y = 0; y < H; y++) {
+        const lx = cs[y] * sa, ly = sn[y], lz = cs[y] * ca, w = ly * sp + lz * cp;
+        if (w <= 0.05) continue;
+        const u = cx + f * lx / w, v = cy - f * (ly * cp - lz * sp) / w;
+        if (u < 0 || v < 0 || u >= s.w || v >= s.h) continue;
+        const wt = Math.min(u, s.w - u, v, s.h - v) + 1, si = ((v | 0) * s.w + (u | 0)) * 4, o = (y * W + x) * 4;
+        acc[o] += s.data[si] * wt; acc[o + 1] += s.data[si + 1] * wt; acc[o + 2] += s.data[si + 2] * wt; acc[o + 3] += wt;
+      }
+    }
+  });
+  for (let i = 0; i < W * H; i++) { const w = acc[i * 4 + 3]; if (w > 0) { out.data[i * 4] = acc[i * 4] / w; out.data[i * 4 + 1] = acc[i * 4 + 1] / w; out.data[i * 4 + 2] = acc[i * 4 + 2] / w; out.data[i * 4 + 3] = 255; } }
+  return out;
+}
+function composePano(s, al, scale) { /* cylindrical panorama: the left edge faces al.rot, the width covers al.span degrees */
+  const W = Math.round(SW * scale), H = Math.round(SH * scale), px = SPX / scale, out = new ImageData(W, H);
+  const fpx = s.w / (al.span * D2R), cy = s.h / 2;
+  const rowOf = new Float32Array(H); for (let y = 0; y < H; y++) rowOf[y] = cy - fpx * Math.tan((ALT_TOP - (y + 0.5) * px - al.tilt) * D2R);
+  for (let x = 0; x < W; x++) {
+    const d = wrap360((x + 0.5) * px - al.rot); if (d >= al.span) continue;
+    const u = Math.min(s.w - 1, (d / al.span * s.w) | 0);
+    for (let y = 0; y < H; y++) { const v = rowOf[y]; if (v < 0 || v >= s.h) continue; const si = ((v | 0) * s.w + u) * 4, o = (y * W + x) * 4; out.data[o] = s.data[si]; out.data[o + 1] = s.data[si + 1]; out.data[o + 2] = s.data[si + 2]; out.data[o + 3] = 255; }
+  }
+  return out;
+}
+function compose(scale) { return W.mode === 'pano' ? composePano(W.pano, W.al, scale) : composeRect(W.srcs, W.al, scale); }
+
+/* ---- skyline tracing ----
+   Sky is the brighter part of each 10 degree slice (Otsu threshold on brightness). The skyline in a column is the highest
+   point where most of a 2 degree run below it is not sky. Works best in daylight or at dusk. */
+function traceSkyline(img) {
+  const { width: Wd, height: Hd, data } = img, colAlt = new Float32Array(Wd).fill(NaN), L = new Float32Array(Wd * Hd), cov = new Uint8Array(Wd * Hd);
+  for (let i = 0; i < Wd * Hd; i++) if (data[i * 4 + 3]) { cov[i] = 1; L[i] = 0.3 * data[i * 4] + 0.55 * data[i * 4 + 1] + 0.15 * data[i * 4 + 2]; }
+  const yGround = Math.min(Hd - 1, Math.round(yOfAlt(-3) * Wd / SW));
+  const win = Math.round(Wd / 36), thr = [];
+  for (let c0 = 0; c0 < Wd; c0 += win) {
+    const hist = new Float64Array(256); let n = 0;
+    for (let x = c0; x < Math.min(Wd, c0 + win); x++) for (let y = 0; y < yGround; y++) { const i = y * Wd + x; if (cov[i]) { hist[L[i] | 0]++; n++; } }
+    thr.push(n > 200 ? otsu(hist, n) : null);
+  }
+  const k = Wd / SW, cell = Math.max(1, Math.round(2 * k)), run = Math.max(2, Math.round(16 * k / cell));
+  for (let x = 0; x < Wd; x++) {
+    const wi = Math.min(thr.length - 1, Math.floor(x / win)), t = thr[wi] != null ? thr[wi] : thr.find(v => v != null);
+    if (t == null) continue;
+    let top = -1, bot = -1; for (let y = 0; y < Hd; y++) if (cov[y * Wd + x]) { if (top < 0) top = y; bot = y; }
+    if (top < 0) continue;
+    const occ = []; for (let y = top; y <= bot; y += cell) { let a = 0, m = 0; for (let yy = y; yy < Math.min(bot + 1, y + cell); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(Wd - 1, x + 1); xx++) { const i = yy * Wd + xx; if (cov[i]) { m++; if (L[i] < t) a++; } } occ.push(m ? a / m : 0); }
+    let found = -1;
+    for (let j = 0; j < occ.length; j++) { if (occ[j] < 0.5) continue; let s = 0, m = 0; for (let q = j; q < Math.min(occ.length, j + run); q++) { s += occ[q]; m++; } if (s / m >= 0.55) { found = j; break; } }
+    const yAt = found < 0 ? bot : top + found * cell;
+    colAlt[x] = Math.max(0, altOfY(yAt / k));
+    if (found === 0 && top > 0) colAlt[x] = Math.max(colAlt[x], altOfY(top / k));
+  }
+  const sm = new Float32Array(Wd).fill(NaN);
+  for (let x = 0; x < Wd; x++) { const v = []; for (let d = -2; d <= 2; d++) { const q = colAlt[(x + d + Wd) % Wd]; if (!isNaN(q)) v.push(q); } if (!isNaN(colAlt[x]) && v.length) { v.sort((a, b) => a - b); sm[x] = v[v.length >> 1]; } }
+  return sm;
+}
+function otsu(h, n) { let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i]; let sB = 0, wB = 0, best = 0, t = 128; for (let i = 0; i < 256; i++) { wB += h[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * h[i]; const mB = sB / wB, mF = (sum - sB) / wF, b = wB * wF * (mB - mF) * (mB - mF); if (b > best) { best = b; t = i; } } return t + 0.5; }
+function maskFromSkyline(line, unscan) { /* 0.5 degree bins, highest skyline in each bin */
+  const mask = new Array(MN).fill(0), scanned = new Array(MN).fill(0), per = line.length / MN;
+  for (let b = 0; b < MN; b++) { let m = -1; for (let x = Math.floor(b * per - per / 2); x < Math.ceil(b * per + per / 2); x++) { const v = line[(x + line.length) % line.length]; if (!isNaN(v) && v > m) m = v; } if (m >= 0) { mask[b] = Math.round(m * 10) / 10; scanned[b] = 1; } else mask[b] = +unscan; }
+  return { mask, scanned };
+}
+
+/* ---- video: estimate how the view slides between frames, then keep a frame every few degrees ---- */
+function grayOf(ctx, w, h) { const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = 0.3 * d[i * 4] + 0.55 * d[i * 4 + 1] + 0.15 * d[i * 4 + 2]; const e = new Float32Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; e[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]); } return e; }
+function shiftOf(a, b, w, h, mx, my, cx = 0, cy = 0, step = 1) { /* best (dx, dy) so that b(x+dx, y+dy) matches a(x, y) */
+  let best = Infinity, bx = 0, by = 0;
+  for (let dy = cy - my; dy <= cy + my; dy++) for (let dx = cx - mx; dx <= cx + mx; dx++) {
+    let s = 0, n = 0; const x0 = Math.max(1, -dx + 1), x1 = Math.min(w - 1, w - dx - 1), y0 = Math.max(1, -dy + 1), y1 = Math.min(h - 1, h - dy - 1);
+    if (x1 - x0 < w * 0.35 || y1 - y0 < h * 0.5) continue;
+    for (let y = y0; y < y1; y += step) { const r = y * w, r2 = (y + dy) * w + dx; for (let x = x0; x < x1; x += step) { s += Math.abs(a[r + x] - b[r2 + x]); n++; } }
+    s /= n; if (s < best) { best = s; bx = dx; by = dy; }
+  }
+  return { dx: bx, dy: by, err: best };
+}
+function half(g, w, h) { const w2 = w >> 1, h2 = h >> 1, o = new Float32Array(w2 * h2); for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const i = 2 * y * w + 2 * x; o[y * w2 + x] = (g[i] + g[i + 1] + g[i + w] + g[i + w + 1]) / 4; } return o; }
+function motion(a, b, w, h) { const ah = half(a, w, h), bh = half(b, w, h), c = shiftOf(ah, bh, w >> 1, h >> 1, Math.round(w / 6), Math.round(h / 10), 0, 0, 1); return shiftOf(a, b, w, h, 2, 2, c.dx * 2, c.dy * 2, 2); }
+async function videoToFrames(file, prog) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('This video format can\'t be read here. Try a panorama or photos instead.')); setTimeout(() => no(new Error('The video took too long to open.')), 20000); });
+  const dur = v.duration; if (!isFinite(dur) || dur < 2) throw new Error('The video is too short. Turn slowly for about 30 seconds.');
+  const seek = t => new Promise(ok => { const h = () => { v.removeEventListener('seeked', h); ok(); }; v.addEventListener('seeked', h); v.currentTime = Math.min(dur - 0.05, t); });
+  const vw = v.videoWidth, vh = v.videoHeight, sw = 192, sh = Math.round(192 * vh / vw), sc = document.createElement('canvas'); sc.width = sw; sc.height = sh; const sx = sc.getContext('2d', { willReadFrequently: true });
+  const n = Math.min(160, Math.max(30, Math.round(dur * 5))), times = [], g = [];
+  for (let i = 0; i < n; i++) { const t = i * (dur - 0.1) / (n - 1); await seek(t); sx.drawImage(v, 0, 0, sw, sh); times.push(t); g.push(grayOf(sx, sw, sh)); prog(0.6 * i / n); }
+  const X = [0], Y = [0], E = [];
+  for (let i = 1; i < n; i++) { const m = motion(g[i - 1], g[i], sw, sh); X.push(X[i - 1] + m.dx); Y.push(Y[i - 1] + m.dy); E.push(m.err); if (i % 8 === 0) { prog(0.6 + 0.2 * i / n); await new Promise(r => setTimeout(r, 0)); } }
+  const travel = Math.abs(X[n - 1]), dirSign = X[n - 1] >= 0 ? 1 : -1, medE = E.slice().sort((a, b) => a - b)[E.length >> 1] || 1;
+  const portrait = vh > vw; let hfov = portrait ? 37 : 63, loop = false;
+  if (travel > sw * 2.5) { /* look for the frame that shows the start again */
+    let best = null;
+    for (let i = Math.floor(n * 0.55); i < n; i++) { const m = shiftOf(g[0], g[i], sw, sh, Math.round(sw / 4), Math.round(sh / 10), 0, 0, 2); if (!best || m.err < best.err) best = { i, ...m }; }
+    if (best && best.err < medE * 1.6) { const p360 = Math.abs(X[best.i] - best.dx); const h = 360 * sw / p360; if (h > 25 && h < 115) { hfov = h; loop = true; } }
+  }
+  const degPx = hfov / sw, span = Math.min(360 + hfov, travel * degPx + hfov);
+  const step = hfov / 3.2, keep = []; let lastDeg = -1e9;
+  for (let i = 0; i < n; i++) { const deg = X[i] * dirSign * degPx; if (deg - lastDeg >= step || i === n - 1) { keep.push(i); lastDeg = deg; } }
+  const mw = portrait ? 720 : 1024, mh = Math.round(mw * vh / vw), mc = document.createElement('canvas'); mc.width = mw; mc.height = mh; const mx = mc.getContext('2d', { willReadFrequently: true }), frames = [];
+  for (let j = 0; j < keep.length; j++) {
+    const i = keep[j]; await seek(times[i]); mx.drawImage(v, 0, 0, mw, mh);
+    frames.push({ w: mw, h: mh, data: mx.getImageData(0, 0, mw, mh).data, yaw: -X[i] * degPx, pitch: Y[i] * degPx, hfov });
+    prog(0.8 + 0.2 * j / keep.length);
+  }
+  URL.revokeObjectURL(v.src);
+  return { frames, loop, hfov, span };
+}
+
+/* ---- the scan wizard ---- */
+let W = null;
+function newWizard() { W = { step: 1, mode: null, srcs: [], pano: null, al: { rot: 0, tilt: 0, span: 360, dyaw: [], dpit: [] }, sel: -1, lat: null, lon: null, tz: null, time: null, line: null, undo: [], tool: 'draw', run: 0, preview: null, full: null, fromExif: false, headingSet: false }; }
+function showWizard(on) {
+  $('#spotHome').hidden = on; $('#wiz').hidden = !on;
+  if (on) { $('#wLoc').value = ''; $('#wName').value = ''; $('#unscan').value = '0'; capMsg(''); setBusy(false); gotoStep(1); }
+  else { W.run = (W.run || 0) + 1; setBusy(false); }
+}
+function setBusy(b) { $$('.choices input').forEach(i => i.disabled = b); $$('.choices .choice').forEach(c => c.classList.toggle('off', b)); }
+function gotoStep(s) {
+  W.step = s; $$('.wstep').forEach(e => e.hidden = +e.dataset.s !== s);
+  $$('.steps li').forEach(e => { e.classList.toggle('on', +e.dataset.s === s); e.classList.toggle('done', +e.dataset.s < s); });
+  if (s === 2) fillLoc();
+  if (s === 3) { $('#spanGrp').hidden = W.mode !== 'pano' && W.mode !== 'video'; $('#photoGrp').hidden = W.mode !== 'photos'; renderAlign(true); }
+  if (s === 4) { setTool(W.tool, true); startSkyline(); }
+  const h = $('.wstep[data-s="' + s + '"] h2'); if (h) { h.tabIndex = -1; h.focus(); }
+}
+function capMsg(t, bad) { const m = $('#capMsg'); m.textContent = t || ''; m.className = 'msg' + (bad ? ' bad' : ''); }
+async function takeFiles(mode, files) {
+  if (!files || !files.length) return;
+  const run = (W && W.run || 0) + 1; newWizard(); W.run = run; W.mode = mode; setBusy(true); capMsg('Reading your ' + (mode === 'video' ? 'video' : mode === 'pano' ? 'panorama' : 'photos') + '…'); const pr = $('#capProg'); pr.hidden = false; pr.value = 0;
+  try {
+    if (mode === 'video') {
+      const meta = await videoMeta(files[0]); if (meta.lat != null) { W.lat = meta.lat; W.lon = meta.lon; W.fromExif = true; }
+      W.time = meta.t || null;
+      const r = await videoToFrames(files[0], p => pr.value = p);
+      W.srcs = r.frames; W.al.span = Math.round(r.span); W.vloop = r.loop; W.vh = r.hfov;
+      capMsg(r.loop ? 'Stitched ' + r.frames.length + ' frames and found where your turn came back to the start.' : 'Stitched ' + r.frames.length + ' frames. You can adjust the width on the next steps.');
+    } else {
+      const list = Array.from(files).slice(0, 16); W.dropped = files.length - list.length;
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i], ex = /jpe?g/i.test(f.type) || /\.jpe?g$/i.test(f.name) ? readExif(await f.slice(0, 256 * 1024).arrayBuffer()) : {};
+        let im; try { im = await loadImage(f, mode === 'pano' ? 5200 : 1600); } catch (e) { throw new Error('This photo format can\'t be read here. On iPhone, set Settings > Camera > Formats to Most Compatible, or share it as a JPEG.'); }
+        if (ex.lat != null && W.lat == null) { W.lat = ex.lat; W.lon = ex.lon; W.fromExif = true; }
+        if (W.time == null && ex.dt) W.time = { ex };
+        if (mode === 'pano') {
+          if (im.w < im.h * 1.6) throw new Error('That looks like a normal photo, not a panorama. Use Several photos for it instead.');
+          const f35 = ex.f35 || 26, fpx = im.h * f35 / 36;
+          W.pano = im; W.al.span = clamp(Math.round(im.w / fpx * R2D), 60, 360); W.al.rot = ex.dir != null ? wrap360(ex.dir - W.al.span / 2) : 0; W.headingSet = ex.dir != null;
+        } else {
+          const land = im.w >= im.h, f35 = ex.f35 || 26, hfov = 2 * Math.atan((land ? 18 : 12) / f35) * R2D;
+          W.srcs.push({ w: im.w, h: im.h, data: im.data, yaw: ex.dir != null ? ex.dir : null, pitch: 0, hfov, canvas: im.canvas });
+        }
+        pr.value = (i + 1) / list.length;
+      }
+      if (mode === 'photos') {
+        const known = W.srcs.filter(s => s.yaw != null).length; W.headingSet = known > 0;
+        let last = W.srcs[0].yaw != null ? W.srcs[0].yaw : 0;
+        const step = W.srcs.reduce((t, s) => t + s.hfov * 0.7, 0) > 360 ? 360 / W.srcs.length : null;
+        W.srcs.forEach((s, i) => { if (s.yaw == null) s.yaw = i === 0 ? 0 : last + (step || W.srcs[i - 1].hfov * 0.7); last = s.yaw; });
+        capMsg('Read ' + W.srcs.length + ' photo' + (W.srcs.length > 1 ? 's' : '') + (known ? ', and ' + known + ' had a compass direction saved.' : '.') + (W.dropped > 0 ? ' Used the first 16 of ' + (16 + W.dropped) + '.' : ''));
+      } else capMsg('Read your panorama' + (W.headingSet ? ' and its compass direction.' : '.'));
+    }
+    if (W.run !== run || $('#wiz').hidden) return;
+    pr.hidden = true; setBusy(false); gotoStep(2);
+  } catch (e) { if (W.run !== run) return; pr.hidden = true; setBusy(false); capMsg(e.message || 'Something went wrong reading that file.', true); }
+}
+function fillLoc() {
+  const sel = $('#wTz'); if (!sel.options.length) sel.innerHTML = tzList().map(z => '<option>' + esc(z) + '</option>').join('');
+  if (W.lat != null) { $('#wLoc').value = W.lat.toFixed(5) + ', ' + W.lon.toFixed(5); W.tz = W.tz || guessTz(W.lon, W.lat); }
+  $('#locFound').hidden = !W.fromExif; $('#locFound').textContent = 'Found the location saved in your ' + (W.mode === 'video' ? 'video' : 'photo') + '. Check it looks right.';
+  if (!W.tz) W.tz = S.spot ? S.spot.tz : guessTz(0, null);
+  sel.value = W.tz; $('#locMsg').textContent = '';
+}
+function readLoc() {
+  const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg');
+  if (!v) { m.textContent = 'Paste your coordinates so the sky lines up with where you are.'; m.className = 'msg bad'; return false; }
+  if (!p || p.error) { m.textContent = p && p.error ? p.error : 'That doesn\'t look like coordinates or a grid. Try 51.4779, -0.0015.'; m.className = 'msg bad'; return false; }
+  const moved = W.lat == null || Math.abs(p.lat - W.lat) > 0.5 || Math.abs(p.lon - W.lon) > 0.5;
+  W.lat = p.lat; W.lon = p.lon; if (moved && !W.tzTouched) { W.tz = guessTz(p.lon, p.lat); $('#wTz').value = W.tz; }
+  W.tz = $('#wTz').value || W.tz; W.name = $('#wName').value.trim() || 'New spot';
+  if (W.time && W.time.ex) W.time = exifTime(W.time.ex, W.tz);
+  return true;
+}
+
+/* step 3: line it up */
+function edScale(cv, h) { const k = h / SH; cv.style.height = h + 'px'; cv.style.width = Math.round(SW * k) + 'px'; const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(SW * k * dpr); cv.height = Math.round(h * dpr); return { k, dpr }; }
+function sunMoonAt() { if (!W.time) return null; const j = C.jd(W.time), s = C.sunEq(j), sa = C.altAz(s.ra, s.dec, W.lat, W.lon, j), m = C.moonPos(j, W.lat, W.lon); return { sun: sa, moon: m }; }
+function drawBase(cv, img, opt) {
+  const { k, dpr } = edScale(cv, opt.h), g = cv.getContext('2d'), cw = cv.width, ch = cv.height, s = k * dpr;
+  g.fillStyle = '#05070b'; g.fillRect(0, 0, cw, ch);
+  const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(tmp, 0, 0, cw, ch);
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1; g.font = Math.round(12 * dpr) + 'px Manrope,system-ui,sans-serif'; g.fillStyle = '#e8eef8'; g.textAlign = 'center';
+  for (let a = 0; a < 360; a += 10) { const x = xOfAz(a) * s; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, (a % 45 === 0 ? 18 : 8) * dpr); g.stroke(); if (a % 45 === 0) { g.fillStyle = '#05070bcc'; g.fillRect(x - 16 * dpr, 20 * dpr, 32 * dpr, 16 * dpr); g.fillStyle = '#e8eef8'; g.fillText(DIRS[a / 22.5], x, 32 * dpr); } }
+  g.setLineDash([6 * dpr, 6 * dpr]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(0, yOfAlt(0) * s); g.lineTo(cw, yOfAlt(0) * s); g.stroke(); g.setLineDash([]);
+  g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText('level', 4 * dpr, yOfAlt(0) * s - 4 * dpr);
+  return { g, s, dpr };
+}
+let alignTimer = 0;
+function renderAlign(full) {
+  clearTimeout(alignTimer);
+  const go = () => {
+    W.preview = compose(full ? 0.5 : 0.25);
+    const { g, s, dpr } = drawBase($('#ed'), W.preview, { h: 300 }), sm = sunMoonAt();
+    const mark = (o, col, lbl) => { if (!o || o.alt < -10 || o.alt > ALT_TOP) return; const x = xOfAz(o.az) * s, y = yOfAlt(o.alt) * s; g.strokeStyle = col; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(x, y, 14 * dpr, 0, 7); g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.fillText(lbl, x, y - 20 * dpr); };
+    if (sm) { mark(sm.sun, '#ffd27a', 'Sun was here'); if (sm.moon.illum > 0.05) mark(sm.moon, '#efe1ae', 'Moon was here'); }
+    if (W.mode === 'photos' && W.sel >= 0) { const sr = W.srcs[W.sel], yaw = sr.yaw + W.al.rot + (W.al.dyaw[W.sel] || 0); g.strokeStyle = '#9cc2ff'; g.lineWidth = 2 * dpr; const x0 = xOfAz(yaw - sr.hfov / 2) * s, x1 = xOfAz(yaw + sr.hfov / 2) * s; g.strokeRect(x0, 40 * dpr, (x1 > x0 ? x1 - x0 : x1 + SW * s - x0), (300 - 50) * dpr); }
+    if (W.tap != null) { const x = xOfAz(W.tap) * s; g.strokeStyle = '#9cc2ff'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 300 * dpr); g.stroke(); }
+    const hint = [];
+    if (W.headingSet) hint.push('Your ' + (W.mode === 'pano' ? 'panorama' : 'photos') + ' saved a compass direction, so this should already face the right way.');
+    else hint.push('Tap something you know the direction of, like a road running north, then pick its direction. Or use Turn.');
+    if (sm && sm.sun.alt > -2) hint.push('If the sun is in the shot, turn and tilt until it sits in the ring.');
+    hint.push('Use Tilt so the dashed line sits on the real horizon, about where distant ground meets the sky.');
+    $('#alignHint').textContent = hint.join(' ');
+    $('#spanV').textContent = Math.round(W.al.span) + '°';
+    $('#phV').textContent = W.sel < 0 ? 'All' : (W.sel + 1) + ' of ' + W.srcs.length;
+  };
+  if (full) go(); else { alignTimer = setTimeout(go, 30); }
+}
+function alignEdit(kind, d) {
+  if (kind === 'turn') { if (W.mode === 'photos' && W.sel >= 0) W.al.dyaw[W.sel] = (W.al.dyaw[W.sel] || 0) + d; else W.al.rot = wrap360(W.al.rot + d); }
+  if (kind === 'tilt') { if (W.mode === 'photos' && W.sel >= 0) W.al.dpit[W.sel] = (W.al.dpit[W.sel] || 0) + d * 0.5; else W.al.tilt += d * 0.5; }
+  if (kind === 'span') { const old = W.al.span, nw = clamp(old + d, 40, 400); if (W.mode === 'pano') W.al.span = Math.min(360, nw); else { const f = nw / old; W.srcs.forEach(s => { s.yaw *= f; s.hfov *= f; }); W.al.span = nw; } }
+  W.line = null; renderAlign(false);
+}
+
+/* step 4: skyline */
+function startSkyline() {
+  $('#saveMsg').textContent = 'Finding the skyline…';
+  setTimeout(() => {
+    W.full = compose(1); if (!W.line) W.line = traceSkyline(W.full); W.undo = []; drawSkyline();
+    const cov = W.line.filter(v => !isNaN(v)).length / W.line.length;
+    $('#saveMsg').textContent = cov < 0.97 ? 'Your scan covers about ' + Math.round(cov * 360) + '° of the circle. Choose below how to treat the rest.' : '';
+  }, 30);
+}
+function drawSkyline() {
+  const { g, s, dpr } = drawBase($('#ed2'), W.full, { h: 300 }), L = W.line;
+  g.fillStyle = 'rgba(120,80,140,.38)'; g.beginPath(); let on = false;
+  for (let x = 0; x <= SW; x++) { const v = L[x % SW]; if (isNaN(v)) { if (on) { g.lineTo((x - 1) * s, yOfAlt(-30) * s); g.closePath(); g.fill(); g.beginPath(); on = false; } continue; } const px = x * s, py = yOfAlt(v) * s; if (!on) { g.moveTo(px, yOfAlt(-30) * s); on = true; } g.lineTo(px, py); }
+  if (on) { g.lineTo(SW * s, yOfAlt(-30) * s); g.closePath(); g.fill(); }
+  g.strokeStyle = '#ffd27a'; g.lineWidth = 2.5 * dpr; g.beginPath(); on = false;
+  for (let x = 0; x < SW; x++) { const v = L[x]; if (isNaN(v)) { on = false; continue; } const px = x * s, py = yOfAlt(v) * s; if (on) g.lineTo(px, py); else { g.moveTo(px, py); on = true; } }
+  g.stroke();
+  const un = +$('#unscan').value; g.fillStyle = 'rgba(255,255,255,.06)';
+  for (let x = 0; x < SW; x++) if (isNaN(L[x])) g.fillRect(x * s, yOfAlt(un) * s, s + 0.5, (yOfAlt(-30) - yOfAlt(un)) * s);
+}
+function bindDraw() {
+  const cv = $('#ed2'); let last = null;
+  const pos = e => { const r = cv.getBoundingClientRect(), k = SH / r.height; return { x: clamp(Math.round((e.clientX - r.left) * k), 0, SW - 1), alt: clamp(altOfY((e.clientY - r.top) * k), 0, ALT_TOP) }; };
+  const paint = p => {
+    const a = last || p, x0 = Math.min(a.x, p.x), x1 = Math.max(a.x, p.x);
+    for (let x = x0; x <= x1; x++) { const t = x1 === x0 ? 1 : (x - a.x) / (p.x - a.x); const alt = W.tool === 'open' ? 0 : a.alt + (p.alt - a.alt) * t; for (let d = -2; d <= 2; d++) W.line[(x + d + SW) % SW] = alt; }
+    last = p; drawSkyline();
+  };
+  cv.addEventListener('pointerdown', e => { if (W.tool === 'scroll' || !W.line) return; W.undo.push(W.line.slice()); if (W.undo.length > 30) W.undo.shift(); cv.setPointerCapture(e.pointerId); last = null; paint(pos(e)); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (last && cv.hasPointerCapture(e.pointerId)) paint(pos(e)); });
+  const end = () => { last = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+}
+function setTool(t, keep) { W.tool = keep || W.tool !== t ? t : 'scroll'; $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === W.tool)); $('#ed2').style.touchAction = W.tool === 'scroll' ? 'pan-x' : 'none'; $('#ed2').style.cursor = W.tool === 'scroll' ? 'grab' : 'crosshair'; }
+
+/* ---- saving and loading spots ---- */
+const IDB = {
+  db: null,
+  open() { if (this.db) return Promise.resolve(this.db); return new Promise((ok, no) => { let r; try { r = indexedDB.open('smp3', 1); } catch (e) { no(e); return; } r.onupgradeneeded = () => r.result.createObjectStore('spots', { keyPath: 'id' }); r.onsuccess = () => { this.db = r.result; ok(this.db); }; r.onerror = () => no(r.error); }); },
+  async all() { const db = await this.open(); return new Promise((ok, no) => { const q = db.transaction('spots').objectStore('spots').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => no(q.error); }); },
+  async put(v) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('spots', 'readwrite'); t.objectStore('spots').put(v); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
+  async del(id) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('spots', 'readwrite'); t.objectStore('spots').delete(id); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+};
+async function saveSpot() {
+  const btn = $('#wSave'); btn.disabled = true; $('#saveMsg').textContent = 'Saving…';
+  try {
+    const { mask, scanned } = maskFromSkyline(W.line, $('#unscan').value);
+    const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d'); g.putImageData(W.full, 0, 0);
+    const cov = []; for (let x = 0; x < SW; x += 2) { let t = -1, b = -1; for (let y = 0; y < SH; y += 2) if (W.full.data[(y * SW + x) * 4 + 3]) { if (t < 0) t = y; b = y; } cov.push(t, b); }
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+    const rec = { id: W.editId || 's' + Date.now().toString(36), name: W.name, lat: W.lat, lon: W.lon, tz: W.tz, mask, scanned, cov, strip: blob, line: Array.from(W.line, v => isNaN(v) ? null : Math.round(v * 10) / 10), unscan: +$('#unscan').value, made: Date.now(), how: W.mode };
+    await IDB.put(rec);
+    await refreshSpots(); showWizard(false); useSpot(rec.id); setTab('plan'); toast(rec.name + ' saved');
+  } catch (e) { $('#saveMsg').textContent = 'Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + '). Private browsing can block saving.'; $('#saveMsg').className = 'msg bad'; }
+  btn.disabled = false;
+}
+
+function bindScan() {
+  $('#newSpot').onclick = () => { newWizard(); showWizard(true); };
+  $('#wCancel').onclick = () => showWizard(false);
+  $('#inPano').onchange = e => { takeFiles('pano', e.target.files); e.target.value = ''; };
+  $('#inPhotos').onchange = e => { takeFiles('photos', e.target.files); e.target.value = ''; };
+  $('#inVideo').onchange = e => { takeFiles('video', e.target.files); e.target.value = ''; };
+  $$('[data-go]').forEach(b => b.onclick = () => gotoStep(+b.dataset.go));
+  $('#wTz').onchange = () => { W.tz = $('#wTz').value; W.tzTouched = true; };
+  $('#wLocNext').onclick = () => { if (readLoc()) gotoStep(3); };
+  $$('[data-turn]').forEach(b => b.onclick = () => alignEdit('turn', +b.dataset.turn));
+  $$('[data-tilt]').forEach(b => b.onclick = () => alignEdit('tilt', +b.dataset.tilt));
+  $$('[data-span]').forEach(b => b.onclick = () => alignEdit('span', +b.dataset.span));
+  $('#phPrev').onclick = () => { W.sel = W.sel <= -1 ? W.srcs.length - 1 : W.sel - 1; renderAlign(false); };
+  $('#phNext').onclick = () => { W.sel = W.sel >= W.srcs.length - 1 ? -1 : W.sel + 1; renderAlign(false); };
+  const dirs = $('#tapDir .dirs'); dirs.innerHTML = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].map((d, i) => '<button type="button" data-d="' + i * 45 + '">' + d + '</button>').join('') + '<button type="button" data-d="x">Cancel</button>';
+  dirs.onclick = e => { const d = e.target.dataset.d; if (d == null) return; if (d !== 'x') { W.al.rot = wrap360(W.al.rot + (+d - W.tap)); W.headingSet = true; W.line = null; } W.tap = null; $('#tapDir').hidden = true; renderAlign(true); };
+  $('#ed').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); W.tap = wrap360((e.clientX - r.left) * SH / r.height * SPX); $('#tapDir').hidden = false; renderAlign(true); $('#tapDir button').focus(); });
+  $('#wAlignNext').onclick = () => {
+    if (!W.headingSet && !W.warned) { W.warned = true; toast('No compass direction yet, so the left edge counts as north and your times would be off. Tap the photo to set a direction, or tap Next again to keep it.'); return; }
+    gotoStep(4);
+  };
+  $$('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $('#reTrace').onclick = () => { W.undo.push(W.line.slice()); W.line = traceSkyline(W.full); drawSkyline(); };
+  $('#undoBtn').onclick = () => { if (W.undo.length) { W.line = W.undo.pop(); drawSkyline(); } };
+  $('#unscan').onchange = drawSkyline;
+  $('#wSave').onclick = saveSpot;
+  bindDraw();
+}
+
+/* ---------- Sky tab: your scan wrapped around you, with the real sky above it ----------
+   Directions: north is -z, east is +x, up is +y. The scan strip is laid on a sphere using the same compass and altitude
+   numbers it was traced with, so the photo, the skyline and the stars always line up. */
+const SKY = { ok: false, R: null, scene: null, cam: null, yaw: 180, pitch: 20, fov: 70, dirty: true, groundKey: null, labels: [], raf: 0, stars: null, flatImg: null };
+const dirV = (alt, az, r) => { const a = alt * D2R, z = az * D2R, c = Math.cos(a); return [r * c * Math.sin(z), r * Math.sin(a), -r * c * Math.cos(z)]; };
+const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+function skyTone(sunAlt) { /* 0 night, 1 day */ return clamp((sunAlt + 15) / 15, 0, 1); }
+const isRed = () => document.documentElement.classList.contains('red');
+
+/* ground texture: the scan photo below the skyline, see-through above it; a plain silhouette where nothing was scanned */
+const GROUND = {};
+async function groundCanvas(spot) {
+  if (GROUND[spot.id]) return GROUND[spot.id];
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d', { willReadFrequently: true });
+  let photo = null;
+  if (spot.strip) { try { const bmp = await createImageBitmap(spot.strip); g.drawImage(bmp, 0, 0, SW, SH); photo = g.getImageData(0, 0, SW, SH); if (bmp.close) bmp.close(); } catch (e) { photo = null; } }
+  const out = g.createImageData(SW, SH), d = out.data, line = spot.line, cov = spot.cov;
+  for (let x = 0; x < SW; x++) {
+    const az = x * SPX, mk = Math.max(0, spot.mask[Math.round(az / MSTEP) % MN]);
+    const L = line && line[x] != null ? line[x] : null, ci = (x >> 1) * 2;
+    const cTop = cov ? cov[ci] : 0, cBot = cov ? cov[ci + 1] : -1;
+    for (let y = 0; y < SH; y++) {
+      const alt = altOfY(y + 0.5), o = (y * SW + x) * 4;
+      if (photo && L != null && y >= cTop && y <= cBot) {
+        const a = alt > L + 0.5 ? 0 : alt > L - 0.25 ? (L + 0.5 - alt) / 0.75 : 1;
+        d[o] = photo.data[o]; d[o + 1] = photo.data[o + 1]; d[o + 2] = photo.data[o + 2]; d[o + 3] = Math.round(a * 255);
+      } else {
+        const top = L != null ? L : mk; if (alt > top) continue;
+        const sh = clamp((top - alt) / 25, 0, 1);
+        d[o] = 14 - sh * 6; d[o + 1] = 18 - sh * 7; d[o + 2] = 22 - sh * 8; d[o + 3] = 255;
+      }
+    }
+  }
+  g.putImageData(out, 0, 0);
+  GROUND[spot.id] = c; return c;
+}
+
+function initSky() {
+  if (SKY.tried) return SKY.ok; SKY.tried = true;
+  try {
+    if (!window.THREE) throw new Error('no three');
+    const cv = $('#gl'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    SKY.R = R; SKY.scene = new THREE.Scene(); SKY.cam = new THREE.PerspectiveCamera(SKY.fov, 1, 0.1, 1000); SKY.cam.rotation.order = 'YXZ';
+    buildStatic(); bindLook(); SKY.ok = true;
+    new ResizeObserver(() => { SKY.dirty = true; }).observe($('#stage'));
+  } catch (e) { SKY.ok = false; $('#glFail').hidden = false; $('#gl').hidden = true; $('#flat').hidden = false; $('.zoom').hidden = true; $('#cross').hidden = true; }
+  return SKY.ok;
+}
+function lineMat(color, opacity, top) { return new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: !top, depthWrite: false }); }
+function buildStatic() {
+  const sc = SKY.scene;
+  /* stars: round soft points, size by brightness */
+  const st = window.STARS, n = st.s.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const m = st.s[i * 4 + 2], bv = st.s[i * 4 + 3];
+    size[i] = clamp(6.2 - m * 0.95, 1.4, 6.5);
+    const t = clamp((bv + 0.3) / 2, 0, 1); col[i * 3] = lerp(0.75, 1, t); col[i * 3 + 1] = lerp(0.85, 0.82, t); col[i * 3 + 2] = lerp(1, 0.62, t);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 3)); sg.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const sm = new THREE.ShaderMaterial({
+    uniforms: { scale: { value: 1 }, bright: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float size;attribute vec3 color;varying vec3 vC;uniform float scale;void main(){vC=color;gl_PointSize=size*scale;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader: 'varying vec3 vC;uniform float bright;uniform vec3 tint;void main(){float d=length(gl_PointCoord-vec2(.5));float a=smoothstep(.5,.08,d)*bright;if(a<.01)discard;gl_FragColor=vec4(vC*tint,a);}'
+  });
+  SKY.stars = new THREE.Points(sg, sm); SKY.stars.frustumCulled = false; sc.add(SKY.stars);
+  let segs = 0; st.lines.forEach(l => segs += l.length / 2 - 1);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 6), 3));
+  SKY.cl = new THREE.LineSegments(lg, lineMat(0x9cc2ff, 0.16)); SKY.cl.frustumCulled = false; sc.add(SKY.cl);
+  /* ground strip on a sphere, plus a dark floor below 30 degrees down */
+  const gc = 181, gr = 51, gp = new Float32Array(gc * gr * 3), uv = new Float32Array(gc * gr * 2), idx = [];
+  for (let j = 0; j < gr; j++) for (let i = 0; i < gc; i++) { const az = i * 2, alt = ALT_BOT + j * 2, p = dirV(alt, az, 90), o = j * gc + i; gp.set(p, o * 3); uv[o * 2] = i / (gc - 1); uv[o * 2 + 1] = j / (gr - 1); }
+  for (let j = 0; j < gr - 1; j++) for (let i = 0; i < gc - 1; i++) { const a = j * gc + i, b = a + 1, c = a + gc, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); gg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); gg.setIndex(idx);
+  SKY.gmat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  SKY.ground = new THREE.Mesh(gg, SKY.gmat); SKY.ground.renderOrder = 2; SKY.ground.frustumCulled = false; sc.add(SKY.ground);
+  const fl = new THREE.Mesh(new THREE.SphereGeometry(89, 48, 12, 0, Math.PI * 2, Math.PI * (120 / 180), Math.PI * (60 / 180)), new THREE.MeshBasicMaterial({ color: 0x07090c, side: THREE.DoubleSide }));
+  fl.renderOrder = 1; sc.add(fl); SKY.floor = fl;
+  /* level line and the lowest useful altitude */
+  const ring = (alt, color, op) => { const p = []; for (let a = 0; a <= 360; a += 2) p.push(...dirV(alt, a, 88)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); const l = new THREE.Line(g, lineMat(color, op, true)); l.renderOrder = 3; sc.add(l); return l; };
+  SKY.minRing = ring(20, 0x9cc2ff, 0.28);
+  /* skyline edge, target path, moon */
+  SKY.edge = new THREE.Line(new THREE.BufferGeometry(), lineMat(0xffab85, 0.75, false)); SKY.edge.renderOrder = 3; sc.add(SKY.edge);
+  SKY.path = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false })); SKY.path.renderOrder = 4; SKY.path.frustumCulled = false; sc.add(SKY.path);
+  SKY.moon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xefe1ae })); SKY.moon.renderOrder = 1; sc.add(SKY.moon);
+  SKY.sun = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd27a })); sc.add(SKY.sun);
+  SKY.dot = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, depthTest: false, transparent: true })); SKY.dot.renderOrder = 5; sc.add(SKY.dot);
+}
+
+/* everything that depends on the spot or the night */
+async function skySpot() {
+  const s = S.spot; if (!s) return;
+  const key = s.id + ':' + (s.made || 0);
+  if (SKY.groundKey !== key) {
+    SKY.groundKey = key; const gc = await groundCanvas(s); if (SKY.groundKey !== key) return;
+    SKY.flatImg = gc;
+    if (SKY.ok) { if (SKY.gtex) SKY.gtex.dispose(); const t = new THREE.CanvasTexture(gc); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; SKY.gtex = t; SKY.gmat.map = t; SKY.gmat.needsUpdate = true;
+      const p = []; for (let b = 0; b <= MN; b++) { const az = b * MSTEP; p.push(...dirV(Math.max(0, s.mask[b % MN]) + 0.05, az, 89.5)); }
+      SKY.edge.geometry.dispose(); SKY.edge.geometry = new THREE.BufferGeometry(); SKY.edge.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); }
+  }
+  SKY.starsPr = null; SKY.dirty = true;
+}
+function starPrecessed() {
+  if (SKY.starsPr && SKY.starsPr.yrs === getNight().yrs) return SKY.starsPr;
+  const st = window.STARS, yrs = getNight().yrs, n = st.s.length / 4, sp = new Float32Array(n * 2), lines = [];
+  for (let i = 0; i < n; i++) { const p = C.precess(st.s[i * 4], st.s[i * 4 + 1], yrs); sp[i * 2] = p[0]; sp[i * 2 + 1] = p[1]; }
+  st.lines.forEach(l => { const o = []; for (let i = 0; i < l.length; i += 2) o.push(...C.precess(l[i], l[i + 1], yrs)); lines.push(o); });
+  return SKY.starsPr = { yrs, sp, lines };
+}
+function skyTime() { /* move stars, moon, sun and the target to the chosen time */
+  if (!SKY.ok || !S.spot) return;
+  const nt = getNight(), k = S.k, t = tOfK(k), j = C.jd(t), s = S.spot, pr = starPrecessed(), sunA = nt.sun[k], tone = skyTone(sunA), red = isRed();
+  const pos = SKY.stars.geometry.attributes.position.array, n = pr.sp.length / 2;
+  for (let i = 0; i < n; i++) { const a = C.altAz(pr.sp[i * 2], pr.sp[i * 2 + 1], s.lat, s.lon, j); const p = a.alt > -2 ? dirV(a.alt, a.az, 100) : [0, -200, 0]; pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2]; }
+  SKY.stars.geometry.attributes.position.needsUpdate = true;
+  const lp = SKY.cl.geometry.attributes.position.array; let o = 0;
+  pr.lines.forEach(l => { let prev = null; for (let i = 0; i < l.length; i += 2) { const a = C.altAz(l[i], l[i + 1], s.lat, s.lon, j), p = dirV(a.alt, a.az, 100); if (prev) { lp.set(prev, o); lp.set(p, o + 3); o += 6; } prev = p; } });
+  SKY.cl.geometry.attributes.position.needsUpdate = true;
+  SKY.stars.material.uniforms.bright.value = 1 - tone * 0.97;
+  SKY.stars.material.uniforms.tint.value.set(1, red ? 0 : 1, red ? 0 : 1);
+  SKY.cl.material.opacity = 0.16 * (1 - tone); SKY.cl.material.color.set(red ? 0xff5a44 : 0x9cc2ff);
+  const bg = tone > 0.6 ? [lerp(0.11, 0.23, (tone - 0.6) / 0.4), lerp(0.18, 0.37, (tone - 0.6) / 0.4), lerp(0.3, 0.56, (tone - 0.6) / 0.4)] : [lerp(0.02, 0.11, tone / 0.6), lerp(0.027, 0.18, tone / 0.6), lerp(0.043, 0.3, tone / 0.6)];
+  SKY.scene.background = red ? new THREE.Color(bg[2] * 0.6, bg[0] * 0.1, bg[0] * 0.08) : new THREE.Color(bg[0], bg[1], bg[2]);
+  const gb = lerp(0.42, 1, tone); SKY.gmat.color.setRGB(gb, red ? 0 : gb, red ? 0 : gb);
+  SKY.floor.material.color.set(red ? 0x070000 : 0x07090c);
+  SKY.minRing.geometry.dispose(); { const p = []; for (let a = 0; a <= 360; a += 2) p.push(...dirV(S.minAlt, a, 88)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); SKY.minRing.geometry = g; }
+  SKY.minRing.material.color.set(red ? 0xff5a44 : 0x9cc2ff); SKY.edge.material.color.set(red ? 0xff6e58 : 0xffab85);
+  const m = nt.moon[k]; SKY.moon.visible = m.alt > -1; SKY.moon.position.set(...dirV(m.alt, m.az, 95)); SKY.moon.material.color.set(red ? 0xff7a62 : 0xefe1ae);
+  const su = C.altAz(C.sunEq(j).ra, C.sunEq(j).dec, s.lat, s.lon, j); SKY.sun.visible = su.alt > -1; SKY.sun.position.set(...dirV(su.alt, su.az, 95)); SKY.sun.material.color.set(red ? 0xff6e58 : 0xffd27a);
+  /* target path through the night window, colored by state */
+  const r = S.sel && rowById(S.sel); SKY.dot.visible = false;
+  if (r) {
+    const w = win(), p = [], c = [], path = red ? [1, 0, 0] : [1, 0.82, 0.48], blk = red ? [0.42, 0, 0] : [0.62, 0.52, 0.7], tw = red ? [0.7, 0, 0] : [0.6, 0.75, 0.9], hi = red ? [0.85, 0, 0] : [0.45, 0.85, 0.55];
+    for (let q = w[0]; q < w[1]; q++) { if (r.alt[q] < -1 && r.alt[q + 1] < -1) continue; const col = r.st[q] === 2 ? (lightOf(q) === 2 ? path : tw) : r.st[q] === 3 ? hi : blk; p.push(...dirV(r.alt[q], r.az[q], 92), ...dirV(r.alt[q + 1], r.az[q + 1], 92)); c.push(...col, ...col); }
+    SKY.path.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c), 3)); SKY.path.geometry = g; SKY.path.visible = true;
+    if (r.alt[k] > -1) { SKY.dot.visible = true; SKY.dot.position.set(...dirV(r.alt[k], r.az[k], 91)); SKY.dot.lookAt(0, 0, 0); SKY.dot.material.color.set(red ? 0xff6e58 : 0xffd27a); }
+  } else SKY.path.visible = false;
+  SKY.dirty = true;
+}
+
+/* labels drawn as HTML so they stay sharp */
+function skyLabels() {
+  const L = [], nt = getNight(), k = S.k, red = isRed();
+  ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].forEach((d, i) => L.push({ p: dirV(-4, i * 45, 80), t: d, c: 'cmp' }));
+  const r = S.sel && rowById(S.sel);
+  if (r) {
+    const w = win(), first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
+    for (let t = first; t <= tOfK(w[1]); t += 3600000) { const q = kOfT(t); if (r.alt[q] > 0) L.push({ p: dirV(r.alt[q] + 2.2, r.az[q], 92), t: fH(t), c: 'hr' }); }
+    if (r.alt[k] > -1) L.push({ p: dirV(r.alt[k] - 3.4, r.az[k], 91), t: tName(r.tg), c: 'tg' });
+  }
+  const m = nt.moon[k]; if (m.alt > -1) L.push({ p: dirV(m.alt - 3, m.az, 95), t: 'Moon ' + Math.round(m.illum * 100) + '%', c: 'mo' });
+  if (SKY.sun.visible) L.push({ p: SKY.sun.position.toArray().map(v => v * 0.98), t: 'Sun', c: 'mo' });
+  L.push({ p: dirV(S.minAlt + 1.2, SKY.yaw + 25, 88), t: S.minAlt + '° limit', c: 'cmp' });
+  SKY.labels = L;
+}
+function placeLabels() {
+  const box = $('#labels'), W = box.clientWidth, H = box.clientHeight, v = new THREE.Vector3();
+  while (box.children.length < SKY.labels.length) box.appendChild(document.createElement('span'));
+  Array.from(box.children).forEach((el, i) => {
+    const l = SKY.labels[i]; if (!l) { el.style.display = 'none'; return; }
+    v.set(l.p[0], l.p[1], l.p[2]).project(SKY.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.className = 'lab ' + l.c; el.textContent = l.t; el.style.left = ((v.x + 1) / 2 * W) + 'px'; el.style.top = ((1 - v.y) / 2 * H) + 'px';
+  });
+}
+function lookText() {
+  const az = wrap360(SKY.yaw), alt = SKY.pitch, mk = maskAt(az);
+  const where = dirName(az) + ' ' + Math.round(az) + '°, ';
+  if (alt < 0) return where + 'below level';
+  return where + Math.round(alt) + '° up, ' + (alt < mk ? 'behind your skyline' : alt < S.minAlt ? 'open but under your ' + S.minAlt + '° limit' : 'open sky');
+}
+function renderGL() {
+  const cv = $('#gl'), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  if (cv.width !== Math.round(W * SKY.R.getPixelRatio()) || cv.height !== Math.round(H * SKY.R.getPixelRatio())) SKY.R.setSize(W, H, false);
+  const c = SKY.cam; c.aspect = W / H; c.fov = SKY.fov; c.updateProjectionMatrix(); c.rotation.y = -SKY.yaw * D2R; c.rotation.x = SKY.pitch * D2R;
+  SKY.stars.material.uniforms.scale.value = SKY.R.getPixelRatio() * clamp(70 / SKY.fov, 0.8, 2.2);
+  SKY.R.render(SKY.scene, c); placeLabels(); $('#lookInfo').textContent = lookText();
+}
+function loop() { SKY.raf = 0; if (S.tab !== 'sky') return; if (SKY.dirty) { SKY.dirty = false; if (SKY.ok) renderGL(); else drawFlat(); } SKY.raf = requestAnimationFrame(loop); }
+function startLoop() { SKY.dirty = true; if (!SKY.raf) SKY.raf = requestAnimationFrame(loop); }
+
+function bindLook() {
+  const cv = $('#gl'), pts = new Map(); let pinch0 = 0, fov0 = 70;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); fov0 = SKY.fov; } });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 1) { const k = SKY.fov / cv.clientHeight; SKY.yaw = wrap360(SKY.yaw - (e.clientX - p.x) * k); SKY.pitch = clamp(SKY.pitch + (e.clientY - p.y) * k, -45, 88); SKY.dirty = true; }
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; SKY.fov = clamp(fov0 * pinch0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 15, 100); SKY.dirty = true; }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); SKY.fov = clamp(SKY.fov * Math.exp(e.deltaY * 0.001), 15, 100); SKY.dirty = true; }, { passive: false });
+  cv.addEventListener('keydown', e => { const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (!m) return; e.preventDefault(); SKY.yaw = wrap360(SKY.yaw + m[0]); SKY.pitch = clamp(SKY.pitch + m[1], -45, 88); SKY.dirty = true; });
+  $('#zIn').onclick = () => { SKY.fov = clamp(SKY.fov / 1.3, 15, 100); SKY.dirty = true; };
+  $('#zOut').onclick = () => { SKY.fov = clamp(SKY.fov * 1.3, 15, 100); SKY.dirty = true; };
+}
+
+/* flat 360 view for devices without WebGL */
+function drawFlat() {
+  const cv = $('#flat'), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H || !S.spot) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const top = 80, bot = -10, X = az => wrap360(az) / 360 * W, Y = alt => (top - alt) / (top - bot) * H, nt = getNight(), k = S.k, red = isRed(), tone = skyTone(nt.sun[k]);
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  g.fillStyle = red ? '#0a0000' : tone > 0.5 ? '#22385a' : '#05070b'; g.fillRect(0, 0, W, H);
+  if (SKY.flatImg) g.drawImage(SKY.flatImg, 0, 0, SW, yOfAlt(bot), 0, Y(ALT_TOP), W, Y(bot) - Y(ALT_TOP));
+  g.strokeStyle = v('--dim'); g.globalAlpha = 0.5; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(S.minAlt)); g.lineTo(W, Y(S.minAlt)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  g.font = '700 12px Manrope,system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = v('--text');
+  ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].forEach((d, i) => g.fillText(d, X(i * 45) + (i ? 0 : 10), H - 6));
+  const r = S.sel && rowById(S.sel);
+  if (r) {
+    const w = win(); g.lineWidth = 3;
+    for (let q = w[0]; q < w[1]; q++) { if (r.alt[q] < bot || Math.abs(r.az[q + 1] - r.az[q]) > 180) continue; g.strokeStyle = r.st[q] === 2 ? v('--path') : v('--blk'); g.beginPath(); g.moveTo(X(r.az[q]), Y(r.alt[q])); g.lineTo(X(r.az[q + 1]), Y(r.alt[q + 1])); g.stroke(); }
+    g.fillStyle = v('--path'); const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
+    for (let t = first; t <= tOfK(w[1]); t += 3600000) { const q = kOfT(t); if (r.alt[q] > 0) g.fillText(fH(t), X(r.az[q]), Y(r.alt[q]) - 7); }
+    if (r.alt[k] > bot) { g.beginPath(); g.arc(X(r.az[k]), Y(r.alt[k]), 7, 0, 7); g.strokeStyle = v('--path'); g.stroke(); }
+  }
+  const m = nt.moon[k]; if (m.alt > bot) { g.fillStyle = v('--moon'); g.beginPath(); g.arc(X(m.az), Y(m.alt), 6, 0, 7); g.fill(); g.fillText('Moon', X(m.az), Y(m.alt) - 10); }
+}
+
+/* the parts around the canvas */
+function skyInfo() {
+  const r = S.sel && rowById(S.sel), k = S.k, t = tOfK(k), L = lightOf(k);
+  $('#tLbl').textContent = fT(t); $('#tRange').value = k;
+  const light = L === 2 ? 'dark' : L === 1 ? 'twilight' : 'daylight';
+  if (!r) { $('#skyInfo').textContent = 'Pick a target to see its path across your sky.'; return; }
+  const a = r.alt[k], az = r.az[k], st = r.st[k];
+  const now = a < 0 ? tName(r.tg) + ' is below the horizon at ' + fT(t) + '.' :
+    tName(r.tg) + ' at ' + fT(t) + ' is ' + Math.round(a) + '° up in the ' + dirName(az) + ', ' + (st === 1 ? (a < maskAt(az) ? 'behind your skyline' : 'under your ' + S.minAlt + '° limit') : st === 3 ? 'too high for the mount' : 'in open sky') + ', and it\'s ' + light + '.';
+  $('#skyInfo').innerHTML = esc(now) + ' ' + whenText(r);
+}
+function fillSkySel() {
+  const rows = getNight().rows, sel = $('#skySel'), good = rows.filter(r => r.good.length), rest = rows.filter(r => !r.good.length);
+  const opt = r => '<option value="' + esc(r.tg.id) + '">' + esc(tName(r.tg) + (r.tg.id !== tName(r.tg) ? ' (' + r.tg.id + ')' : '')) + '</option>';
+  sel.innerHTML = '<optgroup label="Clear and dark ' + nightWord() + '">' + good.map(opt).join('') + '</optgroup><optgroup label="Not clear ' + nightWord() + '">' + rest.map(opt).join('') + '</optgroup>';
+  if (!S.sel || !rowById(S.sel)) S.sel = (good[0] || rows[0]).tg.id;
+  sel.value = S.sel;
+}
+function aimAt(id) {
+  const r = rowById(id); if (!r) return;
+  if (!S.spot) return; let k = S.k; if (r.st[k] !== 2) { k = r.main ? Math.round((r.main[0] + r.main[1]) / 2) : r.peakK >= 0 ? r.peakK : r.alt.indexOf(Math.max(...r.alt)); S.k = k; }
+  SKY.yaw = r.az[k]; SKY.pitch = clamp(r.alt[k], -10, 80); SKY.fov = 60; renderSky();
+}
+function renderSky() {
+  if (!S.spot) return;
+  const w = win(), rg = $('#tRange'); rg.min = w[0]; rg.max = w[1]; S.k = clamp(S.k, w[0], w[1]);
+  fillSkySel(); skyInfo();
+  if (S.tab !== 'sky') return;
+  initSky(); skySpot().then(() => { skyTime(); if (SKY.ok) skyLabels(); startLoop(); });
+}
+function bindSky() {
+  $('#tRange').addEventListener('input', e => { S.k = +e.target.value; skyInfo(); if (SKY.ok) { skyTime(); skyLabels(); } SKY.dirty = true; });
+  $('#nowBtn').onclick = () => { S.k = defaultK(); renderSky(); };
+  $('#skySel').onchange = e => { S.sel = e.target.value; renderSky(); };
+  $('#aimBtn').onclick = () => aimAt(S.sel);
+}
+
+/* ---------- spots, date, tabs, start up ---------- */
+let SPOTS = [], BUILTIN = [];
+async function getJ(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+async function getBlob(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.blob(); }
+
+async function refreshSpots() {
+  let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
+  mine.sort((a, b) => (b.made || 0) - (a.made || 0));
+  SPOTS = mine.map(s => Object.assign({ mine: true }, s)).concat(BUILTIN);
+  renderSpots();
+}
+function spotThumb(s) { /* a small drawing of the skyline */
+  const c = document.createElement('canvas'), W = 300, H = 84; c.width = W * 2; c.height = H * 2; const g = c.getContext('2d'); g.scale(2, 2);
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  g.fillStyle = col('--sky'); g.fillRect(0, 0, W, H);
+  const Y = a => H - 6 - clamp(a, 0, 60) / 60 * (H - 10);
+  g.fillStyle = col('--blk'); g.beginPath(); g.moveTo(0, H);
+  for (let b = 0; b <= MN; b += 2) g.lineTo(b / MN * W, Y(s.mask[b % MN]));
+  g.lineTo(W, H); g.closePath(); g.fill();
+  g.fillStyle = col('--dim'); g.font = '700 10px Manrope,system-ui,sans-serif'; ['N', 'E', 'S', 'W'].forEach((d, i) => g.fillText(d, i * W / 4 + (i ? -3 : 3), H - 2));
+  return c.toDataURL();
+}
+function spotRow(s, inPicker) {
+  const on = S.spot && S.spot.id === s.id, open = Math.round(C.openFraction({ N: MN, step: MSTEP, lo: s.mask, hi: new Float32Array(MN).fill(90) }, S.minAlt, 90) * 100);
+  const sub = (s.mine ? (s.how === 'trace' ? 'Your trace' : 'Your scan') : 'Saved spot') + ' · ' + open + '% open above ' + S.minAlt + '°';
+  return '<li class="' + (on ? 'on' : '') + '" data-spot="' + esc(s.id) + '"><img class="sk" alt="" src="' + spotThumb(s) + '"><div class="info"><b>' + esc(s.name) + '</b><span>' + esc(sub) + '</span></div><div class="btns">' +
+    (on ? '<button type="button" disabled>In use</button>' : '<button type="button" class="pri" data-use="' + esc(s.id) + '">Use</button>') +
+    (!inPicker && s.mine ? '<button type="button" data-del="' + esc(s.id) + '">Delete</button>' : '') + '</div></li>';
+}
+function renderSpots() {
+  $('#spots').innerHTML = SPOTS.map(s => spotRow(s, false)).join('');
+  $('#pickList').innerHTML = SPOTS.map(s => spotRow(s, true)).join('');
+}
+function useSpot(id) {
+  const s = SPOTS.find(x => x.id === id) || SPOTS[0]; if (!s) return;
+  const tzChanged = !S.spot || S.spot.tz !== s.tz;
+  S.spot = s; store.set('spot', s.id); S.night = null; S.eff = effMask(s.mask);
+  if (!S.date || tzChanged) S.date = nightDateIn(s.tz);
+  S.k = -1; renderAll(); renderSpots();
+}
+function setDate(ymd) { if (!S.spot) return; S.date = ymd; S.night = null; S.k = -1; renderAll(); }
+function renderDate() {
+  const tn = nightDateIn(S.spot.tz);
+  $('#dLbl').textContent = S.date === tn ? 'Tonight' : S.date === addDays(tn, 1) ? 'Tomorrow' : fmtDate(S.date);
+  $('#dIn').value = S.date;
+}
+function setTab(t) {
+  S.tab = t; store.set('tab', t);
+  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['spot', 'tSpot', 'pSpot']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
+  if (t === 'sky') renderSky();
+  if (t === 'spot' && $('#wiz').hidden) renderSpots();
+}
+function renderAll() {
+  if (!S.spot) return;
+  getNight(); if (S.k < 0) S.k = defaultK();
+  $('#spotName').textContent = S.spot.name; renderDate();
+  renderHero(); renderPlan(); renderList(); renderSky();
+}
+function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pickClose').focus(); } else $('#spotBtn').focus(); }
+
+/* ---- traced skylines: CSV import and export ---- */
+const TRACER_URL = '../';
+const TR = { pts: null, meta: null, mask: null };
+function parseTraceCSV(text) { /* key,value rows for details, then bearing,altitude rows (true bearing, degrees) */
+  const meta = {}, pts = [], num = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+  String(text || '').replace(/^﻿/, '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim(); if (!line || line[0] === '#') return;
+    const d = line.includes(';') ? ';' : line.includes('\t') ? '\t' : ','; /* semicolon or tab files can use a comma as the decimal mark */
+    const c = line.split(d).map(x => { x = x.trim().replace(/^"(.*)"$/, '$1'); return d === ',' ? x : x.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'); });
+    if (c.length >= 2 && num.test(c[0]) && num.test(c[1])) { const az = +c[0], alt = +c[1]; if (az >= -360 && az <= 720 && alt >= -10 && alt <= 90) pts.push({ az: wrap360(az), alt }); return; }
+    const k = c[0].toLowerCase(); if (c.length >= 2 && /^[a-z][a-z_ ]*$/.test(k)) meta[k] = c.slice(1).join(',').trim();
+  });
+  return { meta, pts };
+}
+function tidyPoints(pts) { /* sorted around the circle, near duplicates merged to the higher one */
+  const p = pts.map(v => ({ az: wrap360(v.az), alt: v.alt })).sort((a, b) => a.az - b.az), q = [];
+  p.forEach(v => { const l = q[q.length - 1]; if (l && v.az - l.az < 0.05) l.alt = Math.max(l.alt, v.alt); else q.push(v); });
+  if (q.length > 1 && q[0].az + 360 - q[q.length - 1].az < 0.05) q[0].alt = Math.max(q[0].alt, q.pop().alt);
+  return q;
+}
+const BIG_GAP = 60;
+function gcAlt(z0, a0, z1, a1, z) { /* height at bearing z on the great circle through two taps; a straight roof edge is exactly this */
+  const v = (a, zz) => [Math.cos(a * D2R) * Math.sin(zz * D2R), Math.cos(a * D2R) * Math.cos(zz * D2R), Math.sin(a * D2R)];
+  const p = v(a0, z0), q = v(a1, z1), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  if (Math.abs(n[2]) < 1e-6) return null;
+  return Math.atan(-(n[0] * Math.sin(z * D2R) + n[1] * Math.cos(z * D2R)) / n[2]) * R2D;
+}
+function maskFromPoints(pts) { /* fills each gap along the great circle between the taps on either side, wrapping past north; gaps over 60° are filled flat at the higher side */
+  const q = tidyPoints(pts), n = q.length; if (!n) return null;
+  const mask = new Array(MN);
+  for (let b = 0; b < MN; b++) {
+    const az = b * MSTEP; let alt;
+    if (n === 1) alt = q[0].alt;
+    else {
+      const j = q.findIndex(v => v.az >= az), nx = j < 0 ? q[0] : q[j], pv = j <= 0 ? q[n - 1] : q[j - 1];
+      let a0 = pv.az, a1 = nx.az, x = az; if (a1 <= a0) a1 += 360; if (x < a0) x += 360;
+      const w = a1 - a0;
+      if (w <= 0 || w > BIG_GAP) alt = Math.max(pv.alt, nx.alt);
+      else { const g = gcAlt(a0, pv.alt, a1, nx.alt, x); alt = g == null || !isFinite(g) ? pv.alt + (nx.alt - pv.alt) * (x - a0) / w : g; }
+    }
+    mask[b] = Math.round(clamp(alt, -5, 90) * 10) / 10;
+  }
+  return mask;
+}
+function widestGap(pts) {
+  const q = tidyPoints(pts); if (q.length < 2) return { size: 360, from: q[0] ? q[0].az : 0, to: q[0] ? q[0].az : 0 };
+  let g = { size: -1 };
+  q.forEach((v, i) => { const nx = q[(i + 1) % q.length], d = wrap360(nx.az - v.az) || 360; if (d > g.size) g = { size: d, from: v.az, to: nx.az }; });
+  return g;
+}
+function traceCSV(s) { /* the spot in use as CSV: its tapped points when it was traced, otherwise the skyline every half degree */
+  const r = ['# Sky mask planner skyline', 'name,' + String(s.name || 'Spot').replace(/\s*[,\r\n]+\s*/g, ' ')];
+  if (s.lat != null) r.push('lat,' + (+s.lat).toFixed(5), 'lon,' + (+s.lon).toFixed(5));
+  if (s.tz) r.push('tz,' + s.tz);
+  const t = s.trace || {}; ['declination', 'offset', 'north_check', 'phone', 'made'].forEach(k => { if (t[k] != null && t[k] !== '') r.push(k + ',' + String(t[k]).replace(/[,\r\n]/g, ' ')); });
+  r.push('bearing_true,altitude');
+  if (Array.isArray(s.points) && s.points.length) s.points.forEach(p => r.push((+p[0]).toFixed(2) + ',' + (+p[1]).toFixed(2)));
+  else for (let b = 0; b < MN; b++) r.push((b * MSTEP).toFixed(1) + ',' + (+s.mask[b]).toFixed(1));
+  return r.join('\n') + '\n';
+}
+function trMsg(m, bad) { const e = $('#trMsg'); e.textContent = m || ''; e.className = 'msg' + (m ? bad ? ' bad' : ' ok' : ''); }
+function trShowForm(on) { $('#trForm').hidden = !on; delete $('#trSave').dataset.sure; $('#trSave').textContent = 'Save as a spot'; if (!on) { TR.pts = TR.meta = TR.mask = null; $('#trFile').value = ''; } }
+async function trRead(file) {
+  trMsg(''); $('#trOut').hidden = true;
+  let text = ''; try { text = await file.text(); } catch (e) { trMsg('Couldn\'t read that file.', true); return; }
+  const { meta, pts } = parseTraceCSV(text);
+  if (pts.length < 3) { trMsg('That file has ' + pts.length + ' skyline point' + (pts.length === 1 ? '' : 's') + '. Tap at least 3 around the circle, and the more the better.', true); trShowForm(false); return; }
+  TR.pts = tidyPoints(pts); TR.meta = meta; TR.mask = maskFromPoints(TR.pts);
+  const g = widestGap(TR.pts), sel = $('#trTz');
+  if (!sel.options.length) sel.innerHTML = tzList().map(z => '<option>' + esc(z) + '</option>').join('');
+  const lat = parseFloat(meta.lat), lon = parseFloat(meta.lon), hasLL = isFinite(lat) && isFinite(lon);
+  $('#trName').value = meta.name || (file.name || '').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Traced spot';
+  const fromSpot = !hasLL && S.spot && S.spot.lat != null;
+  $('#trLoc').value = hasLL ? lat.toFixed(5) + ', ' + lon.toFixed(5) : fromSpot ? S.spot.lat.toFixed(5) + ', ' + S.spot.lon.toFixed(5) : '';
+  $('#trLocNote').textContent = fromSpot ? 'The file has no location, so this is copied from ' + S.spot.name + '. Change it if you traced somewhere else.' : hasLL ? '' : 'The file has no location. Paste it from Maps: press and hold where you stood, then copy the numbers.';
+  $('#trLocNote').hidden = hasLL;
+  sel.value = meta.tz && tzList().includes(meta.tz) ? meta.tz : hasLL ? guessTz(lon, lat) : fromSpot ? S.spot.tz : guessTz(-new Date().getTimezoneOffset() / 4, null);
+  if (!sel.value) { const z = hasLL ? guessTz(lon, lat) : 'UTC'; if (![...sel.options].some(o => o.value === z)) sel.add(new Option(z, z)); sel.value = z; }
+  TR.tzAuto = !meta.tz && !hasLL; sel.onchange = () => { TR.tzAuto = false; };
+  $('#trPrev').src = spotThumb({ mask: TR.mask });
+  const bits = [TR.pts.length + ' points, with the gaps between your taps filled in.'];
+  if (g.size > BIG_GAP) bits.push('The widest gap is ' + Math.round(g.size) + '° from ' + dirName(g.from) + ' to ' + dirName(g.to) + '. It counts as blocked at the height of its higher side until you trace it.');
+  else if (g.size > 30) bits.push('The widest gap is ' + Math.round(g.size) + '° from ' + dirName(g.from) + ' to ' + dirName(g.to) + ', so the skyline there is a guess.');
+  if (meta.declination) bits.push('North is already corrected' + (meta.north_check ? ' and checked on ' + meta.north_check : '') + '.');
+  $('#trInfo').textContent = bits.join(' ');
+  trShowForm(true); $('#trForm').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+async function trSave() {
+  const name = $('#trName').value.trim() || 'Traced spot', p = C.parsePlace($('#trLoc').value.trim());
+  if (!p || p.error) { trMsg(p && p.error ? p.error : 'Paste your coordinates so the sky lines up with where you are.', true); return; }
+  const same = SPOTS.find(s => s.mine && s.how === 'trace' && s.name.toLowerCase() === name.toLowerCase());
+  const sb = $('#trSave');
+  if (same && sb.dataset.sure !== '1') { sb.dataset.sure = '1'; sb.textContent = 'Tap again to replace ' + same.name; trMsg('You already have a traced spot called ' + same.name + '. Tap again to replace it, or change the name to keep both.', true); return; }
+  let tz = TR.tzAuto ? guessTz(p.lon, p.lat) : $('#trTz').value;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }).format(0); } catch (e) { trMsg('Pick a time zone.', true); return; }
+  const m = TR.meta || {}, trace = { declination: m.declination || '', offset: m.offset || '', north_check: m.north_check || '', phone: m.phone || '', made: m.made || '' };
+  const rec = { id: same ? same.id : 't' + Date.now().toString(36), name, lat: p.lat, lon: p.lon, tz, mask: TR.mask, scanned: new Array(MN).fill(1), cov: null, strip: null, line: null, unscan: 0, made: Date.now(), how: 'trace', points: TR.pts.map(v => [Math.round(v.az * 100) / 100, Math.round(v.alt * 100) / 100]), trace };
+  $('#trSave').disabled = true;
+  try {
+    await IDB.put(rec); delete GROUND[rec.id];
+    trShowForm(false); await refreshSpots(); useSpot(rec.id); setTab('plan'); toast(name + (same ? ' updated' : ' saved') + '. Here\'s what clears your skyline.');
+  } catch (e) { trMsg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + '). Private browsing can block saving.', true); }
+  $('#trSave').disabled = false;
+}
+async function trExport() {
+  if (!S.spot) { trMsg('Pick or import a spot first.', true); return; } trMsg('');
+  const csv = traceCSV(S.spot), fn = (S.spot.name || 'spot').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '-skyline.csv';
+  let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; }
+  if (dl) {
+    try { await dl.save({ filename: fn, data: csv }); trMsg(S.spot.name + ' exported.'); return; }
+    catch (e) { if (e && e.code === 'declined') { trMsg('Export cancelled.'); return; } if (e && e.code === 'rate_limited') { trMsg('A save is already waiting. Try again in a moment.', true); return; } }
+  }
+  try {
+    const file = new File([csv], fn, { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); trMsg(S.spot.name + ' ready. Pick Save to Files to keep it.'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') { trMsg('Export cancelled.'); return; } }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = fn;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    trMsg(S.spot.name + ' saved to your Downloads.'); return;
+  } catch (e) {}
+  $('#trText').value = csv; $('#trOut').hidden = false; $('#trText').focus(); $('#trText').select();
+}
+function bindTrace() {
+  if (TRACER_URL) { $('#trLink').href = TRACER_URL; $('#trLinkP').hidden = false; }
+  $('#trImport').onclick = () => { $('#trOut').hidden = true; $('#trFile').click(); };
+  $('#trFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) trRead(f); };
+  $('#trLink').onclick = () => { $('#trLink').href = TRACER_URL + (document.documentElement.classList.contains('red') ? '?red=1' : ''); };
+  $('#trCancel').onclick = () => { trShowForm(false); trMsg(''); };
+  $('#trSave').onclick = trSave;
+  $('#trExport').onclick = trExport;
+}
+
+function bindMain() {
+  $$('.tabs [role=tab]').forEach(b => {
+    b.onclick = () => setTab(b.dataset.tab);
+    b.onkeydown = e => { const L = $$('.tabs [role=tab]'), i = L.indexOf(b), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; const n = L[(i + d + L.length) % L.length]; n.focus(); setTab(n.dataset.tab); };
+  });
+  $('#dPrev').onclick = () => setDate(addDays(S.date, -1));
+  $('#dNext').onclick = () => setDate(addDays(S.date, 1));
+  $('#dIn').onchange = e => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) setDate(e.target.value); };
+  $('#redBtn').onclick = () => { const on = !document.documentElement.classList.contains('red'); document.documentElement.classList.toggle('red', on); $('#redBtn').setAttribute('aria-pressed', on); store.set('red', on); renderAll(); renderSpots(); };
+  $('#spotBtn').onclick = () => openPick(true);
+  $('#pickClose').onclick = () => openPick(false);
+  $('#pick').addEventListener('click', e => { if (e.target.id === 'pick') openPick(false); });
+  $('#pick').addEventListener('keydown', e => { if (e.key === 'Escape') openPick(false); });
+  $('#pickNew').onclick = () => { openPick(false); setTab('spot'); newWizard(); showWizard(true); };
+  const spotClick = e => {
+    const u = e.target.closest('[data-use]'); if (u) { useSpot(u.dataset.use); if (!$('#pick').hidden) openPick(false); toast(S.spot.name + ' in use'); return; }
+    const d = e.target.closest('[data-del]'); if (!d) return;
+    if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'Tap again to delete'; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = 'Delete'; } }, 4000); return; }
+    const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; store.set('spot', null); $('#sumTitle').textContent = 'Scan or trace your first spot to start'; setTab('spot'); } } toast('Spot deleted'); });
+  };
+  $('#spots').addEventListener('click', spotClick); $('#pickList').addEventListener('click', spotClick);
+  window.addEventListener('resize', () => { clearTimeout(bindMain.h); bindMain.h = setTimeout(() => { if (S.spot) { renderList(); renderPlan(); SKY.dirty = true; } }, 150); });
+}
+
+async function boot() {
+  if (document.documentElement.classList.contains('red')) $('#redBtn').setAttribute('aria-pressed', 'true');
+  $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
+  $('#pad').value = String(S.pad);
+  $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace();
+  const [cat, stars, idx] = await Promise.allSettled([getJ('catalog.json'), getJ('stars.json'), getJ('spots/index.json')]);
+  if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
+  else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
+  window.STARS = stars.status === 'fulfilled' && stars.value && stars.value.s ? stars.value : { s: [], lines: [] };
+  BUILTIN = idx.status === 'fulfilled' && Array.isArray(idx.value) ? idx.value : [];
+  await Promise.all(BUILTIN.map(async s => { if (s.stripFile) { try { s.strip = await getBlob(s.stripFile); } catch (e) { s.strip = null; } } }));
+  await refreshSpots();
+  if (!SPOTS.length) { $('#sumTitle').textContent = 'Scan your first spot to start'; setTab('spot'); return; }
+  useSpot(store.get('spot', SPOTS[0].id));
+  setTab(store.get('tab', 'plan'));
+}
+boot();
+
+</script>
+</body></html>

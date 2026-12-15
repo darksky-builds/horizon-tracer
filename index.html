@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Horizon tracer</title>
+<style>
+:root{--bg:#0b0f14;--panel:#141b24;--panel2:#1c2531;--line:#2a3646;--ink:#e8eef5;--dim:#9aabbd;--acc:#7cc4ff;--accInk:#06121e;--ok:#7ddc9a;--warn:#ffb36b;--bad:#ff7b7b;--x:#ff4d4d}
+html.red{--bg:#000;--panel:#120000;--panel2:#1d0303;--line:#3a0a0a;--ink:#ff5a4a;--dim:#b8382c;--acc:#c0261a;--accInk:#000;--ok:#ff6a50;--warn:#ff8a5a;--bad:#ff8a5a;--x:#ff2a1a}
+html.red .cam video{filter:grayscale(1) brightness(.45) sepia(1) saturate(6) hue-rotate(-45deg)}
+html.red .read span{color:var(--dim)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:10px 12px calc(24px + env(safe-area-inset-bottom))}
+h1{font-size:20px;margin:4px 0 8px;flex:1}
+h2{font-size:17px;margin:0 0 6px}
+a{color:var(--acc)}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+button.warn{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.45}
+input,select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+.row>.fit{flex:0 0 auto}
+.top{display:flex;align-items:center;gap:8px}
+.muted{color:var(--dim);margin:.3em 0;font-size:14px}
+ul.tips{margin:.3em 0;padding-left:1.2em;font-size:14px;color:var(--dim)}
+.msg{min-height:1.2em;margin:.4em 0;font-size:14px}.msg.bad{color:var(--warn)}.msg.ok{color:var(--ok)}
+label.f{display:block;font-weight:600;font-size:14px;margin:8px 0}
+label.f input,label.f select{margin-top:4px;font-weight:400}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;background:#000;border-radius:14px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .x{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
+.cam .x::before,.cam .x::after{content:"";position:absolute;background:var(--x);box-shadow:0 0 2px #000}
+.cam .x::before{left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%)}
+.cam .x::after{top:50%;left:0;right:0;height:2px;transform:translateY(-50%)}
+.cam .ring{position:absolute;left:50%;top:50%;width:22px;height:22px;border:2px solid var(--x);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.read{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:10px 12px;background:linear-gradient(#000a,#0000);font-variant-numeric:tabular-nums;pointer-events:none}
+.read b{font-size:26px;display:block;line-height:1.1}
+.read span{font-size:12px;color:#cfd8e3}
+.hint{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:linear-gradient(#0000,#000b);font-size:14px;pointer-events:none;text-align:center}
+.arm{position:absolute;left:8px;right:8px;top:64px;padding:8px 10px;border-radius:10px;background:#000c;border:1px solid var(--acc);font-size:14px;text-align:center;pointer-events:none}
+.steady{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:middle}
+.steady.on{background:var(--ok)}
+[hidden]{display:none!important}
+.start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:#000c}
+.big{width:100%;min-height:60px;font-size:19px;margin-top:10px}
+canvas.sky{display:block;width:100%;height:120px;background:var(--panel2);border-radius:10px;margin-top:6px}
+ol.pts{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto;font-variant-numeric:tabular-nums}
+ol.pts li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:15px}
+ol.pts li button{min-height:44px;padding:4px 12px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:92vw;z-index:9}
+details summary{cursor:pointer;font-weight:700;min-height:32px}
+details.card summary{font-size:17px}
+</style>
+<script>try{if(localStorage.getItem('ht1:red')==='1'||/[?&]red=1/.test(location.search))document.documentElement.classList.add('red')}catch(e){}</script>
+</head><body>
+<main>
+<div class="top"><h1>Horizon tracer</h1><button id="redBtn" type="button" class="fit" aria-pressed="false">Red light</button></div>
+<p class="muted">Stand where the Seestar will sit. Aim the red cross at the top of each tree or roof and tap. Go all the way around, then save the skyline file and open it in the <a href="planner/">Sky mask planner</a>.</p>
+<details class="card" id="howTo"><summary>How to get a good trace</summary>
+<ul class="tips">
+<li>Trace at dusk, while you can still see the treetops. At night the camera shows almost nothing.</li>
+<li>Hold the phone upright, in portrait, at about the height of the Seestar's lens. Kneel or crouch right where the tripod goes. Standing makes trees look lower than the scope sees them.</li>
+<li>Tap about every 10°, and more often where the treeline changes. For a roof, tap both ends and the point closest to you.</li>
+<li>Where you can see open horizon, aim at it so that stretch counts as clear.</li>
+<li>Points save as you go, so you can close this page and come back. Save the skyline file the same day, since Safari can clear pages you haven't opened for a week.</li>
+<li>Compass off? Trace anyway. You can fix north later from a star, and every point updates.</li>
+</ul></details>
+
+<div class="card">
+  <div class="row">
+    <label class="f" style="flex:2 1 150px;margin:0">Location<select id="locSel"></select></label>
+    <button id="locNew" type="button" class="fit" style="align-self:flex-end">New</button>
+    <button id="locRen" type="button" class="fit" style="align-self:flex-end">Rename</button>
+    <button id="locDel" type="button" class="warn fit" style="align-self:flex-end">Delete</button>
+  </div>
+</div>
+
+<div class="cam" id="cam">
+  <video id="vid" playsinline muted autoplay></video>
+  <div class="x"></div><div class="ring"></div>
+  <div class="read"><div><span>Direction</span><b id="rBear">--</b></div><div style="text-align:right"><span>Height above level</span><b id="rAlt">--</b></div></div>
+  <div class="arm" id="armBox" hidden></div>
+  <div class="hint" id="hint"><span id="dot" class="steady"></span><span id="hintT">Waiting for the compass</span></div>
+  <div class="start" id="start">
+    <p>The tracer needs your camera and the motion and compass sensors. Your phone will ask for each one.</p>
+    <button id="go" type="button" class="pri">Start camera and compass</button>
+    <p class="muted" id="startMsg"></p>
+  </div>
+</div>
+<button id="tap" type="button" class="pri big" disabled>Save this point</button>
+<div class="row" style="margin-top:8px"><button id="undo" type="button" disabled>Undo</button><button id="armCancel" type="button" hidden>Cancel star check</button></div>
+
+<div class="card">
+  <h2>Skyline</h2>
+  <p class="muted" id="sum">No points yet.</p>
+  <canvas id="sky" class="sky" role="img" aria-label="Your traced skyline from north all the way around"></canvas>
+  <ol class="pts" id="pts"></ol>
+  <button id="clear" type="button" class="warn" style="margin-top:10px" disabled>Delete all points</button>
+</div>
+
+<div class="card">
+  <h2>Where you are standing</h2>
+  <p class="muted">The planner needs this to line up the sky, and the star check needs it to know where the stars are. It stays on this phone and goes into the skyline file.</p>
+  <div class="row"><input id="ll" type="text" placeholder="51.4779, -0.0015" autocomplete="off"><button id="gps" type="button" class="fit">Use my location</button></div>
+  <p class="msg" id="llMsg" role="status"></p>
+</div>
+
+<details class="card" id="northCard"><summary>Fix north <span id="northState">(optional)</span></summary>
+  <p class="muted">A compass points to magnetic north, not true north, and metal nearby can pull it a few degrees. The tracer corrects for the first, and a quick check on a bright star corrects the rest.</p>
+  <h2 style="margin-top:10px">Check on a star</h2>
+  <p class="muted">At night, pick a bright star that's up now, aim the cross at it, hold still and tap. Two or three stars in different directions are better than one. The camera may not show the star, so aim along the top of the phone.</p>
+  <div class="row"><select id="starSel" aria-label="Bright star to aim at"></select><button id="starGo" type="button" class="fit" disabled>Aim at it</button></div>
+  <p class="muted" id="starHelp"></p>
+  <p class="msg" id="northMsg" role="status"></p>
+  <button id="offReset" type="button">Start the star check over</button>
+  <details style="margin-top:12px"><summary>Numbers, for experts</summary>
+    <label class="f">Magnetic declination, degrees (west is negative)
+      <span class="row" style="margin-top:4px"><input id="decl" type="text" autocomplete="off"><button id="declSign" type="button" class="fit" aria-label="Flip the sign">±</button></span></label>
+    <p class="muted">Look up the declination for where you stand with <a href="https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml#declination" target="_blank" rel="noopener">NOAA's calculator</a> and type it here. West is negative. Or skip this and do the star check, which fixes north on its own.</p>
+    <label class="f">Extra offset, degrees (the star check sets this)
+      <span class="row" style="margin-top:4px"><input id="off" type="text" autocomplete="off"><button id="offSign" type="button" class="fit" aria-label="Flip the sign">±</button></span></label>
+    <p class="muted">Or aim at anything whose true bearing you know right now, type it here, and tap Aim.</p>
+    <div class="row"><input id="starAz" type="text" placeholder="True bearing, degrees" autocomplete="off"><button id="starUse" type="button" class="fit" disabled>Aim</button></div>
+  </details>
+</details>
+
+<div class="card">
+  <h2>Skyline file</h2>
+  <div class="row"><button id="exp" type="button" class="pri">Save skyline file</button><button id="imp" type="button">Open a skyline file</button><input id="impFile" type="file" accept=".csv,text/csv,text/plain" hidden></div>
+  <p class="msg" id="csvMsg" role="status"></p>
+  <p class="muted" id="nextSteps" hidden>Next, in the <a href="planner/">Sky mask planner</a>, open the Spot tab, tap Import a traced skyline and pick this file. On a computer, AirDrop or email the file to yourself first.</p>
+</div>
+</main>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const wrap360 = a => ((a % 360) + 360) % 360;
+const wrap180 = a => wrap360(a + 180) - 180;
+const R = Math.PI / 180;
+const DEFAULT_DECL = 0; /* each person sets their own; nothing about any one place is built in */
+const KEY = 'ht1:data';
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const dir = az => DIRS[Math.round(wrap360(az) / 22.5) % 16];
+const fmtAz = az => wrap360(az).toFixed(1) + '° ' + dir(az);
+const num = s => { const v = parseFloat(String(s == null ? '' : s).trim().replace(/^−/, '-').replace(',', '.')); return isFinite(v) ? v : NaN; };
+
+/* ---------- saved locations, kept on this phone ---------- */
+const mkLoc = decl => ({ points: [], decl: decl == null ? DEFAULT_DECL : decl, off: 0, lat: null, lon: null, cals: [], undo: [], dirty: false });
+let D = load();
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.locs && Object.keys(d.locs).length) {
+      Object.keys(d.locs).forEach(k => { const l = d.locs[k]; l.cals = l.cals || []; l.undo = l.undo || []; if (l.dirty == null) l.dirty = !!(l.points && l.points.length); });
+      if (!has(d.locs, d.cur)) d.cur = Object.keys(d.locs)[0];
+      return d;
+    }
+  } catch (e) {}
+  return { cur: 'Backyard', locs: { 'Backyard': mkLoc(), 'Dark site': mkLoc() } };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('This phone blocked saving. Private browsing can do that.'); } }
+const L = () => D.locs[D.cur];
+function snap() { const u = L().undo; u.push(JSON.stringify(L().points)); if (u.length > 30) u.shift(); }
+function changed() { L().dirty = true; save(); render(); }
+
+/* each point keeps its compass reading, so a new declination or star check applies to all of them */
+const trueAz = p => wrap360(p.mag + L().decl + L().off);
+
+/* ---------- sensors ---------- */
+/* On an iPhone the compass value is solid when the phone is near level but can jump once the camera tilts up.
+   So the compass anchors the gyro heading while the phone is within 15° of level, and the gyro carries it at any tilt. */
+const S = { mag: null, alt: null, acc: null, gam: 0, hist: [], live: false, src: '', k: null, pre: null, lastSave: 0, arm: null, started: false };
+function onOrient(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const alt = Math.asin(Math.max(-1, Math.min(1, -Math.cos(e.beta * R) * Math.cos(e.gamma * R)))) / R;
+  let mag = null;
+  if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
+    S.src = 'ios'; S.acc = e.webkitCompassAccuracy;
+    const gyro = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
+    if (gyro != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gyro); S.k = S.k == null ? k : wrap360(S.k + 0.15 * wrap180(k - S.k)); }
+    mag = gyro != null && S.k != null ? wrap360(gyro + S.k) : e.webkitCompassHeading;
+  } else if (e.absolute && e.alpha != null) { mag = camHeading(e.alpha, e.beta, e.gamma); S.src = 'abs'; }
+  if (mag == null) return;
+  S.mag = wrap360(mag); S.alt = alt; S.gam = e.gamma; S.live = true;
+  const t = performance.now(); S.hist.push({ t, mag: S.mag, alt }); while (S.hist.length && t - S.hist[0].t > 600) S.hist.shift();
+}
+function camHeading(a, b, g) { /* where the back camera points, from the W3C angles */
+  const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
+  const x = -cA * sG - sA * sB * cG, y = -sA * sG + cA * sB * cG;
+  return wrap360(Math.atan2(x, y) / R);
+}
+function steadyReading() { /* average of the last 0.6 s, with how much it wobbled; nothing if the sensors went quiet */
+  const now = performance.now(), h = S.hist.filter(v => now - v.t < 600); if (h.length < 3) return null;
+  let sx = 0, sy = 0, sa = 0; h.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
+  const mag = wrap360(Math.atan2(sx, sy) / R), alt = sa / h.length;
+  let spread = 0; h.forEach(v => { spread = Math.max(spread, Math.abs(wrap180(v.mag - mag)), Math.abs(v.alt - alt)); });
+  return { mag, alt, spread, acc: S.src === 'ios' ? S.acc : null };
+}
+async function start() {
+  const m = $('#startMsg'), go = $('#go'); if (go.disabled) return; go.disabled = true; m.textContent = '';
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { m.textContent = 'Motion and orientation access was turned down. In Settings, open Safari, turn on Motion and Orientation Access, reload this page and try again.'; go.disabled = false; return; }
+    }
+  } catch (e) { m.textContent = 'The phone did not allow motion access (' + (e && e.name || 'error') + '). Reload the page and tap Start again.'; go.disabled = false; return; }
+  if (!S.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); }
+  $('#start').hidden = true; go.disabled = false; /* hide the cover first, so a slow camera can't leave it stuck over the cross */
+  ensureCam(true);
+  try { if (navigator.wakeLock) { S.lock = await navigator.wakeLock.request('screen'); } } catch (e) {}
+  setTimeout(() => { if (!S.live) $('#hintT').textContent = 'No compass reading yet. Move the phone in a figure eight. If nothing changes, check that Motion and Orientation Access is on for Safari.'; }, 3000);
+  if (!S.started) { S.started = true; requestAnimationFrame(tick); }
+}
+async function ensureCam(first) {
+  const v = $('#vid'), st = v.srcObject;
+  if (st && st.getVideoTracks().some(t => t.readyState === 'live')) { v.play().catch(() => {}); return; }
+  try {
+    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+    v.play().catch(() => {});
+  } catch (e) { if (first) toast('No camera (' + (e && e.name || 'error') + '). You can still trace with the cross on a blank view.'); }
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !S.started) return;
+  S.k = null; S.hist = []; /* the gyro can restart from a new zero after the phone sleeps */
+  ensureCam(false);
+  if (navigator.wakeLock) { try { S.lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+});
+
+function tick() {
+  const r = steadyReading();
+  if (r) {
+    $('#rBear').textContent = fmtAz(r.mag + L().decl + L().off);
+    $('#rAlt').textContent = r.alt.toFixed(1) + '°';
+    const ok = r.spread < 2;
+    $('#dot').className = 'steady' + (ok ? ' on' : '');
+    let h = ok ? (S.arm ? 'Steady. Tap to check north.' : 'Steady. Tap the button or the picture to save.') : 'Hold still';
+    if (Math.abs(S.gam) > 35) h = 'Hold the phone upright, in portrait.';
+    else if (S.src === 'ios' && (S.acc == null || S.acc < 0)) h = 'Compass needs calibrating. Move the phone in a figure eight.';
+    else if (S.src === 'ios' && S.acc > 15) h = 'Compass may be off by ' + Math.round(S.acc) + '°. Step away from cars and metal, or move the phone in a figure eight. You can also trace now and fix north from a star later.';
+    if (r.alt > 70) h = 'Near straight up the compass gets unreliable.';
+    $('#hintT').textContent = h;
+    $('#tap').disabled = false;
+  } else if (S.live) {
+    $('#tap').disabled = true; $('#dot').className = 'steady'; $('#hintT').textContent = 'Lost the compass. Hold still for a moment.';
+  }
+  $('#starGo').disabled = !S.live || !$('#starSel').value; $('#starUse').disabled = !S.live;
+  requestAnimationFrame(tick);
+}
+
+/* the reading from just before the finger lands, so the tap itself doesn't shake it */
+function grab() { S.pre = { r: steadyReading(), t: performance.now() }; }
+function readingForTap() { const p = S.pre; S.pre = null; return p && p.r && performance.now() - p.t < 1500 ? p.r : steadyReading(); }
+function onTap() {
+  const now = performance.now(); if (now - S.lastSave < 600) return; /* a double tap saves once */
+  const r = readingForTap(); if (!r) return; S.lastSave = now;
+  if (S.arm) { calibrate(r); return; }
+  snap(); L().points.push({ mag: Math.round(r.mag * 100) / 100, alt: Math.round(r.alt * 100) / 100, t: Date.now(), acc: r.acc != null && r.acc >= 0 ? Math.round(r.acc) : null });
+  changed();
+  if (navigator.vibrate) navigator.vibrate(30);
+  toast('Saved ' + fmtAz(trueAz(L().points[L().points.length - 1])) + ', height ' + r.alt.toFixed(1) + '°' + (r.spread >= 2 ? '. It was wobbling, so check it.' : ''));
+}
+function delPoint(i) { snap(); L().points.splice(i, 1); changed(); }
+function undo() { const u = L().undo; if (!u.length) return; L().points = JSON.parse(u.pop()); changed(); toast('Undone'); }
+function clearAll() {
+  const n = L().points.length; if (!n) return;
+  if (!confirm('Delete all ' + n + ' points for ' + D.cur + '? Undo can bring them back.')) return;
+  snap(); L().points = []; changed(); toast('All points deleted. Undo brings them back.');
+}
+
+/* ---------- gap fill ----------
+   Between two taps the skyline follows the great circle through them. A straight edge in 3D, like a roof ridge,
+   is exactly that, and between treetops it is within a fraction of a degree of a straight line (and errs higher).
+   Gaps wider than 60° are filled flat at the higher side, so an untraced stretch never reads as open sky. */
+const BIG_GAP = 60;
+function gcAlt(z0, a0, z1, a1, z) {
+  const v = (a, zz) => [Math.cos(a * R) * Math.sin(zz * R), Math.cos(a * R) * Math.cos(zz * R), Math.sin(a * R)];
+  const p = v(a0, z0), q = v(a1, z1), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  if (Math.abs(n[2]) < 1e-6) return null;
+  return Math.atan(-(n[0] * Math.sin(z * R) + n[1] * Math.cos(z * R)) / n[2]) / R;
+}
+function sortedTrue() { return L().points.map((p, i) => ({ az: trueAz(p), alt: p.alt, i })).sort((a, b) => a.az - b.az); }
+function fillAt(q, az) {
+  const n = q.length; if (!n) return null; if (n === 1) return q[0].alt;
+  const j = q.findIndex(v => v.az >= az), nx = j < 0 ? q[0] : q[j], pv = j <= 0 ? q[n - 1] : q[j - 1];
+  let a0 = pv.az, a1 = nx.az, x = az; if (a1 <= a0) a1 += 360; if (x < a0) x += 360;
+  const w = a1 - a0; if (w <= 0) return Math.max(pv.alt, nx.alt);
+  if (w > BIG_GAP) return Math.max(pv.alt, nx.alt);
+  const g = w < 179 ? gcAlt(a0, pv.alt, a1, nx.alt, x) : null;
+  const lin = pv.alt + (nx.alt - pv.alt) * (x - a0) / w;
+  return g == null || !isFinite(g) ? lin : Math.max(-5, Math.min(90, g));
+}
+function widestGap(q) {
+  if (q.length < 2 || q[q.length - 1].az - q[0].az < 0.05) return 360; let g = 0;
+  q.forEach((v, i) => { const d = wrap360(q[(i + 1) % q.length].az - v.az); g = Math.max(g, d); });
+  return g;
+}
+function render() {
+  const sel = $('#locSel'); sel.innerHTML = '';
+  Object.keys(D.locs).forEach(k => sel.add(new Option(k, k)));
+  sel.value = D.cur;
+  const l = L();
+  if (document.activeElement !== $('#decl')) $('#decl').value = l.decl;
+  $('#northState').textContent = l.cals && l.cals.length ? '(checked on stars)' : l.decl || l.off ? '(set)' : '(not set yet)';
+  if (document.activeElement !== $('#off')) $('#off').value = l.off;
+  $('#ll').value = l.lat != null ? l.lat.toFixed(5) + ', ' + l.lon.toFixed(5) : '';
+  const q = sortedTrue(), n = q.length;
+  $('#undo').disabled = !l.undo.length; $('#clear').disabled = !n; $('#locDel').disabled = Object.keys(D.locs).length < 2;
+  const g = widestGap(q);
+  let sum = n ? n + ' point' + (n === 1 ? '' : 's') + '. Widest gap ' + Math.round(g) + '°' + (g > 30 ? ', so add a few more there.' : '.') : 'No points yet. Tap Start, aim at a treetop and tap.';
+  if (n && g > BIG_GAP) sum += ' Gaps over ' + BIG_GAP + '° count as blocked until you fill them.';
+  if (n && l.dirty) sum += ' Not saved to a file yet.';
+  $('#sum').textContent = sum;
+  const ol = $('#pts'); ol.innerHTML = '';
+  q.forEach(v => {
+    const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+    s.textContent = fmtAz(v.az) + ', ' + v.alt.toFixed(1) + '° up'; b.type = 'button'; b.textContent = 'Delete'; b.setAttribute('aria-label', 'Delete the point at ' + fmtAz(v.az)); b.onclick = () => delPoint(v.i);
+    li.append(s, b); ol.appendChild(li);
+  });
+  renderStars(); renderCals();
+  draw(q);
+}
+function draw(q) {
+  const c = $('#sky'), dpr = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth || 300, H = c.clientHeight || 120;
+  c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue(k).trim();
+  const top = 60, Y = a => H - 14 - Math.max(0, Math.min(top, a)) / top * (H - 20), X = az => az / 360 * W;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = col('--line'); g.lineWidth = 1; g.fillStyle = col('--dim'); g.font = '11px system-ui';
+  [0, 90, 180, 270].forEach((a, i) => { g.beginPath(); g.moveTo(X(a), 0); g.lineTo(X(a), H - 12); g.stroke(); g.fillText('NESW'[i], X(a) + 3, H - 2); });
+  [15, 30, 45].forEach(a => { g.beginPath(); g.moveTo(0, Y(a)); g.lineTo(W, Y(a)); g.stroke(); g.fillText(a + '°', 2, Y(a) - 2); });
+  if (!q.length) return;
+  g.globalAlpha = .3; g.fillStyle = col('--acc'); g.beginPath(); g.moveTo(0, H - 14);
+  for (let az = 0; az <= 360; az += 0.5) g.lineTo(X(az), Y(fillAt(q, az % 360)));
+  g.lineTo(W, H - 14); g.closePath(); g.fill(); g.globalAlpha = 1;
+  g.strokeStyle = col('--acc'); g.lineWidth = 2; g.beginPath(); for (let az = 0; az <= 360; az += 0.5) { const y = Y(fillAt(q, az % 360)); az ? g.lineTo(X(az), y) : g.moveTo(X(az), y); } g.stroke();
+  g.fillStyle = col('--x'); q.forEach(v => { g.beginPath(); g.arc(X(v.az), Y(v.alt), 3, 0, 7); g.fill(); });
+}
+
+/* ---------- true north from the stars ---------- */
+/* bright stars, J2000 right ascension in hours and declination in degrees */
+const STARS = [['Sirius', 6.7525, -16.716], ['Arcturus', 14.2610, 19.182], ['Vega', 18.6156, 38.784], ['Capella', 5.2782, 45.998], ['Rigel', 5.2423, -8.202],
+  ['Procyon', 7.6550, 5.225], ['Betelgeuse', 5.9195, 7.407], ['Altair', 19.8464, 8.868], ['Aldebaran', 4.5987, 16.509], ['Spica', 13.4199, -11.161],
+  ['Antares', 16.4901, -26.432], ['Pollux', 7.7553, 28.026], ['Fomalhaut', 22.9608, -29.622], ['Deneb', 20.6905, 45.280], ['Regulus', 10.1395, 11.967], ['Polaris', 2.5303, 89.2641]];
+function starNow(raH, decD, lat, lon, ms) { /* J2000 position precessed to now, then to bearing and height */
+  const jd = ms / 86400000 + 2440587.5, T = (jd - 2451545) / 36525, as = R / 3600;
+  const ra0 = raH * 15 * R, de0 = decD * R;
+  const ze = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T * T * T) * as, z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T * T * T) * as, th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T * T * T) * as;
+  const A = Math.cos(de0) * Math.sin(ra0 + ze), B = Math.cos(th) * Math.cos(de0) * Math.cos(ra0 + ze) - Math.sin(th) * Math.sin(de0), C = Math.sin(th) * Math.cos(de0) * Math.cos(ra0 + ze) + Math.cos(th) * Math.sin(de0);
+  const ra = Math.atan2(A, B) + z, de = Math.asin(Math.max(-1, Math.min(1, C)));
+  const gmst = wrap360(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T) * R;
+  const H = gmst + lon * R - ra, ph = lat * R;
+  const alt = Math.asin(Math.sin(ph) * Math.sin(de) + Math.cos(ph) * Math.cos(de) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H) * Math.cos(de), Math.sin(de) * Math.cos(ph) - Math.cos(de) * Math.sin(ph) * Math.cos(H));
+  return { az: wrap360(az / R), alt: alt / R };
+}
+const polarisNow = (lat, lon, ms) => starNow(2.5303, 89.2641, lat, lon, ms);
+function renderStars() {
+  const l = L(), sel = $('#starSel'), keep = sel.value;
+  if (l.lat == null) { sel.innerHTML = '<option value="">Set where you are standing first</option>'; $('#starHelp').textContent = ''; return; }
+  const now = Date.now(), up = STARS.map(s => Object.assign({ name: s[0] }, starNow(s[1], s[2], l.lat, l.lon, now))).filter(s => s.alt >= 10 && s.alt <= 65).sort((a, b) => a.az - b.az);
+  if (!up.length) { sel.innerHTML = '<option value="">No bright stars up right now</option>'; $('#starHelp').textContent = 'Check again after dark.'; return; }
+  sel.innerHTML = up.map(s => '<option value="' + s.name + '">' + s.name + ', ' + Math.round(s.alt) + '° up in the ' + dir(s.az) + '</option>').join('');
+  if (up.some(s => s.name === keep)) sel.value = keep;
+  $('#starHelp').textContent = 'Sirius, Vega and Capella are the easiest to spot. Polaris works too: find the Big Dipper and follow the two stars at the end of its cup.';
+}
+function targetAz(t) { if (t.az != null) return t.az; const s = STARS.find(x => x[0] === t.name); return starNow(s[1], s[2], L().lat, L().lon, Date.now()).az; }
+function armFor(t) {
+  S.arm = t; S.lastSave = 0;
+  $('#armBox').textContent = 'Star check: aim the cross at ' + t.label + ', hold still, then tap.'; $('#armBox').hidden = false;
+  $('#tap').textContent = 'Check north on ' + t.label; $('#armCancel').hidden = false;
+  $('#cam').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function disarm() { S.arm = null; $('#armBox').hidden = true; $('#tap').textContent = 'Save this point'; $('#armCancel').hidden = true; }
+function calibrate(r) {
+  const t = S.arm; disarm();
+  const az = targetAz(t);
+  L().cals.push({ name: t.label, az: Math.round(az * 100) / 100, mag: Math.round(r.mag * 100) / 100 }); if (L().cals.length > 8) L().cals.shift();
+  applyCals(); changed(); $('#northCard').open = true;
+  if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+}
+function calDelta(c) { return wrap180(c.az - (c.mag + L().decl)); }
+function applyCals() {
+  const c = L().cals; if (!c.length) return;
+  let sx = 0, sy = 0; c.forEach(v => { const d = calDelta(v) * R; sx += Math.sin(d); sy += Math.cos(d); });
+  L().off = Math.round(Math.atan2(sx, sy) / R * 10) / 10;
+}
+function renderCals() {
+  const l = L(), c = l.cals; if (!c.length) { if (!$('#northMsg').dataset.keep) northMsg(''); return; }
+  const ds = c.map(calDelta), spread = Math.max(...ds.map(d => Math.abs(wrap180(d - l.off))));
+  let m = 'North fixed from ' + c.map(v => v.name).join(', ') + '. Correction ' + (l.off > 0 ? '+' : '') + l.off + '°.';
+  let bad = false;
+  if (c.length > 1) m += spread <= 3 ? ' They agree within ' + spread.toFixed(1) + '°.' : (bad = true, ' They disagree by up to ' + spread.toFixed(1) + '°. Metal nearby, like a car, a fence or the Seestar itself, can bend the compass. Step away and check again.');
+  else m += ' A second star in another direction would confirm it.';
+  if (Math.abs(l.decl) > 3 && Math.abs(l.off + l.decl) < 2.5) { bad = true; m += ' This phone seems to give true north already. Set the declination under Numbers to 0, then check again.'; }
+  else if (Math.abs(l.off) > 10) { bad = true; m += ' That is a big correction, so check you aimed at the right star.'; }
+  northMsg(m, bad);
+}
+function northMsg(m, bad, keep) { const e = $('#northMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); if (keep) e.dataset.keep = '1'; else delete e.dataset.keep; }
+
+/* ---------- location ---------- */
+function parseLL(s) { const m = String(s).trim().match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/); if (!m) return null; const lat = +m[1], lon = +m[2]; return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null; }
+function llMsg(m, bad) { const e = $('#llMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); }
+
+/* ---------- skyline file (CSV) ---------- */
+function csvText() {
+  const l = L(), q = sortedTrue(), r = ['# Horizon tracer skyline. Bearings are true north, heights in degrees above level.', 'name,' + D.cur.replace(/\s*[,\r\n]+\s*/g, ' ')];
+  if (l.lat != null) r.push('lat,' + l.lat.toFixed(5), 'lon,' + l.lon.toFixed(5));
+  r.push('declination,' + l.decl, 'offset,' + l.off);
+  if (l.cals.length) r.push('north_check,' + l.cals.map(c => c.name).join(' '));
+  r.push('phone,' + (S.src === 'ios' ? 'iPhone compass and gyro' : S.src === 'abs' ? 'absolute orientation' : 'unknown'), 'made,' + new Date().toISOString(), 'bearing_true,altitude,bearing_magnetic,compass_accuracy');
+  q.forEach(v => { const p = l.points[v.i]; r.push(v.az.toFixed(2) + ',' + v.alt.toFixed(2) + ',' + p.mag.toFixed(2) + ',' + (p.acc != null ? p.acc : '')); });
+  return r.join('\n') + '\n';
+}
+async function exportCSV() {
+  if (!L().points.length) { csvMsg('Trace a few points first.', true); return; }
+  if (L().lat == null && !confirm('No location is set yet. The planner will ask for it when you import. Save the file anyway?')) { $('#ll').focus(); return; }
+  const name = D.cur.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'skyline';
+  const fn = name + '-skyline.csv', text = csvText();
+  const done = how => { L().dirty = false; save(); render(); csvMsg(how); $('#nextSteps').hidden = false; };
+  try {
+    const file = new File([text], fn, { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: fn }); done('Shared ' + fn + '. Pick Save to Files if you haven\'t.'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') { csvMsg('Save cancelled.'); return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); done('Downloaded ' + fn + '.');
+}
+function splitRow(s) { /* semicolon or tab files can use a comma as the decimal mark */
+  const d = s.includes(';') ? ';' : s.includes('\t') ? '\t' : ',';
+  return s.split(d).map(x => { x = x.trim().replace(/^"(.*)"$/, '$1'); return d === ',' ? x : x.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'); });
+}
+async function importCSV(f) {
+  let t = ''; try { t = await f.text(); } catch (e) { csvMsg('Could not read that file.', true); return; }
+  const meta = {}, pts = [], isNum = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+  t.replace(/^﻿/, '').split(/\r?\n/).forEach(raw => {
+    const s = raw.trim(); if (!s || s[0] === '#') return; const c = splitRow(s);
+    if (c.length >= 2 && isNum.test(c[0]) && isNum.test(c[1])) { const az = +c[0], alt = +c[1]; if (alt >= -10 && alt <= 90) pts.push({ az: wrap360(az), alt, mag: c[2] && isNum.test(c[2]) ? wrap360(+c[2]) : null }); return; }
+    const k = c[0].toLowerCase(); if (c.length >= 2 && /^[a-z][a-z_ ]*$/.test(k)) meta[k] = c.slice(1).join(',').trim();
+  });
+  if (!pts.length) { csvMsg('No direction and height rows found in that file.', true); return; }
+  const base = (meta.name || f.name.replace(/\.[^.]+$/, '') || 'Imported').replace(/\s+/g, ' ').trim().slice(0, 34) || 'Imported';
+  let name = base, i = 2; while (has(D.locs, name) && D.locs[name].points.length) name = base + ' (' + i++ + ')';
+  const decl = isFinite(num(meta.declination)) ? num(meta.declination) : DEFAULT_DECL, off = isFinite(num(meta.offset)) ? num(meta.offset) : 0;
+  const lat = num(meta.lat), lon = num(meta.lon), l = mkLoc(decl);
+  Object.assign(l, { off, lat: isFinite(lat) ? lat : null, lon: isFinite(lon) ? lon : null, points: pts.map(p => ({ mag: Math.round((p.mag != null ? p.mag : wrap360(p.az - decl - off)) * 100) / 100, alt: p.alt, t: Date.now() })) });
+  D.locs[name] = l; D.cur = name; disarm(); save(); render(); csvMsg('Loaded ' + pts.length + ' points into ' + name + '.');
+}
+function csvMsg(m, bad) { const e = $('#csvMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600); }
+const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+/* ---------- wiring ---------- */
+$('#go').onclick = start;
+$('#tap').addEventListener('pointerdown', grab);
+$('#tap').onclick = onTap;
+$('#cam').addEventListener('pointerdown', e => { if ($('#start').hidden) grab(); });
+$('#cam').addEventListener('click', e => { if ($('#start').hidden && !$('#tap').disabled) onTap(); });
+$('#undo').onclick = undo;
+$('#clear').onclick = clearAll;
+$('#armCancel').onclick = disarm;
+$('#redBtn').onclick = () => { const on = !document.documentElement.classList.contains('red'); document.documentElement.classList.toggle('red', on); $('#redBtn').setAttribute('aria-pressed', on); try { localStorage.setItem('ht1:red', on ? '1' : '0'); } catch (e) {} draw(sortedTrue()); };
+$('#locSel').onchange = e => { if (has(D.locs, e.target.value)) { D.cur = e.target.value; disarm(); save(); render(); } };
+$('#locNew').onclick = () => { const n = cleanName(prompt('Name for the new location', 'Dark site')); if (!n) return; if (!has(D.locs, n)) D.locs[n] = mkLoc(L().decl); D.cur = n; disarm(); save(); render(); };
+$('#locRen').onclick = () => { const n = cleanName(prompt('New name', D.cur)); if (!n || n === D.cur) return; if (has(D.locs, n)) { toast('There is already a location called ' + n); return; } D.locs[n] = L(); delete D.locs[D.cur]; D.cur = n; save(); render(); };
+$('#locDel').onclick = () => { if (Object.keys(D.locs).length < 2) return; if (!confirm('Delete ' + D.cur + ' and its ' + L().points.length + ' points? This can\'t be undone.')) return; delete D.locs[D.cur]; D.cur = Object.keys(D.locs)[0]; disarm(); save(); render(); };
+$('#decl').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) < 60) { L().decl = v; applyCals(); changed(); } else render(); };
+$('#off').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) <= 180) { L().off = v; L().cals = []; changed(); northMsg('Correction set by hand to ' + v + '°.', false, true); } else render(); };
+$('#declSign').onclick = () => { L().decl = -L().decl; applyCals(); changed(); };
+$('#offSign').onclick = () => { L().off = -L().off; L().cals = []; changed(); };
+$('#offReset').onclick = () => { L().off = 0; L().cals = []; disarm(); changed(); northMsg('Star check cleared. The correction is back to 0.', false, true); };
+$('#starGo').onclick = () => { const n = $('#starSel').value; if (!n || L().lat == null) return; armFor({ name: n, label: n }); };
+$('#starUse').onclick = () => { const v = num($('#starAz').value); if (!isFinite(v)) { northMsg('Type the true bearing first.', true, true); return; } armFor({ az: wrap360(v), label: 'your mark (' + wrap360(v).toFixed(1) + '°)' }); };
+$('#ll').onchange = e => { const p = parseLL(e.target.value); if (!p) { llMsg('Type it like 51.4779, -0.0015', true); return; } L().lat = p.lat; L().lon = p.lon; changed(); llMsg('Location set.'); };
+$('#gps').onclick = () => {
+  if (!navigator.geolocation) { llMsg('This browser has no location access.', true); return; }
+  llMsg('Finding you…');
+  navigator.geolocation.getCurrentPosition(p => { L().lat = p.coords.latitude; L().lon = p.coords.longitude; changed(); llMsg('Location set, accurate to about ' + Math.round(p.coords.accuracy) + ' m.'); },
+    e => llMsg(e.code === 1 ? 'Location access was turned down. You can type the numbers instead.' : 'Could not get a location. You can type the numbers instead.', true), { enableHighAccuracy: true, timeout: 15000 });
+};
+$('#exp').onclick = exportCSV;
+$('#imp').onclick = () => $('#impFile').click();
+$('#impFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importCSV(f); };
+window.addEventListener('resize', () => draw(sortedTrue()));
+setInterval(() => { if (L().lat != null && $('#northCard').open) renderStars(); }, 60000);
+if (document.documentElement.classList.contains('red')) $('#redBtn').setAttribute('aria-pressed', 'true');
+if (!window.isSecureContext) $('#startMsg').textContent = 'This page has to be opened from an https address for the camera and compass to work.';
+if (!Object.values(D.locs).some(l => l.points.length)) $('#howTo').open = true;
+render();
+</script>
+</body></html>
