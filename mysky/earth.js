@@ -121,7 +121,9 @@
     if (!E.mesh || (!force && ms - E.t < 1000)) return;
     E.t = ms;
     const s = sunEq(ms), M = eqMat();
-    E.pos.copy(C.eqVec(-s.v[0], -s.v[1], -s.v[2])).multiplyScalar(AU);
+    const SS = window.MySkySolar, eb = SS ? SS.at('Mars', ms) : null; /* the same Earth the planets and the Moon are placed around */
+    if (eb) E.pos.copy(C.eqVec(eb.earth[0], eb.earth[1], eb.earth[2])).multiplyScalar(AU);
+    else E.pos.copy(C.eqVec(-s.v[0], -s.v[1], -s.v[2])).multiplyScalar(AU);
     E.sunDir.copy(E.pos).normalize().negate();
     E.gast = gastOf(s.f);
     const Rz = new T.Matrix4().makeRotationZ(E.gast * D2R);
@@ -246,18 +248,24 @@
       const f = C.fieldOf(p);
       if (o && o.pid === p.id && o.rot === (p.rot || 0)) return;
       if (o) dropPic(t.id);
-      const c = new T.Vector3(...S.vec(t.ra, t.dec)), a = t.ra * D2R, de = t.dec * D2R;
-      const N = new T.Vector3(-Math.sin(de) * Math.cos(a), -Math.sin(de) * Math.sin(a), Math.cos(de)), W = new T.Vector3().crossVectors(c, N).normalize();
-      const w = 2 * RP * Math.tan(f.aw * D2R / 2), h = 2 * RP * Math.tan(f.ah * D2R / 2);
       const mat = new T.ShaderMaterial({ uniforms: { map: { value: null }, op: { value: 1 }, rot: { value: (p.rot || 0) * D2R }, has: { value: 0 } }, vertexShader: PIC_V, fragmentShader: PIC_F, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide });
       const m = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
-      m.matrixAutoUpdate = false; m.matrix.makeBasis(W, N, c.clone().negate()).scale(new T.Vector3(w, h, 1)).setPosition(c.clone().multiplyScalar(RP));
-      m.renderOrder = 4; m.frustumCulled = false; G.sky.add(m);
-      o = { t, p, m, c, pid: p.id, rot: p.rot || 0, aw: f.aw, ah: f.ah, tex: null };
+      m.matrixAutoUpdate = false; m.renderOrder = 4; m.frustumCulled = false; G.sky.add(m);
+      o = { t, p, m, c: new T.Vector3(), pid: p.id, rot: p.rot || 0, aw: f.aw, ah: f.ah, tex: null };
+      aimPic(o);
       G.pics.set(t.id, o); loadPic(o);
     });
     [...G.pics.keys()].forEach(id => { if (!keep.has(id)) dropPic(id); });
     coverage();
+  }
+  /* a picture sits at its target's place on the sky. A planet or the Moon sits where it is at the time shown */
+  function aimPic(o) {
+    const t = o.t; let ra = t.ra, dec = t.dec;
+    if (t.solar && window.MySkySolar) { const r = window.MySkySolar.at(t.id, D.ms || Date.now()); if (r) { ra = r.ra; dec = r.dec; } }
+    const c = o.c.set(...S.vec(ra, dec)), a = ra * D2R, de = dec * D2R;
+    const N = new T.Vector3(-Math.sin(de) * Math.cos(a), -Math.sin(de) * Math.sin(a), Math.cos(de)), W = new T.Vector3().crossVectors(c, N).normalize();
+    const w = 2 * RP * Math.tan(o.aw * D2R / 2), h = 2 * RP * Math.tan(o.ah * D2R / 2);
+    o.m.matrix.makeBasis(W, N, c.clone().negate()).scale(new T.Vector3(w, h, 1)).setPosition(c.clone().multiplyScalar(RP));
   }
   function dropPic(id) { const o = G.pics.get(id); if (!o) return; G.sky.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); if (o.tex) o.tex.dispose(); G.pics.delete(id); }
   /* pictures load one at a time and are kept small (512 px) so a big collection stays light */
@@ -279,7 +287,7 @@
   }
   /* how much of the whole sky your pictures cover, counted on an even grid of points over the sphere */
   function coverage() {
-    const list = [...G.pics.values()];
+    const list = [...G.pics.values()].filter(o => !o.t.solar); /* planets and the Moon wander, so they don't count as sky you've covered */
     if (!list.length) { D.cover = null; return; }
     const n = C.lite ? 60000 : 160000, ga = Math.PI * (3 - Math.sqrt(5));
     const fp = list.map(o => {
@@ -322,7 +330,7 @@
     for (let t = from; t <= from + 86400000; t += 600000) { const a = sunAltAt(t); if (a < lo) { lo = a; best = t; } }
     return best;
   }
-  function setTime(ms, why) { D.ms = ms; D.why = why || ''; D.fdirty = true; showTime(); }
+  function setTime(ms, why) { D.ms = ms; D.why = why || ''; D.fdirty = true; if (G) G.pics.forEach(o => { if (o.t.solar) aimPic(o); }); showTime(); }
   function showTime() {
     const a = sunAltAt(D.ms), sky = a > -0.8 ? 'Daylight, stars hidden' : a > -12 ? 'Twilight' : a > -18 ? 'Nearly dark' : 'Dark sky';
     const now = Math.abs(D.ms - Date.now()) < 120000;

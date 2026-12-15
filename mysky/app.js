@@ -30,7 +30,9 @@
     emission: { name: 'Emission nebula', css: '--k-emission', rgb: [1.0, 0.42, 0.54] },
     planetary: { name: 'Planetary nebula', css: '--k-planetary', rgb: [0.37, 0.88, 0.78] },
     snr: { name: 'Supernova remnant', css: '--k-snr', rgb: [0.77, 0.55, 1.0] },
-    reflection: { name: 'Reflection nebula', css: '--k-reflection', rgb: [0.44, 0.66, 1.0] }
+    reflection: { name: 'Reflection nebula', css: '--k-reflection', rgb: [0.44, 0.66, 1.0] },
+    planet: { name: 'Planet', css: '--k-planet', rgb: [1.0, 0.72, 0.45] },
+    moon: { name: 'Moon', css: '--k-moon', rgb: [0.86, 0.86, 0.8] }
   };
   const NEB = ['emission', 'planetary', 'snr', 'reflection'];
   const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#fff';
@@ -65,6 +67,7 @@
     return { lo, hi, mid: (lo + hi) / 2, range: vals.length > 1 && hi > lo };
   }
   function lyShort(v) {
+    if (v < 0.05) { const s = v * 31557600; return s < 120 ? +s.toPrecision(2) + ' light seconds' : s < 7200 ? Math.round(s / 60) + ' light minutes' : +(s / 3600).toPrecision(2) + ' light hours'; }
     if (v >= 1e9) return +(v / 1e9).toPrecision(2) + ' billion ly';
     if (v >= 1e6) return +(v / 1e6).toPrecision(v >= 1e8 ? 3 : 2) + ' million ly';
     return Math.round(v).toLocaleString('en-US') + ' ly';
@@ -96,8 +99,36 @@
       t.isM = /^M\d+$/.test(t.id); t.mnum = t.isM ? +t.id.slice(1) : 999;
       BY[t.key] = t;
     });
+    addSolar();
     /* common names also find a target, but ids win. A few well known second names are searchable too */
     CAT.forEach(t => { if (t.nkey && !BY[t.nkey]) BY[t.nkey] = t; t.also = ALSO[t.key] || []; t.akey = t.also.map(norm).join('|'); t.also.forEach(a => { if (!BY[norm(a)]) BY[norm(a)] = t; }); });
+  }
+  /* the planets and the Moon move, so each one is placed where it was when you took your newest picture of it,
+     from NASA JPL's orbit table (solar.js). Before you have a picture, it shows where it is now */
+  const SOLAR_ORDER = ['Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+  const SOLAR_KM = { Moon: 3475, Mercury: 4879, Venus: 12104, Mars: 6779, Jupiter: 139822, Saturn: 116464, Uranus: 50724, Neptune: 49244 };
+  function addSolar() {
+    const SS = window.MySkySolar; if (!SS) return;
+    SS.BODIES.forEach(b => {
+      if (BY[norm(b.id)]) return;
+      const t = { id: b.id, name: b.id, kind: b.kind, type: b.type, solar: true, mag: null };
+      t.key = norm(t.id); t.nkey = t.key; t.isM = false; t.mnum = 999;
+      ABOUT[t.id] = { s: 'About ' + SOLAR_KM[b.id].toLocaleString('en-US') + ' km across (NASA planetary fact sheet)' };
+      CAT.push(t); BY[t.key] = t;
+      solarPlace(t, null);
+    });
+  }
+  function solarPlace(t, p) {
+    const SS = window.MySkySolar; if (!SS) return;
+    let ms = p && p.taken ? Date.parse(p.taken) : NaN; if (!isFinite(ms)) ms = p && p.added ? Date.parse(p.added) : Date.now(); if (!isFinite(ms)) ms = Date.now();
+    const r = SS.at(t.id, ms); if (!r) return;
+    const AUL = SS.AU_KM / SS.LY_KM;
+    t.ra = r.ra; t.dec = r.dec; t.when = ms; t.km = r.km;
+    t.dir = dirOf(t.ra, t.dec); t.north = northOf(t.ra, t.dec);
+    t.dist = { lo: r.ly, hi: r.ly, mid: r.ly, range: false };
+    if (t.id === 'Moon') { const en = SS.at('Mars', Date.now()).earth; t.pos = eqVec(en[0], en[1], en[2]).multiplyScalar(AUL).addScaledVector(t.dir, r.ly); } /* beside Earth as it is drawn now, in the direction you saw it */
+    else t.pos = eqVec(r.helio[0], r.helio[1], r.helio[2]).multiplyScalar(AUL);
+    const a = ABOUT[t.id]; if (a) { a.d = Math.round(r.km).toLocaleString('en-US') + ' km from Earth'; a.ds = p ? 'when you took this, from NASA JPL\'s orbit table' : 'right now, from NASA JPL\'s orbit table'; }
   }
   const ALSO = { NGC6960: ["Witch's Broom"], NGC6992: ['Network Nebula'], M45: ['Seven Sisters'], M17: ['Swan Nebula'], M16: ['Pillars of Creation'], M42: ['Great Orion Nebula'], M44: ['Praesepe'], M27: ['Apple Core Nebula'] };
   const label = t => t.name && norm(t.name) !== t.key ? t.name : t.id;
@@ -243,7 +274,7 @@
     { lo: 1e7, hi: 1e8, name: '10 to 100 million ly', hint: 'Galaxies beyond our group' },
     { lo: 1e8, hi: Infinity, name: 'Over 100 million ly', hint: 'Light that left while dinosaurs were alive' }
   ];
-  const tierOf = t => t.dist ? TIERS.findIndex(x => t.dist.mid >= x.lo && t.dist.mid < x.hi) : -1;
+  const tierOf = t => t.dist && !t.solar ? TIERS.findIndex(x => t.dist.mid >= x.lo && t.dist.mid < x.hi) : -1;
   const PATHS = [
     { id: 'ladder', name: 'Light ladder', blurb: 'One target in every ring, from the Sun\'s backyard out to the deepest light in the catalog.', tiers: true },
     { id: 'nebula', name: 'Nebula hunter', blurb: 'Catch one of each kind of glowing cloud: a star nursery, a dying star\'s shell, a supernova wreck and a dusty mirror.', kinds: NEB },
@@ -266,7 +297,7 @@
     if (p.kinds) {
       const steps = p.kinds.map(k => {
         const got = Object.keys(MINE).map(id => BY[norm(id)]).filter(t => t.kind === k);
-        const sug = CAT.filter(t => t.kind === k && !have(t.id)).sort((a, b) => a.mag - b.mag).slice(0, 3);
+        const sug = CAT.filter(t => t.kind === k && !have(t.id)).sort((a, b) => (a.mag == null ? 99 : a.mag) - (b.mag == null ? 99 : b.mag)).slice(0, 3);
         return { title: KIND[k].name, sub: got.length ? 'Done with ' + label(got[0]) : 'Try ' + sug.map(label).join(', '), done: !!got.length, t: got[0] || null, ghosts: got.length ? [] : sug };
       });
       return { steps, done: steps.filter(s => s.done).length, total: steps.length };
@@ -376,7 +407,7 @@
   }
 
   /* ---------- the 3D scene ---------- */
-  let R = null, EARTH = null;
+  let R = null, EARTH = null; const EARTH_N = { x: 0, y: 0, z: 0 };
   const cam = { F: new T.Vector3(), r: 120000, rT: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false, roll: 0, vy: 0, vp: 0 };
   const sel = { id: null, path: store.get('path', null) };
 
@@ -407,6 +438,7 @@
     buildStars(); buildGalaxy(); buildRings(); buildHome(); buildDust();
     resize(); addEventListener('resize', resize);
     EARTH = window.MySkyEarth && window.NSKY ? window.MySkyEarth : null;
+    { const n = eqVec(0, 0, 1); EARTH_N.x = n.x; EARTH_N.y = n.y; EARTH_N.z = n.z; }
     if (EARTH) {
       try {
         EARTH.init({ T, renderer, scene, eqVec, dot: R.dot, lite: LITE, px: () => R.px, toast, label, fieldOf, urlOf: (p, w) => urlOf(p, w),
@@ -562,6 +594,7 @@
   }
   async function placeTarget(t, list) {
     const p = list[0], o = R.objs[t.id] || (R.objs[t.id] = { t });
+    if (t.solar && (o.p !== p || !o.plane)) { solarPlace(t, p); if (o.plane) { const u = t.dir, N = t.north.clone(), W = new T.Vector3().crossVectors(u, N).normalize(); o.basis = new T.Matrix4().makeBasis(W, N, u.clone().negate()); } if (o.glow) o.glow.position.copy(t.pos); if (o.thumb) o.thumb.position.copy(t.pos); }
     o.p = p;
     const kc = new T.Color().setRGB(KIND[t.kind].rgb[0], KIND[t.kind].rgb[1], KIND[t.kind].rgb[2]);
     if (!o.glow) {
@@ -688,6 +721,16 @@
   /* ---------- drawing a frame ---------- */
   const V = new T.Vector3(), PJ = new T.Vector3(), QI = new T.Quaternion();
   let labPool = [], last = performance.now(), dirty = true;
+  /* targets sit light years away, so when Earth fills part of the view, the ones behind its disc are hidden by it */
+  const EV = { a: null };
+  function behindEarth(p, c) {
+    if (!EARTH || EARTH.px < 6) return 0;
+    if (!EV.a) { EV.a = new T.Vector3(); EV.b = new T.Vector3(); }
+    const e = EV.a.copy(EARTH.pos).sub(c.position), q = EV.b.copy(p).sub(c.position), de = e.length();
+    if (q.length() < de) return 0;
+    const ang = e.angleTo(q), rad = Math.asin(Math.min(1, EARTH.RE / de));
+    return 1 - smooth(rad * 0.97, rad * 1.06, ang);
+  }
   function screenOf(p) { PJ.copy(p).project(R.camera); if (PJ.z > 1 || PJ.z < -1) return null; return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -720,6 +763,7 @@
     /* close to your picture, turn the view so the sky's north is up, as the telescope saw it */
     let rollT = 0; const so = sel.id && R.objs[sel.id];
     if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
+    else if (EARTH && EARTH.px > 40) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = EARTH_N; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); } /* close to Earth, its north pole is up */
     let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); cam.roll += dr * Math.min(1, dt * 3);
     if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
     c.near = Math.max(cam.r * 0.002, 1e-14); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
@@ -729,6 +773,7 @@
        far stars fade back, so nothing streaks across your picture */
     c.getWorldDirection(V); let fk = 0;
     Object.values(R.objs).forEach(o => { if (!o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
+    if (EARTH && EARTH.px > 30) { PJ.copy(EARTH.pos).sub(c.position); if (PJ.dot(V) > 0) fk = Math.max(fk, smooth(30, 160, EARTH.px)); } /* Earth up close calms the band too */
     R.fk = lerp(R.fk || 0, fk, 1 - Math.exp(-dt * 4));
     const calm = 1 - R.fk * 0.94;
     if (R.stars) R.stars.material.uniforms.uA.value = (1 - smooth(3000, 40000, camD)) * (1 - R.fk * 0.55);
@@ -742,9 +787,10 @@
     Object.values(R.objs).forEach(o => {
       const d = c.position.distanceTo(o.t.pos), hpx = o.size.h / d * R.px, isSel = sel.id === o.t.id;
       const big = smooth(70, 150, hpx), tA = 1 - smooth(110, 190, hpx);
-      o.thumb.material.opacity = tA; o.thumb.visible = tA > 0.01;
+      const hid = behindEarth(o.t.pos, c); o.hid = hid;
+      o.thumb.material.opacity = tA * (1 - hid); o.thumb.visible = o.thumb.material.opacity > 0.01;
       const ts = (isSel ? 54 : 44) * (LITE ? 0.9 : 1); o.thumb.scale.setScalar(ts * pxScale);
-      o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big);
+      o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big) * (1 - hid);
       o.plane.visible = big > 0.01 && !!o.big; o.plane.material.uniforms.op.value = big;
       if (hpx > 45 && !o.big && (!want || hpx > want.h)) want = { o, h: hpx };
       if (o.big) { R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id)); if (hpx > 45) nb++; }
@@ -774,7 +820,7 @@
     const items = Object.values(R.objs).map(o => ({ o, pri: (sel.id === o.t.id ? 1e8 : 0) + o.hpx }));
     items.sort((a, b) => b.pri - a.pri);
     items.forEach(({ o }) => {
-      const s = screenOf(o.t.pos); if (!s) return;
+      const s = screenOf(o.t.pos); if (!s || o.hid > 0.5) return;
       const off = o.tA > 0.3 ? 30 : Math.min(o.hpx / 2, R.h * 0.4) + 6;
       out.push({ x: s.x - 40, y: s.y + off, w: 80, html: esc(label(o.t)) + '<small>' + lyShort(o.t.dist.mid) + '</small>', cls: sel.id === o.t.id ? 'sel' : '', center: true });
     });
@@ -872,9 +918,12 @@
   const sheetOpen = () => !$('sheet').classList.contains('off');
   function openSheet(title, html, kind, full) {
     $('shTitle').textContent = title; $('shBody').innerHTML = html; $('shBody').scrollTop = 0;
-    $('sheet').classList.remove('off'); $('sheet').classList.toggle('full', !!full); $('sheet').setAttribute('aria-hidden', 'false'); sheetKind = kind;
+    $('shPill').hidden = true; $('sheet').classList.remove('off'); fullSheet(!!full); $('sheet').setAttribute('aria-hidden', 'false'); sheetKind = kind;
   }
-  function closeSheet() { $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); sheetKind = null; if (sel.id && $('peek').classList.contains('off')) sel.id = null; }
+  function tuckSheet() { $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); $('shPill').textContent = $('shTitle').textContent; $('shPill').hidden = false; }
+  function untuckSheet() { $('shPill').hidden = true; $('sheet').classList.remove('off'); $('sheet').setAttribute('aria-hidden', 'false'); }
+  function fullSheet(on) { $('sheet').classList.toggle('full', on); $('shFull').setAttribute('aria-pressed', String(on)); $('shFull').setAttribute('aria-label', on ? 'Make the panel smaller' : 'Make the panel full screen'); }
+  function closeSheet() { $('shPill').hidden = true; $('sheet').classList.add('off'); $('sheet').setAttribute('aria-hidden', 'true'); sheetKind = null; if (sel.id && $('peek').classList.contains('off')) sel.id = null; }
 
   /* the small card at the bottom: what you're looking at, and a way to hop to the next one */
   const tour = () => Object.keys(MINE).map(id => BY[norm(id)]).filter(t => t.pos).sort((a, b) => a.dist.mid - b.dist.mid);
@@ -943,7 +992,7 @@
     const t = BY[norm(id)], list = MINE[t.id]; if (!list) return;
     sel.id = t.id; dirty = true;
     const a = ABOUT[t.id] || {}, p = list.find(x => x.id === showPid) || list[0];
-    const dist = t.dist, years = dist ? (dist.range ? 'between ' + yearsWords(dist.lo) + ' and ' + yearsWords(dist.hi) + ' years ago' : 'about ' + yearsWords(dist.mid) + ' years ago') : '';
+    const dist = t.dist, years = t.solar && dist ? 'about ' + lyShort(dist.mid).replace('light ', '') + ' before it reached you' : dist ? (dist.range ? 'between ' + yearsWords(dist.lo) + ' and ' + yearsWords(dist.hi) + ' years ago' : 'about ' + yearsWords(dist.mid) + ' years ago') : '';
     const f = fieldOf(p);
     let h = `<span class="chip" style="color:var(${KIND[t.kind].css})"><i></i>${esc(t.type || KIND[t.kind].name)}</span> <span class="chip">${esc(t.id)}</span>`;
     h += `<div class="hero" id="hero"><img src="${urlOf(p, 'full')}" alt="Your picture of ${esc(label(t))}" style="transform:rotate(${p.rot || 0}deg)"></div>`;
@@ -960,8 +1009,9 @@
     if (KINDTXT[t.kind]) h += `<p class="txt" style="color:var(--dim)">${esc(KINDTXT[t.kind])}</p>`;
     if (a.f) h += `<span class="lbl">Found by</span><p class="txt">${esc(a.f)}</p>`;
     if (a.x && a.x.length) h += '<span class="lbl">Worth knowing</span><ul class="x">' + a.x.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-    h += `<div class="acts"><button type="button" class="pri" data-act="d3">See it in 3D</button><button type="button" data-act="fly">Fly to it</button><button type="button" data-act="rot">Turn picture</button><button type="button" data-act="retarget">Wrong target?</button><button type="button" class="dang" data-act="del">Remove this shot</button></div>`;
-    h += `<p class="note">Placed at its measured distance and true direction. Your picture is drawn at its real size out there, as a Seestar S30 Pro frame of ${f.aw.toFixed(2)} by ${f.ah.toFixed(2)} degrees. If you cropped it, the size will be off. Seestar pictures aren't always north up, so use Turn picture if it looks rotated.</p>`;
+    h += `<div class="acts">${t.solar ? '' : '<button type="button" class="pri" data-act="d3">See it in 3D</button>'}<button type="button" ${t.solar ? 'class="pri" ' : ''}data-act="fly">Fly to it</button><button type="button" data-act="rot">Turn picture</button><button type="button" data-act="retarget">Wrong target?</button><button type="button" class="dang" data-act="del">Remove this shot</button></div>`;
+    if (t.solar) h += `<p class="note">${t.id === 'Moon' ? 'The Moon goes around Earth, so it is drawn beside Earth, in the direction you saw it when you took this picture.' : 'Planets move, so this one is drawn where it was when you took this picture, from NASA JPL\'s orbit table, and your picture faces Earth.'} The picture is drawn at its real size out there, as a Seestar S30 Pro frame of ${f.aw.toFixed(2)} by ${f.ah.toFixed(2)} degrees.</p>`;
+    else h += `<p class="note">Placed at its measured distance and true direction. Your picture is drawn at its real size out there, as a Seestar S30 Pro frame of ${f.aw.toFixed(2)} by ${f.ah.toFixed(2)} degrees. If you cropped it, the size will be off. Seestar pictures aren't always north up, so use Turn picture if it looks rotated.</p>`;
     openSheet(label(t), h, 'target');
     $('shBody').dataset.pid = p.id; $('shBody').dataset.tid = t.id;
   }
@@ -1008,8 +1058,9 @@
   function openMore() {
     let h = '<span class="lbl">Keep your sky safe</span><p class="muted">Your pictures live only in this browser. Deleting the home screen icon or clearing website data erases them. Save a backup file now and then.</p>';
     h += '<div class="acts"><button type="button" class="pri" data-act="backup">Save a backup</button><button type="button" data-act="restore">Restore a backup</button></div>';
-    const loose = PICS.filter(p => !p.tid).length;
+    const loose = PICS.filter(p => !p.tid && !p.nt).length, aside = PICS.filter(p => !p.tid && p.nt).length;
     if (loose) h += `<span class="lbl">Waiting for a target</span><p class="muted">${loose} picture${loose === 1 ? '' : 's'} saved here without a target yet.</p><div class="acts"><button type="button" class="pri" data-act="match">Match them now</button></div>`;
+    if (aside) h += `<p class="muted">${aside} picture${aside === 1 ? '' : 's'} set aside as not a target.</p><div class="acts"><button type="button" data-act="unaside">Sort them again</button></div>`;
     h += `<span class="lbl">Graphics</span><div class="acts"><button type="button" data-act="lite" aria-pressed="${LITE}">${LITE ? 'Lighter graphics is on' : 'Use lighter graphics'}</button></div><p class="fine">Lighter graphics draws fewer stars and smaller pictures. It's on by default for older iPads.</p>`;
     h += '<span class="lbl">How this map works</span>';
     h += '<p class="txt">Each target sits in its true direction from the Sun, at its measured distance in light years. Distances come from the Sky Planner target notes. Where sources disagree, the target sits at the middle of the range and the range is shown.</p>';
@@ -1030,7 +1081,7 @@
     const g = findTarget(guess);
     const draw = q => {
       const k = norm(q);
-      let L = CAT.slice().sort((a, b) => (a.isM ? 0 : 1) - (b.isM ? 0 : 1) || a.mnum - b.mnum || a.id.localeCompare(b.id, 'en', { numeric: true }));
+      let L = CAT.slice().sort((a, b) => (a.solar ? 0 : a.isM ? 1 : 2) - (b.solar ? 0 : b.isM ? 1 : 2) || (a.solar && b.solar ? SOLAR_ORDER.indexOf(a.id) - SOLAR_ORDER.indexOf(b.id) : 0) || a.mnum - b.mnum || a.id.localeCompare(b.id, 'en', { numeric: true }));
       if (k) L = L.filter(t => t.key.indexOf(k) >= 0 || t.nkey.indexOf(k) >= 0 || t.akey.indexOf(k) >= 0);
       let out = '';
       if (g && !k) out += row(g, true);
@@ -1045,14 +1096,22 @@
   /* pictures that need a target. Look-alikes are asked about together, with the closest sorted targets as quick picks.
      Pictures matched only by how they look are listed for a quick check. */
   let pending = [];
+  const SOLO = new Set(), UNDO = [], OPENG = new Set(); /* pictures you took out of a group, steps you can undo, groups showing every picture */
   function groupsOf(list) {
     const S = window.MySkySort, gs = [];
-    starGroups.forEach(g => { const m = g.filter(p => list.includes(p)); if (m.length) gs.push(m); });
+    starGroups.forEach(g => { const m = g.filter(p => list.includes(p) && !SOLO.has(p)); if (m.length) gs.push(m); });
     list.filter(p => !gs.some(g => g.includes(p))).forEach(p => {
-      const g = S && p.sig ? gs.find(g => g.some(o => o.sig && S.alike(p.sig, o.sig) >= GROUP)) : null;
+      const g = S && p.sig && !SOLO.has(p) ? gs.find(g => !SOLO.has(g[0]) && g.some(o => o.sig && S.alike(p.sig, o.sig) >= GROUP)) : null;
       if (g) g.push(p); else gs.push([p]);
     });
     return gs;
+  }
+  const snap = ps => ps.map(p => ({ p, tid: p.tid || null, by: p.by || null, nt: p.nt || 0, m3d: p.m3d || null }));
+  function remember(what, ps) { UNDO.push({ what, s: snap(ps) }); if (UNDO.length > 30) UNDO.shift(); }
+  async function undoLast() {
+    const u = UNDO.pop(); if (!u) return;
+    for (const x of u.s) { x.p.tid = x.tid; x.p.by = x.by; x.p.nt = x.nt; x.p.m3d = x.m3d; if (!x.tid) delete x.p.tid; if (!x.nt) delete x.p.nt; await DB.put(x.p); if (!x.tid && !x.nt && !pending.includes(x.p)) pending.push(x.p); }
+    await sync(true); toast('Undone. ' + u.what); openMatch();
   }
   function guessesFor(g) {
     const S = window.MySkySort, sc = {};
@@ -1073,15 +1132,17 @@
       if (lastSort.look.length) bits.push(lastSort.look.length + ' by stars that line up with a picture already sorted');
       if (bits.length) h += '<p class="muted">Sorted ' + bits.join(', ') + (lastSort.skipped ? '. Skipped ' + lastSort.skipped + ' exact repeats.' : '.') + '</p>';
     }
+    if (UNDO.length) h += `<div class="undo"><span>${esc(UNDO[UNDO.length - 1].what)}</span><button type="button" data-undo>Undo</button></div>`;
     groups = groupsOf(pending);
     if (groups.length) {
-      h += '<span class="lbl">Which target is this?</span>';
+      h += '<span class="lbl">Which target is this?</span><p class="fine">Tap a picture to see it big. Tap the small &times; to take it out of a group. Planets and the Moon are in the list too.</p>';
       groups.forEach((g, gi) => {
-        const gu = guessesFor(g);
-        h += `<div class="mgrp"><div class="mthumbs">${g.slice(0, 6).map(p => `<img class="thumb" src="${urlOf(p, 'thumb')}" alt="">`).join('')}${g.length > 6 ? `<span class="more">+${g.length - 6}</span>` : ''}</div>`;
+        const gu = guessesFor(g), all = OPENG.has(g[0].id) || g.length <= 8, show = all ? g : g.slice(0, 7);
+        h += `<div class="mgrp"><div class="mthumbs">${show.map(p => `<span class="tb"><button type="button" class="tv" data-view="${p.id}" aria-label="See this picture big"><img class="thumb" src="${urlOf(p, 'thumb')}" alt=""></button>${g.length > 1 ? `<button type="button" class="tx" data-solo="${p.id}" aria-label="Take this picture out of the group">&times;</button>` : ''}</span>`).join('')}${all ? '' : `<button type="button" class="more" data-gall="${gi}">+${g.length - show.length} more</button>`}</div>`;
         h += `<p>${g.length > 1 ? g.length + ' pictures that look alike' : esc(g[0].fname)}</p><div class="acts">`;
         gu.forEach(t => { h += `<button type="button" data-gpick="${gi}" data-tid="${esc(t.id)}">${esc(label(t))}</button>`; });
-        h += `<button type="button" class="pri" data-gsearch="${gi}">${gu.length ? 'Something else' : 'Pick'}</button></div></div>`;
+        h += `<button type="button" class="pri" data-gsearch="${gi}">${gu.length ? 'Something else' : 'Pick'}</button></div>`;
+        h += `<div class="acts sm">${g.length > 1 ? `<button type="button" data-gsplit="${gi}">Split up</button>` : ''}<button type="button" data-gskip="${gi}">Skip for now</button><button type="button" data-gnt="${gi}">Not a target</button></div></div>`;
       });
     }
     if (look.length) {
@@ -1092,9 +1153,12 @@
       });
     }
     h += '<div class="acts"><button type="button" data-act="skipmatch">Done for now</button></div>';
-    openSheet(pending.length ? 'Sort ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's') : 'Check the matches', h, 'match');
+    const keep = sheetKind === 'match' && !$('sheet').classList.contains('off') ? $('shBody').scrollTop : 0;
+    openSheet(pending.length ? 'Sort ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's') : 'Check the matches', h, 'match', $('sheet').classList.contains('full'));
+    if (keep) $('shBody').scrollTop = keep;
   }
   async function setGroup(g, id) {
+    remember((g.length === 1 ? 'Put 1 picture' : 'Put ' + g.length + ' pictures') + ' in ' + label(BY[norm(id)]) + '.', g);
     for (const p of g) { p.tid = id; p.by = 'you'; p.m3d = null; await DB.put(p); }
     pending = pending.filter(p => !g.includes(p));
     await sync(true); toast(g.length + ' picture' + (g.length === 1 ? '' : 's') + ' in ' + label(BY[norm(id)]));
@@ -1329,6 +1393,9 @@
     $('rankBtn').addEventListener('click', () => openBadges());
     $('moreBtn').addEventListener('click', openMore);
     $('shClose').addEventListener('click', closeSheet);
+    $('shFull').addEventListener('click', () => fullSheet(!$('sheet').classList.contains('full')));
+    $('shMin').addEventListener('click', tuckSheet);
+    $('shPill').addEventListener('click', untuckSheet);
     $('pkMain').addEventListener('click', () => { if (sel.id) openTarget(sel.id); });
     $('pkX').addEventListener('click', () => { closeSheet(); unpeek(); });
     $('pkPrev').addEventListener('click', () => hop(-1));
@@ -1341,8 +1408,15 @@
       if ((b = q('[data-shot]'))) { openTarget(body.dataset.tid, b.dataset.shot); return; }
       if (q('#hero')) { viewer(body.dataset.pid); return; }
       if ((b = q('[data-pick]'))) { const cb = pickCb; pickCb = null; cb && cb(b.dataset.pick); return; }
-      if ((b = q('[data-match]'))) { const p = PICS.find(x => x.id === b.dataset.match); openPicker('Which target is this?', p.guess, async id => { p.tid = id; p.by = 'you'; p.m3d = null; await DB.put(p); pending = pending.filter(x => x !== p); await sync(true); toast(label(BY[norm(id)]) + ' is in your sky'); openMatch(); }); return; }
+      if ((b = q('[data-match]'))) { const p = PICS.find(x => x.id === b.dataset.match); openPicker('Which target is this?', p.guess, async id => { remember('Changed ' + p.fname + '.', [p]); p.tid = id; p.by = 'you'; p.m3d = null; await DB.put(p); pending = pending.filter(x => x !== p); await sync(true); toast(label(BY[norm(id)]) + ' is in your sky'); openMatch(); }); return; }
       if ((b = q('[data-gpick]'))) { const g = groups[+b.dataset.gpick]; if (g) await setGroup(g, b.dataset.tid); return; }
+      if ((b = q('[data-view]'))) { viewer(b.dataset.view); return; }
+      if (q('[data-undo]')) { await undoLast(); return; }
+      if ((b = q('[data-solo]'))) { const p = PICS.find(x => x.id === b.dataset.solo); if (p) { SOLO.add(p); toast('Taken out of the group. It has its own row now.'); openMatch(); } return; }
+      if ((b = q('[data-gall]'))) { const g = groups[+b.dataset.gall]; if (g) { OPENG.add(g[0].id); openMatch(); } return; }
+      if ((b = q('[data-gsplit]'))) { const g = groups[+b.dataset.gsplit]; if (g) { g.forEach(p => SOLO.add(p)); toast('Split into ' + g.length + ' rows'); openMatch(); } return; }
+      if ((b = q('[data-gskip]'))) { const g = groups[+b.dataset.gskip]; if (g) { remember('Skipped ' + g.length + ' picture' + (g.length === 1 ? '' : 's') + '.', g); pending = pending.filter(p => !g.includes(p)); toast('Skipped. Match them any time from More.'); openMatch(); } return; }
+      if ((b = q('[data-gnt]'))) { const g = groups[+b.dataset.gnt]; if (g) { remember('Set ' + g.length + ' picture' + (g.length === 1 ? '' : 's') + ' aside as not a target.', g); for (const p of g) { p.nt = 1; await DB.put(p); } pending = pending.filter(p => !g.includes(p)); toast('Set aside. They stay saved, out of your sky.'); openMatch(); } return; }
       if ((b = q('[data-gsearch]'))) { const g = groups[+b.dataset.gsearch]; if (g) openPicker('Which target is this?', g[0].guess, id => setGroup(g, id)); return; }
       if ((b = q('[data-lookok]'))) { const p = PICS.find(x => x.id === b.dataset.lookok); if (p) { p.by = 'you'; await DB.put(p); } openMatch(); return; }
       if ((b = q('[data-follow]'))) { sel.path = sel.path === b.dataset.follow ? null : b.dataset.follow; store.set('path', sel.path); setGhosts(); openPaths(); if (sel.path) { closeSheet(); zoomTo('mine'); toast('Dashed rings are the targets this path still needs'); } return; }
@@ -1367,7 +1441,8 @@
       else if (act === 'lite') { LITE = !LITE; store.set('lite', LITE); toast('Reloading with the new setting'); setTimeout(() => location.reload(), 700); }
       else if (act === 'erase') { if (!(await ask('Erase My Sky?', 'This deletes every picture and badge in My Sky on this device. Save a backup first if you might want them back.', 'Erase'))) return; await DB.clear(); PICS.forEach(dropUrls); PICS = []; ['badges', 'rank', 'seen', 'path'].forEach(k => localStorage.removeItem('mysky:' + k)); sel.path = null; await sync(false); closeSheet(); zoomTo('galaxy'); toast('My Sky is empty'); }
       else if (act === 'skipmatch') { const left = pending.length; pending = []; lastSort = null; closeSheet(); if (!left) return; toast('They stay saved. Match them any time from More.', 4000); }
-      else if (act === 'match') { pending = PICS.filter(x => !x.tid); starGroups = []; openMatch(); }
+      else if (act === 'match') { pending = PICS.filter(x => !x.tid && !x.nt); starGroups = []; openMatch(); }
+      else if (act === 'unaside') { const ps = PICS.filter(x => !x.tid && x.nt); for (const p of ps) { delete p.nt; await DB.put(p); } pending = ps; starGroups = []; openMatch(); }
     });
     const rb = $('redBtn');
     const paintRed = () => { rb.setAttribute('aria-pressed', String(isRed())); dirty = true; if (R) Object.keys(MINE).forEach(id => { const t = BY[norm(id)]; if (t.pos) placeTarget(t, MINE[id]); }); };

@@ -102,7 +102,7 @@
     const re = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|CR|Sh ?2|SH ?2|Mel|C)[ .\-]?(\d{1,4})(?![0-9])/g; let m;
     while ((m = re.exec(s))) add(find(m[1].replace(/\s/g, '') + ' ' + m[2]));
     const low = s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ');
-    (cat || []).filter(t => t.name && t.name.length >= 6).sort((a, b) => b.name.length - a.name.length)
+    (cat || []).filter(t => t.name && (t.name.length >= 6 || t.solar)).sort((a, b) => b.name.length - a.name.length)
       .forEach(t => { const n = ' ' + t.name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' '; if (low.indexOf(n) >= 0) add(t); });
     return out;
   }
