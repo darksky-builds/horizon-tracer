@@ -303,7 +303,7 @@ function findGame(ids, onDone) {
     var tg = byId[ids[i]], t = times[ti][1];
     var aa = altAz(+tg.ra, +tg.dec, spot.lat, lstDeg(t, spot.lon));
     var up = aa.alt > 0, dir = dirOf(aa.az);
-    stage.appendChild(h('p', { class: 'q', text: 'Where do you look for ' + X.tName(tg.id) + ' at ' + times[ti][0].toLowerCase() + '?' }));
+    stage.appendChild(h('p', { class: 'q', text: 'Where do you look for ' + X.tName(tg.id) + (times[ti][0] === 'Now' ? ' right now?' : ' at ' + times[ti][0] + '?') }));
     stage.appendChild(h('p', { class: 'fine', text: 'Pick a direction. Pick the middle if you think it’s below the horizon.' }));
     var grid = h('div', { class: 'compass' });
     var fb = h('div');
@@ -318,7 +318,8 @@ function findGame(ids, onDone) {
         var ans = up ? 'It’s in the ' + dir + ', ' + Math.round(aa.alt) + ' degrees up, about ' + (fists < 1 ? 'less than a fist' : (Math.round(fists * 2) / 2) + ' fists') + ' above the horizon.' : 'It’s below the horizon then, ' + Math.round(-aa.alt) + ' degrees down. Try a later time.';
         if (up && aa.alt < 20) ans += ' That’s low, so trees and haze may block it.';
         fb.appendChild(h('p', { style: 'margin:12px 0 0', text: (right ? 'Right. ' : near ? 'Close, one step off. ' : 'Not quite. ') + ans }));
-        fb.appendChild(h('div', { class: 'btns' }, [h('button', { type: 'button', class: 'pri', text: i + 1 < ids.length ? 'Next target' : 'See score', onclick: function () { i++; if (i < ids.length) ask(); else finish(); } })]));
+        if (ids.length > 1) fb.appendChild(h('div', { class: 'btns' }, [h('button', { type: 'button', class: 'pri', text: i + 1 < ids.length ? 'Next target' : 'See score', onclick: function () { i++; if (i < ids.length) ask(); else finish(); } })]));
+        else fb.appendChild(h('p', { class: 'fine', text: 'Pick another time above to see how it moves.' }));
       } }));
     });
     stage.appendChild(grid); stage.appendChild(fb);
