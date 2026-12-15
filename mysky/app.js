@@ -344,7 +344,7 @@
 
   /* ---------- the 3D scene ---------- */
   let R = null;
-  const cam = { F: new T.Vector3(), r: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false };
+  const cam = { F: new T.Vector3(), r: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false, roll: 0 };
   const sel = { id: null, path: store.get('path', null) };
 
   function softDot() {
@@ -589,6 +589,11 @@
     if (!cam.fly && !drag.on && now - cam.idle > 9000 && !sheetOpen()) cam.yaw += dt * 0.035; /* a slow drift keeps the space alive */
     const c = R.camera, dir = camDir(cam.yaw, cam.pitch);
     c.position.copy(cam.F).addScaledVector(dir, cam.r); c.up.set(0, 1, 0); c.lookAt(cam.F);
+    /* close to your picture, turn the view so the sky's north is up, as the telescope saw it */
+    let rollT = 0; const so = sel.id && R.objs[sel.id];
+    if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
+    let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); cam.roll += dr * Math.min(1, dt * 3);
+    if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
     c.near = Math.max(cam.r * 0.002, 0.01); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
     R.bgCam.quaternion.copy(c.quaternion);
     const camD = c.position.length();
