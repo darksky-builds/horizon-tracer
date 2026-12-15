@@ -224,31 +224,55 @@
 
   /* ---------- names of stars as we pass them ---------- */
   function fmtLy(v) { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return (Math.round(v / p) * p).toLocaleString('en-US'); }
-  function labels(ctx, W, H, dp, p, U, font, port) {
-    const out = [];
+  function scr(t, p, W, H) {
+    const ahead = p.z - t.p[2]; if (ahead <= 0) return null;
+    return { ahead, frac: ahead / t.ly, sx: W / 2 + (t.p[0] - p.x) / ahead / (p.th * p.asp) * W / 2, sy: H / 2 - (t.p[1] - p.y) / ahead / p.th * H / 2 };
+  }
+  /* pick, once per timeline, which named stars get a caption and when: one at a time, each while it is on screen and
+     we are closing in on it, friendlier names first */
+  function plan(dp, j0, j1, aEnd, W, H) {
+    const key = [j0, j1, aEnd, W, H].join(':');
+    if (dp.lplan && dp.lplan.key === key) return dp.lplan.list;
+    const step = 0.1, L = 2.6, runs = [];
     dp.named.forEach(t => {
-      const ahead = p.z - t.p[2]; if (ahead <= 0) return;
-      const frac = ahead / t.ly; if (frac > 0.6 || frac < 0.015) return;
-      const sx = W / 2 + (t.p[0] - p.x) / ahead / (p.th * p.asp) * W / 2, sy = H / 2 - (t.p[1] - p.y) / ahead / p.th * H / 2;
-      if (sx < 0.1 * W || sx > 0.9 * W || sy < (port ? 0.33 : 0.12) * H || sy > (port ? 0.5 : 0.75) * H) return;
-      const dc = Math.hypot(t.p[0] - p.x, t.p[1] - p.y, ahead), mag = t.g + 5 * Math.log10(dc / t.ly);
-      const a = smooth(0.6, 0.42, frac) * smooth(0.015, 0.06, frac) * smooth(0.1, 0.16, sx / W) * smooth(0.9, 0.84, sx / W);
-      out.push({ t, sx, sy, mag, a });
+      let st = null, best = null;
+      for (let u = j0 + 0.6; u <= j1; u += step) {
+        const o = scr(t, pose(dp, u, j0, j1, aEnd, W / H), W, H);
+        const ok = o && o.frac < 0.6 && o.frac > 0.03 && o.sx > 0.1 * W && o.sx < 0.9 * W && o.sy > 0.36 * H && o.sy < 0.9 * H;
+        if (ok && st == null) st = u;
+        if ((!ok || u + step > j1) && st != null) { const en = ok ? u : u - step; if (!best || en - st > best[1] - best[0]) best = [st, en]; st = null; }
+      }
+      if (best && best[1] - best[0] >= 1.4) runs.push({ t, a: best[0], b: best[1], score: t.g + (/^(HD|HIP|TYC|BD|Gaia|2MASS)\b/.test(t.name) ? 2 : 0) });
     });
-    out.sort((a, b) => a.mag - b.mag);
-    const shown = [];
-    out.forEach(o => { if (shown.length < 2 && shown.every(s => Math.abs(s.sy - o.sy) > 90 * U)) shown.push(o); });
-    shown.forEach(o => {
-      ctx.save(); ctx.globalAlpha = clamp(o.a, 0, 1);
-      const left = o.sx > W * 0.6, x0 = o.sx + (left ? -1 : 1) * 34 * U;
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 * U;
-      ctx.beginPath(); ctx.arc(o.sx, o.sy, 18 * U, 0, Math.PI * 2); ctx.stroke();
-      ctx.textAlign = left ? 'right' : 'left'; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 14 * U;
-      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; ctx.fillText('PASSING', x0, o.sy - 10 * U);
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(36 * U)}px ${font}`; ctx.fillText(o.t.name, x0, o.sy + 26 * U);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; ctx.fillText(`${fmtLy(o.t.ly)} light years from Earth`, x0, o.sy + 58 * U);
-      ctx.restore();
+    runs.sort((x, y) => x.score - y.score);
+    const list = [];
+    runs.forEach(r => {
+      if (list.length >= 6) return;
+      const len = Math.min(L, r.b - r.a), u0 = r.b - len;
+      if (list.every(o => u0 + len + 0.5 < o.u0 || u0 > o.u0 + o.len + 0.5)) list.push({ t: r.t, u0, len });
     });
+    list.sort((x, y) => x.u0 - y.u0);
+    dp.lplan = { key, list };
+    return list;
+  }
+  function labels(ctx, W, H, dp, p, U, font, port, u, j0, j1, aEnd) {
+    const list = plan(dp, j0, j1, aEnd, W, H), L = list.find(o => u >= o.u0 && u <= o.u0 + o.len);
+    if (!L) return;
+    const o = scr(L.t, p, W, H); if (!o) return;
+    const k = (u - L.u0) / L.len, a = smooth(0, 0.14, k) * smooth(1, 0.82, k);
+    const tx = 0.08 * W, ty = (port ? 0.255 : 0.2) * H;
+    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
+    /* a thin pointer from the caption to the star, and a ring on the star */
+    ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = 1.6 * U;
+    const r = 20 * U, dx = o.sx - tx, dy = o.sy - (ty + 70 * U), dl = Math.hypot(dx, dy) || 1;
+    ctx.beginPath(); ctx.moveTo(tx, ty + 70 * U); ctx.lineTo(o.sx - dx / dl * r, o.sy - dy / dl * r); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U;
+    ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 14 * U;
+    ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; ctx.fillText('PASSING', tx, ty);
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(38 * U)}px ${font}`; ctx.fillText(L.t.name, tx, ty + 38 * U);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; ctx.fillText(`${fmtLy(L.t.ly)} light years from Earth`, tx, ty + 70 * U - 6 * U);
+    ctx.restore();
   }
 
   /* soften the picture's own edges into the dark */
@@ -271,9 +295,9 @@
     const sl = starLayer(dp, p1, p0, W, H, U);
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sl, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
     bloom(ctx, W, H);
-    labels(ctx, W, H, dp, p1, U, font, W < H);
+    labels(ctx, W, H, dp, p1, U, font, W < H, u, j0, j1, aEnd);
     return { cv: F, pose: p1 };
   }
 
-  window.NDEEP = { prep, frame, pose, niceName, bpRgb, _clean: cleanCanvas };
+  window.NDEEP = { prep, frame, pose, niceName, bpRgb, _clean: cleanCanvas, _plan: plan };
 })();
