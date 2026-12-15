@@ -18,25 +18,57 @@ GLIM = 14.0       # faintest G magnitude kept
 TOP = 900         # most stars kept per field, brightest first
 NAMES = 60        # brightest stars looked up in SIMBAD
 
-ESA = 'https://gea.esac.esa.int/tap-server/tap/sync'
-VIZ = 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync'
-SIM = 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync'
+ESA = ['https://gea.esac.esa.int/tap-server/tap']
+VIZ = ['https://tapvizier.cds.unistra.fr/TAPVizieR/tap', 'https://tapvizier.u-strasbg.fr/TAPVizieR/tap']
+SIM = ['https://simbad.cds.unistra.fr/simbad/sim-tap', 'https://simbad.u-strasbg.fr/simbad/sim-tap',
+       'https://simbad.cfa.harvard.edu/simbad/sim-tap', 'https://simbad.idia.ac.za/simbad/sim-tap']
+UA = {'User-Agent': 'horizon-tracer-fields/1.1'}
 
 
-def tap(url, q, tries=3, timeout=150):
+def parse(txt):
+    if txt.lstrip().startswith('<'):
+        raise RuntimeError('service answered with an error page: ' + txt[:300])
+    return list(csv.DictReader(io.StringIO(txt)))
+
+
+def sync(base, q, timeout):
     data = urllib.parse.urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'QUERY': q}).encode()
-    for i in range(tries):
-        try:
-            req = urllib.request.Request(url, data=data, headers={'User-Agent': 'horizon-tracer-fields/1.0'})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                txt = r.read().decode('utf-8', 'replace')
-            if txt.lstrip().startswith('<'):
-                raise RuntimeError('service answered with an error page: ' + txt[:300])
-            return list(csv.DictReader(io.StringIO(txt)))
-        except Exception as e:
-            print('  retry', i + 1, url.split('/')[2], str(e)[:200], flush=True)
-            time.sleep(5 * (i + 1))
-    raise RuntimeError('gave up on ' + url)
+    with urllib.request.urlopen(urllib.request.Request(base + '/sync', data=data, headers=UA), timeout=timeout) as r:
+        return parse(r.read().decode('utf-8', 'replace'))
+
+
+def run_async(base, q, wait=900):
+    """a queued job, for queries longer than the quick lane allows"""
+    data = urllib.parse.urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'csv', 'QUERY': q, 'PHASE': 'RUN'}).encode()
+    with urllib.request.urlopen(urllib.request.Request(base + '/async', data=data, headers=UA), timeout=60) as r:
+        job = r.geturl()
+    if job.rstrip('/').endswith('/async'):
+        raise RuntimeError('no job address came back')
+    t0 = time.time()
+    while time.time() - t0 < wait:
+        with urllib.request.urlopen(urllib.request.Request(job + '/phase', headers=UA), timeout=60) as r:
+            ph = r.read().decode().strip()
+        if ph == 'COMPLETED':
+            with urllib.request.urlopen(urllib.request.Request(job + '/results/result', headers=UA), timeout=300) as r:
+                return parse(r.read().decode('utf-8', 'replace'))
+        if ph in ('ERROR', 'ABORTED'):
+            with urllib.request.urlopen(urllib.request.Request(job + '/error', headers=UA), timeout=60) as r:
+                raise RuntimeError('job ' + ph + ': ' + r.read().decode('utf-8', 'replace')[:300])
+        time.sleep(4)
+    raise RuntimeError('job still running after %ds' % wait)
+
+
+def tap(bases, q, tries=2, timeout=90, mode='sync'):
+    last = None
+    for base in bases:
+        for i in range(tries):
+            try:
+                return run_async(base, q) if mode == 'async' else sync(base, q, timeout)
+            except Exception as e:
+                last = e
+                print('  retry', i + 1, base.split('/')[2], str(e)[:200], flush=True)
+                time.sleep(4 * (i + 1))
+    raise RuntimeError('gave up: ' + str(last)[:200])
 
 
 def num(v, nd=None):
@@ -57,7 +89,7 @@ def field(t):
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
       AND g.phot_g_mean_mag < {GLIM} ORDER BY g.phot_g_mean_mag"""
     try:
-        rows = tap(ESA, q, tries=2)
+        rows = tap(ESA, q, tries=2, mode='async')
         where = 'ESA Gaia archive'
     except Exception as e:
         print('  ESA archive did not answer, using VizieR', flush=True)
@@ -78,7 +110,7 @@ def field(t):
     if top:
         ids = ','.join("'Gaia DR3 %s'" % s['id'] for s in top)
         try:
-            rows = tap(SIM, f"""SELECT i.id AS gid, b.main_id, b.otype_txt, b.sp_type, n.id AS nm
+            rows = tap(SIM, f"""SELECT i.id AS gid, b.main_id, b.otype AS otype_txt, b.sp_type, n.id AS nm
                 FROM ident AS i JOIN basic AS b ON i.oidref = b.oid
                 LEFT OUTER JOIN ident AS n ON n.oidref = b.oid AND (n.id LIKE 'NAME %' OR n.id LIKE 'HD %' OR n.id LIKE '* %')
                 WHERE i.id IN ({ids})""")
@@ -175,7 +207,7 @@ def main():
 
     for i in range(0, len(todo), 12):
         chunk = todo[i:i + 12]
-        with ThreadPoolExecutor(max_workers=3) as ex:
+        with ThreadPoolExecutor(max_workers=2) as ex:
             bad += [b for b in ex.map(one, chunk) if b]
         if push:
             save('My Sky: star fields %d to %d of %d, from Gaia DR3, SIMBAD and VizieR' % (i + 1, i + len(chunk), len(todo)))
