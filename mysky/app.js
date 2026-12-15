@@ -625,7 +625,8 @@
     const r = hsz / 2 / Math.tan(55 * D2R / 2) / (fill || 0.62);
     const a = angOf(t.dir.clone().negate());
     const close = cam.F.distanceTo(t.pos) < hsz && Math.abs(Math.log(cam.r / r)) < 1.2;
-    flyTo(t.pos, r, a.yaw, a.pitch, close ? 900 : 0, () => { if (sel.id === t.id && !close) showCap(t); });
+    flyTo(t.pos, r, a.yaw, a.pitch, close ? 1500 : 0, () => { if (sel.id === t.id) showCap(t); });
+    if (close && cam.fly) cam.fly.peak = r * 4; /* already there: pull back and swoop in so the tap always shows a flight */
   }
   function zoomTo(z) {
     const ids = Object.keys(MINE).filter(id => BY[norm(id)].pos);
@@ -1147,7 +1148,7 @@
       if ((b = q('[data-badge]'))) { const bd = BADGES.find(x => x.id === b.dataset.badge), got = store.get('badges', {}); toast(got[bd.id] ? bd.name + ', earned' : 'To earn it: ' + bd.how.charAt(0).toLowerCase() + bd.how.slice(1), 3500); return; }
       if (!(b = q('[data-act]'))) return;
       const act = b.dataset.act, p = PICS.find(x => x.id === body.dataset.pid);
-      if (act === 'fly') { const t = BY[norm(body.dataset.tid)]; peek(t); if (matchMedia('(max-width:759px)').matches) closeSheet(); viewTarget(t); }
+      if (act === 'fly') { const t = BY[norm(body.dataset.tid)]; if (!R) { toast('This device could not start the 3D view'); return; } if (!t || !t.pos) { toast('No measured distance for this one, so it has no place in space yet'); return; } peek(t); closeSheet(); viewTarget(t); } /* the side panel covers the middle on an iPad, so it closes too */
       else if (act === 'rot') { p.rot = ((p.rot || 0) + 90) % 360; await DB.put(p); await sync(false); openTarget(p.tid, p.id); }
       else if (act === 'retarget') { openPicker('Which target is this?', p.guess, async id => { p.tid = id; await DB.put(p); await sync(true); const t = BY[norm(id)]; toast('Moved to ' + label(t)); if (t.pos) { viewTarget(t); openTarget(t.id, p.id); } else closeSheet(); }); }
       else if (act === 'del') { if (!(await ask('Remove this shot?', 'It is deleted from this device. Badges you already earned stay.', 'Remove'))) return; await DB.del(p.id); dropUrls(p); PICS = PICS.filter(x => x !== p); await sync(false); closeSheet(); toast('Removed'); }
