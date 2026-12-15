@@ -2664,7 +2664,10 @@ const ASK = (() => {
    It returns the exact position, the object type, the brightness when known, and its other names.
    A target found this way is saved on this device and joins the list like any other, so it works offline after. */
 const LOOK = (() => {
-  const URL0 = 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/S?', URL1 = 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/~NV?'; /* SIMBAD first, then NED and VizieR only if SIMBAD doesn't know it */
+  /* SIMBAD first, asked at Strasbourg and at its Harvard copy at the same time, whichever answers first.
+     NED and VizieR only if SIMBAD doesn't know the name. */
+  const URL0 = ['https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/S?', 'https://vizier.cfa.harvard.edu/viz-bin/nph-sesame/-oxpI/S?'],
+    URL1 = ['https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/~NV?', 'https://vizier.cfa.harvard.edu/viz-bin/nph-sesame/-oxpI/~NV?'];
   /* SIMBAD's short type codes in plain words, with the closest kind the planner already knows how to advise on */
   const GAL = /^(G|GiG|GiC|GiP|BiC|Sy1|Sy2|SyG|SBG|LIN|AGN|EmG|H2G|bCG|LSB|rG|IG|PaG|LeG|HzG|QSO|BLL|Bla|Q\?|G\?)$/;
   const OT = {
@@ -2701,13 +2704,14 @@ const LOOK = (() => {
   async function find(q) {
     const want = ask(q); if (!want) return { err: 'Type a name or number first.' };
     if (navigator.onLine === false) return { err: 'Looking up a new target needs signal. Targets you already found still work.' };
-    const get = async (base, ms) => {
+    const get = async (bases, ms) => {
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
-      try { const r = await fetch(base + encodeURIComponent(want), { signal: ctl.signal }); if (!r.ok) throw new Error(r.status);
-        const x = new DOMParser().parseFromString(await r.text(), 'text/xml');
-        return { res: [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]) || null }; }
+      const one = async base => { const r = await fetch(base + encodeURIComponent(want), { signal: ctl.signal }); if (!r.ok) throw new Error(r.status);
+        const x = new DOMParser().parseFromString(await r.text(), 'text/xml'); if (!x.getElementsByTagName('Sesame')[0]) throw new Error('bad');
+        return { res: [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]) || null }; };
+      try { return await Promise.any(bases.map(one)); }
       catch (e) { return { fail: true }; }
-      finally { clearTimeout(to); }
+      finally { clearTimeout(to); ctl.abort(); }
     };
     let a = await get(URL0, 20000), res = a.res;
     if (!res) { const b = await get(URL1, 15000); res = b.res; if (!res && a.fail && b.fail) return { err: 'The star database didn\'t answer. Check your signal and try again.' }; }
