@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-wX3HYXBfl/wp94k3wKUDPvCgj1vOiCLwRzJ/bmmcKJ0=' 'sha256-DD3rN/iNsvhVoiY4ql8dbFkl7QXpYT2ITUXhzLrO+7o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sky Planner</title>
@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sky Planner">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>try{if(JSON.parse(localStorage.getItem('smp3:red')))document.documentElement.classList.add('red')}catch(e){}</script>
+<script>(function(){var d=document.documentElement;try{if(top!==self&&top.location.origin!==location.origin)throw 0}catch(e){d.style.display='none';try{top.location=location.href}catch(x){}}try{if(JSON.parse(localStorage.getItem('smp3:red')))d.classList.add('red')}catch(e){}document.addEventListener('error',function(e){var t=e.target,k=t&&t.dataset&&t.dataset.err;if(!k)return;if(k==='v')t.style.visibility='hidden';else if(k==='p')t.parentNode.hidden=true;else t.hidden=true},true)})()</script>
 <style>
 [hidden]{display:none!important}
 :root{color-scheme:dark;
@@ -1051,7 +1051,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script>var THREE_SRC = 'vendor/three.min.js';</script>
+<script>var THREE_SRC = 'vendor/three.min.js', THREE_SRI = 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu';</script>
 <script>
 const P = '';
 /* Sky mask planner core: grid parsing, astronomy, horizon maths. No DOM. */
@@ -2158,7 +2158,7 @@ async function groundCanvas(spot) {
 /* the 3D engine is big, so it loads the first time the Sky tab opens, not at start */
 function loadThree() {
   if (window.THREE) return Promise.resolve();
-  return loadThree.p || (loadThree.p = new Promise(ok => { const sc = document.createElement('script'); sc.src = THREE_SRC; sc.onload = sc.onerror = () => ok(); document.head.appendChild(sc); }));
+  return loadThree.p || (loadThree.p = new Promise(ok => { const sc = document.createElement('script'); if (window.THREE_SRI) { sc.integrity = THREE_SRI; sc.crossOrigin = 'anonymous'; } sc.src = THREE_SRC; sc.onload = sc.onerror = () => ok(); document.head.appendChild(sc); }));
 }
 function initSky() {
   if (SKY.tried) return SKY.ok; SKY.tried = true;
@@ -2511,10 +2511,11 @@ function widestGap(pts) {
   return g;
 }
 function traceCSV(s) { /* the spot in use as CSV: its tapped points when it was traced, otherwise the skyline every half degree */
-  const r = ['# Sky mask planner skyline', 'name,' + String(s.name || 'Spot').replace(/\s*[,\r\n]+\s*/g, ' ')];
+  const cell = v => /^[=+\-@\t\r]/.test(v) && isNaN(+v) ? "'" + v : v; /* a spreadsheet never runs a typed name as a formula */
+  const r = ['# Sky mask planner skyline', 'name,' + cell(String(s.name || 'Spot').replace(/\s*[,\r\n]+\s*/g, ' '))];
   if (s.lat != null) r.push('lat,' + (+s.lat).toFixed(5), 'lon,' + (+s.lon).toFixed(5));
   if (s.tz) r.push('tz,' + s.tz);
-  const t = s.trace || {}; ['declination', 'offset', 'north_check', 'phone', 'made'].forEach(k => { if (t[k] != null && t[k] !== '') r.push(k + ',' + String(t[k]).replace(/[,\r\n]/g, ' ')); });
+  const t = s.trace || {}; ['declination', 'offset', 'north_check', 'phone', 'made'].forEach(k => { if (t[k] != null && t[k] !== '') r.push(k + ',' + cell(String(t[k]).replace(/[,\r\n]/g, ' '))); });
   r.push('bearing_true,altitude');
   if (Array.isArray(s.points) && s.points.length) s.points.forEach(p => r.push((+p[0]).toFixed(2) + ',' + (+p[1]).toFixed(2)));
   else for (let b = 0; b < MN; b++) r.push((b * MSTEP).toFixed(1) + ',' + (+s.mask[b]).toFixed(1));
@@ -2531,7 +2532,7 @@ async function trRead(file) {
   const g = widestGap(TR.pts), sel = $('#trTz');
   if (!sel.options.length) sel.innerHTML = tzList().map(z => '<option>' + esc(z) + '</option>').join('');
   const lat = parseFloat(meta.lat), lon = parseFloat(meta.lon), hasLL = isFinite(lat) && isFinite(lon);
-  $('#trName').value = meta.name || (file.name || '').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Traced spot';
+  $('#trName').value = String(meta.name || '').replace(/^'(?=[=+\-@])/, '') || (file.name || '').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Traced spot';
   const fromSpot = !hasLL && S.spot && S.spot.lat != null;
   $('#trLoc').value = hasLL ? lat.toFixed(5) + ', ' + lon.toFixed(5) : fromSpot ? S.spot.lat.toFixed(5) + ', ' + S.spot.lon.toFixed(5) : '';
   $('#trLocNote').textContent = fromSpot ? 'The file has no location, so this is copied from ' + S.spot.name + '. Change it if you traced somewhere else.' : hasLL ? '' : 'The file has no location. Paste it from Maps: press and hold where you stood, then copy the numbers.';
@@ -3443,7 +3444,7 @@ function renderPlan() {
   $('#planList').innerHTML = p.map((x, i) => {
     const r = rowById(x.id), ka = kOfT(x.a), fl = blockFlags(x, r).concat(WX.flag(x.a, x.b));
     const ed = EDIT === i ? '<div class="edit"><label>Start <input type="time" data-ta="' + i + '" value="' + hm24(x.a, S.spot.tz) + '"></label><label>End <input type="time" data-tb="' + i + '" value="' + hm24(x.b, S.spot.tz) + '"></label><button type="button" data-done="' + i + '">Done</button><button type="button" data-rm="' + i + '">Remove</button></div>' : '';
-    return '<li><button type="button" class="thb" data-pic="' + esc(r.tg.id) + '" aria-label="Picture of ' + esc(tName(r.tg)) + '"><img class="th" alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"></button><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span><span class="gear">' + gearLine(r.tg) + '</span></span>' +
+    return '<li><button type="button" class="thb" data-pic="' + esc(r.tg.id) + '" aria-label="Picture of ' + esc(tName(r.tg)) + '"><img class="th" alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" data-err="v"></button><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span><span class="gear">' + gearLine(r.tg) + '</span></span>' +
       '<span class="pbtn"><button type="button" data-sw="' + i + '" aria-label="Swap ' + esc(tName(r.tg)) + ' for a random target that fits">Swap</button><button type="button" data-ed="' + i + '" aria-expanded="' + (EDIT === i) + '">Edit</button></span>' + (fl.length ? '<span class="flag">' + fl.join(' ') + '</span>' : '') + ed + '</li>';
   }).join('');
 }
@@ -3649,7 +3650,7 @@ function renderGallery() {
   $('#listNote').textContent = rows.length + (S.q ? ' found' : ', best ' + nightWord() + ' first');
   $('#list').hidden = true; $('#tlAxis').hidden = true; $('.legend').hidden = true;
   const g = $('#gal'); g.hidden = false;
-  g.innerHTML = rows.slice(0, SHOW).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 200) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(tName(r.tg)) + '</b><span>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') || '<li class="muted">Nothing matches.</li>';
+  g.innerHTML = rows.slice(0, SHOW).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 200) + '" data-err="v"><b>' + esc(tName(r.tg)) + '</b><span>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') || '<li class="muted">Nothing matches.</li>';
   $('#moreBtn').hidden = rows.length <= SHOW;
   $('#galCredit').hidden = false; $('#galCredit').textContent = PIC_CREDIT;
 }
@@ -3663,7 +3664,7 @@ function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
   closeSheets();
   const nm = esc(tName(r.tg));
-  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + aboutHtml(r.tg) + detailHtml(r);
+  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" data-err="p"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + aboutHtml(r.tg) + detailHtml(r);
   $('#picBody').dataset.id = id; $('#pic').hidden = false; if (!ABOUT) aboutFill(id); drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
 /* full screen picture: pinch or double tap to zoom, drag to look around, and a switch to see it the way the Seestar frames it */
@@ -3969,7 +3970,7 @@ function bindExtra() {
 function renderFind() {
   const q = $('#srchQ').value, rows = q.trim() ? matchRows(q) : getNight().rows.filter(r => r.hrs > 0), pl = planNow();
   $('#srchNote').textContent = q.trim() ? (rows.length ? rows.length + ' found' : 'Not in the app\'s list of ' + getNight().rows.length + '. Look it up in the professional star database below.') : 'Best ' + nightWord() + ' at ' + S.spot.name + '. Type to search all ' + getNight().rows.length + ', or look up any other target.';
-  $('#srchList').innerHTML = rows.slice(0, 40).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"><span class="t"><b>' + esc(tName(r.tg)) + '</b><span>' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</span></span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') +
+  $('#srchList').innerHTML = rows.slice(0, 40).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" data-err="v"><span class="t"><b>' + esc(tName(r.tg)) + '</b><span>' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</span></span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') +
     (q.trim().length >= 2 ? '<li class="lookli"><button type="button" data-look="' + esc(q.trim()) + '"' + (rows.length ? '' : ' class="pri"') + '><span class="t"><b>' + (rows.length ? 'Not the one? ' : '') + 'Look up \u201c' + esc(q.trim()) + '\u201d</b><span>Searches SIMBAD, the database astronomers use, and adds it here</span></span></button></li>' : '');
 }
 async function lookUp(b) {
@@ -4342,7 +4343,7 @@ const PF = (() => {
       /* what it is comes first, then where and when, then the facts */
       let ab = ABOUT ? aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') : '<p class="muted">The description needs a signal the first time. After that it works offline.</p>';
       ab = ab.indexOf('<div class="afacts2">') >= 0 ? ab.replace('<div class="afacts2">', pos + '<div class="afacts2">') : pos + ab;
-      $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.hidden=true"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' + ab;
+      $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" data-err="h"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' + ab;
     };
     if (ABOUT) fill(); else { $('#pfLockBody').innerHTML = '<h2>' + nm + '</h2>' + pos; loadAbout().then(fill); }
     $('#pfLock').hidden = false; $('#pfLock').scrollTop = 0; $('#pfUnlock').focus({ preventScroll: true }); awake(true);
