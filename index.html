@@ -607,6 +607,9 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .askq{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2,#14161b);color:inherit;box-sizing:border-box}
 .askrow{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 .askrow button{min-height:44px;min-width:96px}
+.lookli button{width:100%;text-align:left}
+.lookli button.pri .t span{color:inherit;opacity:.85}
+.lookrm{margin-top:12px;min-height:44px}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2565,6 +2568,7 @@ async function boot() {
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
+  LOOK.load(); /* targets you looked up yourself */
   window.STARS = stars.status === 'fulfilled' && stars.value && stars.value.s ? stars.value : { s: [], lines: [] };
   BUILTIN = idx.status === 'fulfilled' && Array.isArray(idx.value) ? idx.value : [];
   await Promise.all(BUILTIN.map(async s => { if (s.stripFile) { try { s.strip = await getBlob(P + s.stripFile); } catch (e) { s.strip = null; } } }));
@@ -2654,6 +2658,100 @@ const ASK = (() => {
     yes: (title, o) => open(Object.assign({ title }, o || {})),
     close: () => close(null)
   };
+})();
+/* ---------- look up any target the app doesn't list ----------
+   Names go to the CDS name service in Strasbourg, which answers from SIMBAD, the database professional astronomers use.
+   It returns the exact position, the object type, the brightness when known, and its other names.
+   A target found this way is saved on this device and joins the list like any other, so it works offline after. */
+const LOOK = (() => {
+  const URL0 = 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxpI/SNV?';
+  /* SIMBAD's short type codes in plain words, with the closest kind the planner already knows how to advise on */
+  const GAL = /^(G|GiG|GiC|GiP|BiC|Sy1|Sy2|SyG|SBG|LIN|AGN|EmG|H2G|bCG|LSB|rG|IG|PaG|LeG|HzG|QSO|BLL|Bla|Q\?|G\?)$/;
+  const OT = {
+    HII: ['emission', 'Emission nebula, glowing gas lit by young stars'], SFR: ['emission', 'Star forming region'], GNe: ['emission', 'Nebula'],
+    ISM: ['emission', 'Gas and dust cloud'], Cld: ['emission', 'Gas and dust cloud'], MoC: ['emission', 'Molecular cloud'], bub: ['emission', 'Gas bubble'],
+    EmO: ['emission', 'Glowing gas'], RNe: ['reflection', 'Reflection nebula, dust lit by nearby stars'], DNe: ['reflection', 'Dark nebula, dust that blocks the light behind it'],
+    PN: ['planetary', 'Planetary nebula, the shed outer layers of a dying star'], SNR: ['snr', 'Supernova remnant, the wreck of an exploded star'],
+    OpC: ['cluster', 'Open cluster'], 'Cl*': ['cluster', 'Star cluster'], 'As*': ['cluster', 'Loose star group'], GlC: ['globular', 'Globular cluster'],
+    GrG: ['galaxy', 'Group of galaxies'], CGG: ['galaxy', 'Compact group of galaxies'], ClG: ['galaxy', 'Galaxy cluster'], SCG: ['galaxy', 'Galaxy supercluster'],
+    '**': ['cluster', 'Double or multiple star'], '*': ['cluster', 'Star']
+  };
+  function typeOf(code) {
+    if (OT[code]) return OT[code];
+    if (GAL.test(code)) return ['galaxy', /^(QSO|BLL|Bla|Q\?)$/.test(code) ? 'Quasar, a very far galaxy with a bright core' : /^(Sy1|Sy2|SyG|AGN|LIN)$/.test(code) ? 'Galaxy with an active core' : code === 'IG' || code === 'PaG' ? 'Interacting galaxies' : 'Galaxy'];
+    if (/\*/.test(code)) return ['cluster', 'Star'];
+    return ['emission', 'Sky object'];
+  }
+  /* what people type, in the form the name service expects */
+  function ask(q) {
+    q = String(q || '').trim().replace(/\s+/g, ' ');
+    let m;
+    if ((m = q.match(/^(?:m|messier)\s*-?\s*(\d{1,3})$/i))) return 'M ' + m[1];
+    if ((m = q.match(/^(ngc|ic|ugc|pgc|abell|arp|vdb|ldn|lbn|mel|cr|b|sh)\s*-?\s*(\d+[a-z]?)$/i))) return { ngc: 'NGC', ic: 'IC', ugc: 'UGC', pgc: 'PGC', abell: 'Abell', arp: 'Arp', vdb: 'vdB', ldn: 'LDN', lbn: 'LBN', mel: 'Mel', cr: 'Cr', b: 'B', sh: 'Sh 2-' }[m[1].toLowerCase()] + (m[1].toLowerCase() === 'sh' ? '' : ' ') + m[2];
+    if ((m = q.match(/^sh\s*2\s*[- ]?\s*(\d+)$/i))) return 'Sh 2-' + m[1];
+    return q;
+  }
+  const tidy = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const idOf = s => { s = tidy(s); const m = s.match(/^M (\d+)$/); return m ? 'M' + m[1] : s.replace(/^Sh 2-/, 'Sh2-'); };
+  const saved = () => { const a = store.get('added', []); return Array.isArray(a) ? a : []; };
+  function load() { saved().forEach(t => { if (t && t.id && !C.TARGETS.some(x => x.id === t.id)) C.TARGETS.push(t); }); }
+  function same(tg) { /* already in the list under another name, or at the same spot in the sky */
+    return C.TARGETS.find(x => x.id === tg.id || C.sepDeg(x.ra, x.dec, tg.ra, tg.dec) < 0.02);
+  }
+  async function find(q) {
+    const want = ask(q); if (!want) return { err: 'Type a name or number first.' };
+    if (navigator.onLine === false) return { err: 'Looking up a new target needs signal. Targets you already found still work.' };
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+    let txt;
+    try { const r = await fetch(URL0 + encodeURIComponent(want), { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); txt = await r.text(); }
+    catch (e) { return { err: 'The star database didn\'t answer. Check your signal and try again.' }; }
+    finally { clearTimeout(to); }
+    const x = new DOMParser().parseFromString(txt, 'text/xml'), res = [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]);
+    if (!res) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
+    const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
+    const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
+    const code = g('otype'), [kind, type] = typeOf(code);
+    const names = [...res.getElementsByTagName('alias')].map(a => tidy(a.textContent));
+    const nick = names.find(n => /^NAME /.test(n)), pretty = nick ? nick.replace(/^NAME /, '') : '';
+    const main = tidy(g('oname'));
+    const cat = names.map(tidy).find(n => /^(M|NGC|IC|Sh 2-|vdB|Abell|Arp|LBN|LDN|UGC|Cr|Mel|B) ?\d/.test(n)) || main;
+    let mag = null; [...res.getElementsByTagName('mag')].forEach(m => { if (mag == null && m.getAttribute('band') === 'V') { const v = parseFloat((m.getElementsByTagName('v')[0] || {}).textContent); if (isFinite(v)) mag = v; } });
+    const also = names.filter(n => /^(NAME |M |NGC |IC |Sh 2-|vdB |Abell |Arp |LBN |LDN |UGC |Cr |Mel |B |Ced |C )/.test(n)).map(n => n.replace(/^NAME /, '')).filter(n => n !== pretty && idOf(n) !== idOf(cat)).slice(0, 6);
+    const asked = tidy(q), askedIsName = !/\d/.test(asked);
+    const tg = { id: idOf(cat), name: pretty || (askedIsName ? asked.replace(/\b\w/g, c => c.toUpperCase()) : idOf(cat)), kind, type, ra: +ra.toFixed(5), dec: +dec.toFixed(5),
+      mag: mag == null ? undefined : mag, same: also.join(', ') + (askedIsName ? ', ' + asked : ''), added: true, code, also, found: new Date().toISOString().slice(0, 10), src: 'SIMBAD via the CDS name service' };
+    return { tg };
+  }
+  function add(tg) {
+    const old = same(tg); if (old) return old.id;
+    C.TARGETS.push(tg); const a = saved().filter(t => t.id !== tg.id); a.push(tg); store.set('added', a);
+    S.night = null; if (typeof SKY !== 'undefined') SKY.dirty = true; return tg.id;
+  }
+  function remove(id) {
+    store.set('added', saved().filter(t => t.id !== id));
+    const i = C.TARGETS.findIndex(t => t.id === id && t.added); if (i >= 0) C.TARGETS.splice(i, 1);
+    S.night = null; if (typeof SKY !== 'undefined') SKY.dirty = true;
+  }
+  /* the facts card for a looked up target, in the same layout as the written ones */
+  function hms(deg, h) { let v = h ? deg / 15 : Math.abs(deg); const a = Math.floor(v), b = Math.round((v - a) * 60); return h ? a + 'h ' + String(b).padStart(2, '0') + 'm' : (deg < 0 ? '−' : '+') + a + '° ' + String(b).padStart(2, '0') + '′'; }
+  function card(tg) {
+    const fact = (h, v, i) => '<div class="afact"><span>' + h + '</span><b>' + esc(v) + '</b>' + (i ? '<i>' + esc(i) + '</i>' : '') + '</div>';
+    const f = [fact('What it is', tg.type)];
+    f.push(fact('How bright', tg.mag != null ? 'Magnitude ' + tg.mag.toFixed(1) : 'Not listed', tg.mag != null ? 'Lower numbers are brighter. Faint nebulas are often not given one.' : 'Many nebulas have no single brightness, because their light is spread out.'));
+    if (tg.maj) f.push(fact('How big', Math.round(tg.maj) + ' arcminutes across'));
+    f.push(fact('Where in the sky', hms(tg.ra, true) + ', ' + hms(tg.dec, false), 'Its fixed address on the sky, the way a map grid gives a place.'));
+    if (tg.also && tg.also.length) f.push(fact('Also called', tg.also.join(', ')));
+    return '<div class="about" id="aboutBox"><p class="alead">' + esc(tName(tg)) + ' is one you looked up. The app has no write-up for it yet, so these are the measured facts.</p>' +
+      '<div class="afacts2">' + f.join('') + '</div>' +
+      '<p class="fine">How far, how old and who found it aren\'t in this lookup, so they are left out rather than guessed.</p>' +
+      '<details class="asrc"><summary>Sources and picture credit</summary><ul><li>Position, type, brightness and other names from SIMBAD, run by CDS in Strasbourg, looked up ' + esc(tg.found || '') + (tg.code ? ' (type code ' + esc(tg.code) + ')' : '') + '.</li><li>' + esc(PIC_CREDIT) + '</li></ul></details>' +
+      '<button type="button" class="lookrm" data-unadd="' + esc(tg.id) + '">Remove from my targets</button></div>';
+  }
+  document.addEventListener('click', async e => {
+    const rm = e.target.closest && e.target.closest('[data-unadd]');
+    if (rm) { const id = rm.dataset.unadd; if (!await ASK.yes('Remove ' + id + ' from your targets?', { note: 'You can look it up again any time.', yes: 'Remove', danger: true })) return; remove(id); closeSheets(); renderAll(); toast(id + ' removed'); }
+  });
+  return { load, find, add, remove, card, ask };
 })();
 /* ---------- Trace tab: camera, compass and gyro, saved straight into your spots ----------
    Trace sessions keep the old tracer's storage key, so points traced before the merge show up here. */
@@ -3295,6 +3393,7 @@ const SCALE = (() => {
   return { far, size, age, heavy };
 })();
 function aboutHtml(tg) {
+  if (tg.added) return LOOK.card(tg);
   if (!ABOUT) return '<div class="about" id="aboutBox"><p class="muted">Loading the description.</p></div>';
   const a = ABOUT[tg.id]; if (!a) return '<div class="about" id="aboutBox"><details class="asrc"><summary>Picture credit</summary><ul><li>' + esc(PIC_CREDIT) + '</li></ul></details></div>';
   const k = ABOUT._ && ABOUT._.kinds && ABOUT._.kinds[tg.kind];
@@ -3656,8 +3755,16 @@ function bindExtra() {
 /* ---------- find a target ---------- */
 function renderFind() {
   const q = $('#srchQ').value, rows = q.trim() ? matchRows(q) : getNight().rows.filter(r => r.hrs > 0), pl = planNow();
-  $('#srchNote').textContent = q.trim() ? (rows.length ? rows.length + ' found' : 'Nothing matches. Try a number like M27, NGC 2392 or IC 434, or a name like Orion.') : 'Best ' + nightWord() + ' at ' + S.spot.name + '. Type to search all ' + getNight().rows.length + '.';
-  $('#srchList').innerHTML = rows.slice(0, 40).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"><span class="t"><b>' + esc(tName(r.tg)) + '</b><span>' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</span></span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('');
+  $('#srchNote').textContent = q.trim() ? (rows.length ? rows.length + ' found' : 'Not in the app\'s list of ' + getNight().rows.length + '. Look it up in the professional star database below.') : 'Best ' + nightWord() + ' at ' + S.spot.name + '. Type to search all ' + getNight().rows.length + ', or look up any other target.';
+  $('#srchList').innerHTML = rows.slice(0, 40).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 60) + '" onerror="this.style.visibility=\'hidden\'"><span class="t"><b>' + esc(tName(r.tg)) + '</b><span>' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</span></span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + hoursWord(r, pl) + '</em></button></li>').join('') +
+    (q.trim().length >= 2 ? '<li class="lookli"><button type="button" data-look="' + esc(q.trim()) + '"' + (rows.length ? '' : ' class="pri"') + '><span class="t"><b>' + (rows.length ? 'Not the one? ' : '') + 'Look up \u201c' + esc(q.trim()) + '\u201d</b><span>Searches SIMBAD, the database astronomers use, and adds it here</span></span></button></li>' : '');
+}
+async function lookUp(b) {
+  const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q;
+  const r = await LOOK.find(q); b.disabled = false; lab.textContent = was;
+  if (r.err) { $('#srchNote').textContent = r.err; return; }
+  const id = LOOK.add(r.tg); renderAll(); openPic(id);
+  toast(r.tg.id === id ? tName(r.tg) + ' added to your targets' : 'That one is already in the list as ' + id);
 }
 function openFind(q) {
   if (!S.spot) { toast('Pick or trace a spot first.'); return; }
@@ -3793,7 +3900,7 @@ function bindMore() {
   $('#skyFind').onclick = () => openFind('');
   $('#srchQ').addEventListener('input', renderFind);
   $('#srchClose').onclick = () => { $('#srch').hidden = true; };
-  $('#srch').addEventListener('click', e => { if (e.target.id === 'srch') { $('#srch').hidden = true; return; } const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
+  $('#srch').addEventListener('click', e => { if (e.target.id === 'srch') { $('#srch').hidden = true; return; } const lk = e.target.closest('[data-look]'); if (lk) { lookUp(lk); return; } const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
   $('#savedBtn').onclick = openSaved;
   $('#svSave').onclick = saveNamed;
   $('#svName').addEventListener('keydown', e => { if (e.key === 'Enter') saveNamed(); });
