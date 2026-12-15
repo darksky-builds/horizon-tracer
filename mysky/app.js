@@ -15,7 +15,7 @@
 
   /* Seestar S30 Pro telephoto field in degrees (160 mm, IMX585), same numbers the planner uses */
   const SEESTAR = { w: 3.99, h: 2.24 };
-  /* Sun to galactic centre, 8.178 kpc (GRAVITY Collaboration 2019) */
+  /* Sun to galactic center, 8.178 kpc (GRAVITY Collaboration 2019) */
   const SUN_GC = 26700;
 
   const store = {
@@ -47,7 +47,7 @@
   /* ---------- the catalog ---------- */
   let CAT = [], BY = {}, ABOUT = {}, KINDTXT = {};
   const GM = [[-0.0548755604, -0.8734370902, -0.4838350155], [0.4941094279, -0.4448296300, 0.7469822445], [-0.8676661490, -0.1980763734, 0.4559837762]];
-  /* equatorial J2000 to the map's frame: x toward the galactic centre, y toward galactic north */
+  /* equatorial J2000 to the map's frame: x toward the galactic center, y toward galactic north */
   function eqVec(ex, ey, ez) { const g = GM.map(r => r[0] * ex + r[1] * ey + r[2] * ez); return new T.Vector3(g[0], g[2], -g[1]); }
   function dirOf(ra, dec) { const a = ra * D2R, d = dec * D2R; return eqVec(Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)); }
   function northOf(ra, dec) { const a = ra * D2R, d = dec * D2R; return eqVec(-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)); }
@@ -203,18 +203,18 @@
 
   /* ---------- paths ---------- */
   const TIERS = [
-    { lo: 0, hi: 1e3, name: 'Under 1,000 ly', hint: 'The Sun\'s neighbourhood' },
+    { lo: 0, hi: 1e3, name: 'Under 1,000 ly', hint: 'The Sun\'s neighborhood' },
     { lo: 1e3, hi: 1e4, name: '1,000 to 10,000 ly', hint: 'Our spiral arm and the next' },
     { lo: 1e4, hi: 1e5, name: '10,000 to 100,000 ly', hint: 'Across the Milky Way and its halo' },
     { lo: 1e5, hi: 1e7, name: '100,000 to 10 million ly', hint: 'The Local Group' },
     { lo: 1e7, hi: 1e8, name: '10 to 100 million ly', hint: 'Galaxies beyond our group' },
-    { lo: 1e8, hi: Infinity, name: 'Over 100 million ly', hint: 'Light older than the dinosaurs' }
+    { lo: 1e8, hi: Infinity, name: 'Over 100 million ly', hint: 'Light that left while dinosaurs were alive' }
   ];
   const tierOf = t => t.dist ? TIERS.findIndex(x => t.dist.mid >= x.lo && t.dist.mid < x.hi) : -1;
   const PATHS = [
     { id: 'ladder', name: 'Light ladder', blurb: 'One target in every ring, from the Sun\'s backyard out to the deepest light in the catalog.', tiers: true },
     { id: 'nebula', name: 'Nebula hunter', blurb: 'Catch one of each kind of glowing cloud: a star nursery, a dying star\'s shell, a supernova wreck and a dusty mirror.', kinds: NEB },
-    { id: 'local', name: 'Local Group', blurb: 'Our galaxy\'s nearest big neighbours. Andromeda, its two little companions, and the Triangulum Galaxy.', ids: ['M31', 'M32', 'M110', 'M33'] },
+    { id: 'local', name: 'Local Group', blurb: 'Our galaxy\'s nearest big neighbors. Andromeda, its two little companions, and the Triangulum Galaxy.', ids: ['M31', 'M32', 'M110', 'M33'] },
     { id: 'veil', name: 'Cygnus Loop', blurb: 'The three bright pieces of the Veil, all one bubble from a star that blew up thousands of years ago.', ids: ['NGC 6960', 'NGC 6992', 'NGC 6995'] },
     { id: 'leo', name: 'Leo Triplet', blurb: 'Three spirals in one Seestar frame, about 35 million light years out.', ids: ['M65', 'M66', 'NGC 3628'] },
     { id: 'clusters', name: 'Cluster collector', blurb: 'Five open clusters and five globular clusters. Young families of stars and ancient swarms.', count: { cluster: 5, globular: 5 } },
@@ -226,7 +226,7 @@
       const steps = TIERS.map((tr, i) => {
         const got = Object.keys(MINE).map(id => BY[norm(id)]).filter(t => tierOf(t) === i).sort((a, b) => a.dist.mid - b.dist.mid);
         const sug = CAT.filter(t => tierOf(t) === i && !have(t.id)).sort((a, b) => a.mag - b.mag).slice(0, 3);
-        return { title: tr.name, sub: got.length ? 'Done with ' + label(got[0]) : tr.hint, done: !!got.length, t: got[0] || null, ghosts: got.length ? [] : sug };
+        return { title: tr.name, sub: got.length ? 'Done with ' + label(got[0]) : tr.hint + '. Try ' + sug.map(label).join(', '), done: !!got.length, t: got[0] || null, ghosts: got.length ? [] : sug };
       });
       return { steps, done: steps.filter(s => s.done).length, total: steps.length };
     }
@@ -779,8 +779,8 @@
     h += '<span class="lbl">How this map works</span>';
     h += '<p class="txt">Each target sits in its true direction from the Sun, at its measured distance in light years. Distances come from the Sky Planner target notes. Where sources disagree, the target sits at the middle of the range and the range is shown.</p>';
     h += '<p class="txt">The map uses one true scale throughout. Zooming out from the Sun to the farthest galaxy covers a range of almost a million times, so labels and round thumbnails stay readable at any zoom, and your real picture takes over as you get close.</p>';
-    h += '<p class="txt">The Milky Way is a sketch built from its known shape: a central bar, four spiral arms and the Sun about 26,700 light years from the centre (GRAVITY Collaboration 2019). It isn\'t a map of real stars. The background stars near home are real, from the Hipparcos catalog to magnitude 5.6.</p>';
-    h += '<p class="fine">3D drawing by three.js (MIT licence). Star data from d3-celestial, copyright 2015 Olaf Frohn (BSD 3-clause).</p>';
+    h += '<p class="txt">The Milky Way is a sketch built from its known shape: a central bar, four spiral arms and the Sun about 26,700 light years from the center (GRAVITY Collaboration 2019). It isn\'t a map of real stars. The background stars near home are real, from the Hipparcos catalog to magnitude 5.6.</p>';
+    h += '<p class="fine">3D drawing by three.js (MIT license). Star data from d3-celestial, copyright 2015 Olaf Frohn (BSD 3-clause).</p>';
     h += '<span class="lbl">Start over</span><div class="acts"><button type="button" class="dang" data-act="erase">Erase My Sky</button></div>';
     openSheet('More', h, 'more');
   }
