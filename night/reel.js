@@ -332,9 +332,9 @@
   function shotWide(d, asp) {
     /* low angle behind the figure, looking up past him toward the target */
     const dh = horizDir(d), right = dh.clone().cross(UP).normalize(), alt = Math.asin(clamp(d.y, -1, 1)) * R2D;
-    const port = asp < 1, vf = port ? 76 : 58, back = port ? 2.3 : 2.0;
+    const port = asp < 1, vf = port ? 76 : 66, back = port ? 2.3 : 2.0;
     const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? -0.25 : -0.8)).add(new T3.Vector3(0, 0.45, 0));
-    let aim = Math.max(16, alt - (vf / 2 - 13)); aim = Math.min(aim, port ? 52 : 60);
+    let aim = Math.max(16, alt - (vf / 2 - 13)); aim = Math.min(aim, port ? 52 : 55);
     const az = Math.atan2(dh.x, -dh.z), look = new T3.Vector3(Math.cos(aim * D2R) * Math.sin(az), Math.sin(aim * D2R), -Math.cos(aim * D2R) * Math.cos(az));
     return { pos, q: lookQ(pos, look, UP), fov: vf };
   }
@@ -566,7 +566,7 @@
     }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }
-  function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+  function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); if (m === 60) return `${h + 1} h`; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
 
   /* ---------- page ---------- */
   const out = $('out');
