@@ -226,18 +226,50 @@
       return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
                  mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
     float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a*vnoise(p); p *= 2.03; a *= 0.5; } return s; }`;
+  /* the Milky Way is the same every night, so it is painted once into a picture of the whole sky and the dome only
+     looks it up, instead of working out the cloudy pattern for every pixel of every frame */
+  function bakeMilkyWay(renderer, gp, gc, lite) {
+    const w = lite ? 1024 : 2048, h = w / 2;
+    const rt = new T3.WebGLRenderTarget(w, h, { minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, generateMipmaps: false, depthBuffer: false, stencilBuffer: false });
+    rt.texture.wrapS = T3.RepeatWrapping; rt.texture.wrapT = T3.ClampToEdgeWrapping;
+    const mat = new T3.ShaderMaterial({
+      uniforms: { uGN: { value: new T3.Vector3(gp[0], gp[1], gp[2]) }, uGC: { value: new T3.Vector3(gc[0], gc[1], gc[2]) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform vec3 uGN; uniform vec3 uGC; varying vec2 vUv; ${NOISE}
+        void main(){
+          float lon = vUv.x*6.2831853 - 3.14159265, lat = (vUv.y - 0.5)*3.14159265;
+          vec3 j = vec3(cos(lat)*cos(lon), cos(lat)*sin(lon), sin(lat)); float b = dot(j, uGN);
+          float n = fbm(j*5.0 + 1.7), n2 = fbm(j*16.0 + 4.3);
+          float core = exp(-pow(acos(clamp(dot(j, uGC), -1.0, 1.0)), 2.0)/0.45);
+          float band = exp(-b*b/0.020) * (0.35 + 0.9*n) * (0.65 + 1.5*core);
+          float lane = smoothstep(0.004, 0.05, abs(b + 0.035*(n2 - 0.5) - 0.01*core));
+          gl_FragColor = vec4(vec3(band * mix(0.30, 1.0, lane) / 3.0), 1.0);
+        }`, depthTest: false, depthWrite: false
+    });
+    const geo = new T3.PlaneGeometry(2, 2), sc = new T3.Scene(), q = new T3.Mesh(geo, mat); q.frustumCulled = false; sc.add(q);
+    renderer.setRenderTarget(rt); renderer.render(sc, new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1)); renderer.setRenderTarget(null);
+    geo.dispose(); mat.dispose();
+    return rt.texture;
+  }
   function buildScene() {
     const gl = document.createElement('canvas');
-    const renderer = new T3.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true, alpha: false, powerPreference: 'high-performance' });
+    /* no preserved drawing buffer: every copy out of this canvas happens right after it is drawn, and keeping the
+       buffer costs older iPads a full extra copy each frame. Older devices also skip the edge smoothing */
+    const lite = (navigator.hardwareConcurrency || 4) <= 2 || PERF.lv >= 2;
+    const renderer = new T3.WebGLRenderer({ canvas: gl, antialias: !lite, preserveDrawingBuffer: false, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(1);
+    /* the preview shows this canvas itself under the 2D layer, so nothing is copied while you watch */
+    gl.setAttribute('aria-hidden', 'true'); gl.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block';
+    out.style.position = 'relative'; out.parentNode.insertBefore(gl, out);
     const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(60, 9 / 16, 0.05, 2600);
     /* sky dome */
     const gp = S.vec(192.85948, 27.12825), gc = S.vec(266.405, -28.93617);
+    const mw = bakeMilkyWay(renderer, gp, gc, lite);
     const dome = new T3.Mesh(new T3.SphereGeometry(RS + 50, 64, 32), new T3.ShaderMaterial({
       side: T3.BackSide, depthWrite: false,
-      uniforms: { uSun: { value: new T3.Vector3(0, -1, 0) }, uMoon: { value: new T3.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uInv: { value: new T3.Matrix3() }, uGN: { value: new T3.Vector3(gp[0], gp[1], gp[2]) }, uGC: { value: new T3.Vector3(gc[0], gc[1], gc[2]) } },
+      uniforms: { uSun: { value: new T3.Vector3(0, -1, 0) }, uMoon: { value: new T3.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uInv: { value: new T3.Matrix3() }, uMW: { value: mw } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 uSun; uniform vec3 uMoon; uniform float uMoonI; uniform mat3 uInv; uniform vec3 uGN; uniform vec3 uGC; varying vec3 vDir; ${NOISE}
+      fragmentShader: `uniform vec3 uSun; uniform vec3 uMoon; uniform float uMoonI; uniform mat3 uInv; uniform sampler2D uMW; varying vec3 vDir;
         void main(){
           vec3 d = normalize(vDir); float h = d.y, hp = max(h, 0.0);
           vec3 c = mix(vec3(0.075,0.085,0.115), vec3(0.012,0.017,0.034), pow(hp, 0.45));
@@ -248,13 +280,10 @@
           c += vec3(0.022,0.019,0.014)*exp(-hp*10.0);
           float md = max(dot(d, uMoon), 0.0), mu = smoothstep(-0.02, 0.05, uMoon.y);
           c += uMoonI*mu*(vec3(0.07,0.08,0.10)*pow(md, 60.0) + vec3(0.012,0.016,0.026)*pow(md, 4.0) + vec3(0.006,0.009,0.016));
-          vec3 j = uInv*d; float b = dot(j, uGN);
-          float n = fbm(j*5.0 + 1.7), n2 = fbm(j*16.0 + 4.3);
-          float core = exp(-pow(acos(clamp(dot(j, uGC), -1.0, 1.0)), 2.0)/0.45);
-          float band = exp(-b*b/0.020) * (0.35 + 0.9*n) * (0.65 + 1.5*core);
-          float lane = smoothstep(0.004, 0.05, abs(b + 0.035*(n2 - 0.5) - 0.01*core));
+          vec3 j = uInv*d; vec2 q = vec2(atan(j.y, j.x)*0.15915494 + 0.5, asin(clamp(j.z, -1.0, 1.0))*0.31830989 + 0.5);
+          float band = texture2D(uMW, q).r*3.0;
           float dark = (1.0 - tw) * (1.0 - 0.75*uMoonI*mu);
-          c += dark * band * mix(0.30, 1.0, lane) * vec3(0.085,0.083,0.092) * smoothstep(0.0, 0.2, h);
+          c += dark * band * vec3(0.085,0.083,0.092) * smoothstep(0.0, 0.2, h);
           gl_FragColor = vec4(c, 1.0);
         }`
     }));
@@ -511,7 +540,9 @@
     R.scope.alt.rotation.x = clamp(aim.alt, 0, 88) * D2R;
     const hw = new T3.Vector3(); me.lampBox.getWorldPosition(hw); R.lamp.position.copy(hw);
   }
-  function renderFrame(t, out) {
+  /* live: the canvas on screen. The 3D view then shows through underneath and only the words and the flight are
+     drawn on top. Anything that is saved (the film, a poster) still gets one finished picture */
+  function renderFrame(t, out, live) {
     const W = out.width, H = out.height, asp = W / H, ctx = out.getContext('2d');
     if (R.size !== W + 'x' + H) { R.renderer.setSize(W, H, false); R.size = W + 'x' + H; }
     const st = stateAt(t, asp), f = st.f;
@@ -533,6 +564,7 @@
     const px = Math.max(1, Math.min(W, H) / 560); R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
     R.starMat.uniforms.uZoom.value = 1 + 0.5 * clamp((20 - st.shot.fov) / 15, 0, 1);
     if (st.ride && st.ride.a >= 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+    else if (live) { R.renderer.render(R.scene, cam); ctx.clearRect(0, 0, W, H); }
     else { R.renderer.render(R.scene, cam); ctx.drawImage(R.gl, 0, 0, W, H); }
     if (st.ride) drawRide(ctx, W, H, st);
     overlay(ctx, W, H, st);
@@ -556,8 +588,7 @@
       /* the real flight: stars at their measured distances, the target on a layer at its own distance */
       const fr = NDEEP.frame(dp, W, H, u, (1 / 60) / TL.k, j0, j1, sg.aEnd, U, FONT); dpose = fr.pose;
       ctx.drawImage(fr.cv, 0, 0, W, H);
-      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.4)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = vig(ctx, W, H, 'rd', 0.3, 0.55, 0.4, 0.5); ctx.fillRect(0, 0, W, H);
     } else {
     const vw = W / sc, vh = H / sc, sx = cx - vw / 2, sy = cy - vh / 2, core = ph.core;
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -575,21 +606,26 @@
       if (spc) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(spc, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
     }
     /* darker edges so the words read */
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.55);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = vig(ctx, W, H, 'rp', 0.25, 0.55, 0.55, 0.5); ctx.fillRect(0, 0, W, H);
     /* light streaks flying past */
     const I = clamp((u - j0 - 0.3) / 0.8, 0, 1) * clamp((j1 - u) / 0.9, 0, 1);
     if (I > 0) {
       ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-      const mx = W / 2, my = H / 2, Rm = Math.hypot(W, H) * 0.62, tt = u * 0.9;
-      for (let i = 0; i < 150; i++) {
-        const h1 = hash(i * 3 + 1), h2 = hash(i * 3 + 2), h3 = hash(i * 3 + 3), ang = h1 * Math.PI * 2;
-        const r0 = (h2 + tt * (0.25 + 0.5 * h3)) % 1, rr = r0 * r0, r1 = 30 * U + rr * Rm, len = (6 + 280 * rr) * U * I;
-        ctx.strokeStyle = `rgba(${(200 + 55 * h3) | 0},${(215 + 40 * h1) | 0},255,${(I * clamp(r0 * 1.6, 0, 1) * 0.7).toFixed(3)})`;
-        ctx.lineWidth = (1 + 2.4 * rr) * U;
-        ctx.beginPath(); ctx.moveTo(mx + Math.cos(ang) * r1, my + Math.sin(ang) * r1); ctx.lineTo(mx + Math.cos(ang) * (r1 + len), my + Math.sin(ang) * (r1 + len)); ctx.stroke();
+      const mx = W / 2, my = H / 2, Rm = Math.hypot(W, H) * 0.62, tt = u * 0.9, NB = 4;
+      /* four strokes a frame instead of 150: the streaks are grouped by how far out they are, which sets their
+         brightness and thickness */
+      for (let b = 0; b < NB; b++) {
+        const rm = (b + 0.5) / NB; ctx.beginPath();
+        for (let i = 0; i < 150; i++) {
+          const h1 = hash(i * 3 + 1), h2 = hash(i * 3 + 2), h3 = hash(i * 3 + 3);
+          const r0 = (h2 + tt * (0.25 + 0.5 * h3)) % 1; if (Math.min(NB - 1, Math.floor(r0 * NB)) !== b) continue;
+          const ang = h1 * Math.PI * 2, rr = r0 * r0, r1 = 30 * U + rr * Rm, len = (6 + 280 * rr) * U * I, ca = Math.cos(ang), sa = Math.sin(ang);
+          ctx.moveTo(mx + ca * r1, my + sa * r1); ctx.lineTo(mx + ca * (r1 + len), my + sa * (r1 + len));
+        }
+        ctx.strokeStyle = STREAK[b] || (STREAK[b] = `rgb(228,235,255)`); ctx.globalAlpha = r.a * I * clamp(rm * 1.6, 0, 1) * 0.7;
+        ctx.lineWidth = (1 + 2.4 * rm * rm) * U; ctx.stroke();
       }
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = r.a; ctx.globalCompositeOperation = 'source-over';
     }
     }
     /* flash on arrival */
@@ -601,14 +637,17 @@
       ctx.save(); ctx.globalAlpha = hud; ctx.strokeStyle = 'rgba(242,169,59,0.7)'; ctx.lineWidth = 3 * U;
       const ix = 44 * U, iy = (port ? 170 : 44) * U, bl = 60 * U, by2 = H - (port ? 330 : 44) * U, rx = W - (port ? 44 : 44) * U;
       [[ix, iy, 1, 1], [rx, iy, -1, 1], [ix, by2, 1, -1], [rx, by2, -1, -1]].forEach(([x0, y0, sx2, sy2]) => { ctx.beginPath(); ctx.moveTo(x0, y0 + bl * sy2); ctx.lineTo(x0, y0); ctx.lineTo(x0 + bl * sx2, y0); ctx.stroke(); });
-      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.textAlign = 'center';
-      const ty = (port ? 250 : 110) * U, ly = lyOf(aboutOf(r.x.tg).dist);
-      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText(u < j0 ? `TARGET ${sg.n} OF ${TL.segs.length}  ·  ${fmtTime(r.x.ph.t, P.spot.tz).toUpperCase()}` : 'EN ROUTE TO', W / 2, ty);
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; ctx.fillText(nameOf(r.x.tg), W / 2, ty + 58 * U);
+      ctx.textAlign = 'center';
+      const ty = (port ? 250 : 110) * U, ly = lyOf(aboutOf(r.x.tg).dist), T = (s2, x, y) => TXT(ctx, s2, x, y, 16 * U, 'rgba(0,0,0,0.7)');
+      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; T(u < j0 ? `TARGET ${sg.n} OF ${TL.segs.length}  ·  ${fmtTime(r.x.ph.t, P.spot.tz).toUpperCase()}` : 'EN ROUTE TO', W / 2, ty);
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; T(nameOf(r.x.tg), W / 2, ty + 58 * U);
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(26 * U)}px ${FONT}`;
       const togo = dpose ? dpose.left : ly ? ly * (1 - q) : 0;
       const lyNow = ly || (dp ? dp.D : 0);
-      ctx.fillText(u < j0 ? (lyNow ? `${countLeft(lyNow)} LIGHT YEARS FROM EARTH` : typeOf(r.x.tg).toUpperCase()) : q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
+      /* the countdown changes every frame, so it gets a thin dark edge instead of a cached soft shadow */
+      const cd = u < j0 ? (lyNow ? `${countLeft(lyNow)} LIGHT YEARS FROM EARTH` : typeOf(r.x.tg).toUpperCase()) : q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY';
+      if (u < j0 || q > 0.97 || !togo) T(cd, W / 2, ty + 102 * U);
+      else { ctx.lineJoin = 'round'; ctx.lineWidth = 5 * U; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeText(cd, W / 2, ty + 102 * U); ctx.fillText(cd, W / 2, ty + 102 * U); }
       ctx.restore();
     }
     /* one fact at a time */
@@ -661,13 +700,26 @@
     const a = altAzOf(dirOf(frameAt(ph.t), tg)); meta.push(`${Math.round(a.alt)}° up`);
     return { kick: `${typeOf(tg)}  ·  ${tg.id}`.toUpperCase(), title: nameOf(tg), body: body.join(' '), meta: meta.join('  ·  '), note: ph.note };
   }
+  /* gradients that only depend on the frame size are made once per canvas */
+  const STREAK = [];
+  function vig(ctx, W, H, key, a, b, dark, cy) {
+    const c = ctx.__vg || (ctx.__vg = {}), k = key + W + 'x' + H;
+    if (!c[k]) { const g = ctx.createRadialGradient(W / 2, H * cy, Math.min(W, H) * a, W / 2, H / 2, Math.hypot(W, H) * b); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${dark})`); c[k] = g; }
+    return c[k];
+  }
+  function flashG(ctx) {
+    const c = ctx.__vg || (ctx.__vg = {});
+    if (!c.fl) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(255,246,232,0.8)'); g.addColorStop(0.45, 'rgba(214,226,255,0.45)'); g.addColorStop(1, 'rgba(160,185,255,0)'); c.fl = g; }
+    return c.fl;
+  }
+  function TXT(ctx, s2, x, y, blur, col) { if (window.NDEEP && NDEEP.txt) NDEEP.txt(ctx, s2, x, y, blur, col); else ctx.fillText(s2, x, y); }
   function overlay(ctx, W, H, st) {
     const u = Math.min(W, H) / 1080, port = W < H;
     /* vignette */
-    const g = ctx.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = vig(ctx, W, H, 'ov', 0.35, 0.62, 0.5, 0.48); ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-    const shadow = on => { ctx.shadowColor = on ? 'rgba(0,0,0,0.65)' : 'transparent'; ctx.shadowBlur = on ? 18 * u : 0; };
+    /* words with a soft shadow are drawn once and reused, since a live shadow on every letter is slow on older iPads */
+    let sh = false; const shadow = on => { sh = on; }, T = (s2, x, y) => sh ? TXT(ctx, s2, x, y, 18 * u, 'rgba(0,0,0,0.65)') : T(s2, x, y);
     /* target markers */
     st.marks.forEach(mk => {
       if (mk.a <= 0.01) return; const p = project(mk.d, W, H); if (!p) return;
@@ -678,8 +730,8 @@
         shadow(true); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round((mk.small ? 26 : 36) * u)}px ${FONT}`;
         const lx = p.x + r + 14 * u, ly = p.y + 10 * u, label = mk.small ? mk.tg.id : nameOf(mk.tg);
         const tw = ctx.measureText(label).width, flip = lx + tw > W - 30 * u;
-        ctx.textAlign = flip ? 'right' : 'left'; ctx.fillText(label, flip ? p.x - r - 14 * u : lx, ly);
-        if (mk.big && nameOf(mk.tg) !== mk.tg.id) { ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.fillText(mk.tg.id, flip ? p.x - r - 14 * u : lx, ly + 32 * u); }
+        ctx.textAlign = flip ? 'right' : 'left'; T(label, flip ? p.x - r - 14 * u : lx, ly);
+        if (mk.big && nameOf(mk.tg) !== mk.tg.id) { ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; T(mk.tg.id, flip ? p.x - r - 14 * u : lx, ly + 32 * u); }
         shadow(false);
       }
       ctx.restore();
@@ -688,8 +740,8 @@
     if (st.clock > 0 && TL.segs.length) {
       ctx.save(); ctx.globalAlpha = st.clock * (1 - st.outro) * (1 - (st.ride ? st.ride.a : 0)); shadow(true);
       const x = 56 * u, y = (port ? 230 : 84) * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = `600 ${Math.round(40 * u)}px ${FONT}`; ctx.fillText(fmtTime(st.ms, P.spot.tz), x, y);
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `500 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(short(P.spot.name).toUpperCase(), x, y + 32 * u);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = `600 ${Math.round(40 * u)}px ${FONT}`; T(fmtTime(st.ms, P.spot.tz), x, y);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `500 ${Math.round(22 * u)}px ${FONT}`; T(short(P.spot.name).toUpperCase(), x, y + 32 * u);
       ctx.restore();
     }
     /* opening title */
@@ -697,11 +749,11 @@
       ctx.save(); ctx.globalAlpha = st.title; shadow(true); ctx.textAlign = 'center';
       const cy = port ? H * 0.36 : H * 0.42, title = P.title || `A night at ${short(P.spot.name)}`;
       ctx.font = `700 ${Math.round(74 * u)}px ${FONT}`; ctx.fillStyle = '#fff';
-      const lines = wrap(ctx, title, W * 0.82); lines.forEach((l, i) => ctx.fillText(l, W / 2, cy + i * 84 * u));
+      const lines = wrap(ctx, title, W * 0.82); lines.forEach((l, i) => T(l, W / 2, cy + i * 84 * u));
       const y2 = cy + lines.length * 84 * u + 6 * u;
-      ctx.font = `500 ${Math.round(30 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.fillText(fmtDay(P.date), W / 2, y2);
+      ctx.font = `500 ${Math.round(30 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.78)'; T(fmtDay(P.date), W / 2, y2);
       ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)';
-      const n = TL.segs.length; ctx.fillText(n ? `${n} target${n > 1 ? 's' : ''}  ·  ${SEESTAR.name}`.toUpperCase() : SEESTAR.name.toUpperCase(), W / 2, y2 + 48 * u);
+      const n = TL.segs.length; T(n ? `${n} target${n > 1 ? 's' : ''}  ·  ${SEESTAR.name}`.toUpperCase() : SEESTAR.name.toUpperCase(), W / 2, y2 + 48 * u);
       ctx.restore();
     }
     /* card for the target in view */
@@ -728,19 +780,19 @@
       ctx.save(); ctx.globalAlpha = st.outro; shadow(true); ctx.textAlign = 'center';
       const cy = port ? H * 0.70 : H * 0.72, n = TL.segs.length, span = TL.items.length ? TL.items[TL.items.length - 1].ph.t - TL.items[0].ph.t : 0;
       let light = 0; TL.items.forEach(x => { if (x.ph.nm.frames && x.ph.nm.exp) light += x.ph.nm.frames * x.ph.nm.exp; });
-      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(58 * u)}px ${FONT}`; ctx.fillText(short(P.spot.name), W / 2, cy);
-      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(fmtDay(P.date), W / 2, cy + 46 * u);
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(58 * u)}px ${FONT}`; T(short(P.spot.name), W / 2, cy);
+      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; T(fmtDay(P.date), W / 2, cy + 46 * u);
       const bits = [`${n} target${n > 1 ? 's' : ''}`]; if (light) bits.push(`${hm(light)} of light collected`); else if (span > 0) bits.push(`${hm(span / 1000)} under the sky`);
-      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.fillText(bits.join('  ·  ').toUpperCase(), W / 2, cy + 94 * u);
-      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText('Made with Sky Planner', W / 2, port ? cy + 140 * u : H - 50 * u);
+      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; T(bits.join('  ·  ').toUpperCase(), W / 2, cy + 94 * u);
+      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; T('Made with Sky Planner', W / 2, port ? cy + 140 * u : H - 50 * u);
       ctx.restore();
     }
     if (st.flash > 0.003) {
       /* the light between targets: a soft glow that opens from the middle, never a hard white flash */
-      const f = st.flash, R0 = Math.hypot(W, H) * (0.25 + 0.6 * f), g2 = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R0);
-      g2.addColorStop(0, `rgba(255,246,232,${(0.8 * f).toFixed(3)})`); g2.addColorStop(0.45, `rgba(214,226,255,${(0.45 * f).toFixed(3)})`); g2.addColorStop(1, 'rgba(160,185,255,0)');
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(236,240,250,${(0.4 * f * f).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+      const f = st.flash, R0 = Math.hypot(W, H) * (0.25 + 0.6 * f);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = f; ctx.translate(W / 2, H / 2); ctx.scale(R0, R0); ctx.fillStyle = flashG(ctx);
+      ctx.fillRect(-W / 2 / R0, -H / 2 / R0, W / R0, H / R0); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.4 * f * f; ctx.fillStyle = 'rgb(236,240,250)'; ctx.fillRect(0, 0, W, H); ctx.restore();
     }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }
@@ -868,7 +920,7 @@
   function poster() {
     if (!R || !P.spot) return; buildTimeline(); fitScreen();
     const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
-    renderFrame(t, out); $('ov').hidden = true;
+    renderFrame(t, out, true); $('ov').hidden = true;
     $('play').disabled = !TL.segs.length; $('make').disabled = !TL.segs.length;
     $('how').textContent = TL.segs.length ? `${P.spot.name} · ${shortDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap Fix below and pick the target.';
   }
@@ -887,13 +939,13 @@
       if (playing !== me) return;
       const t = (performance.now() - t0) / 1000; if (t > TL.dur) { stopPreview(); watchOff(false); poster(); return; }
       if (meter(now)) fitScreen();
-      renderFrame(t, out); me.raf = requestAnimationFrame(step);
+      renderFrame(t, out, true); me.raf = requestAnimationFrame(step);
     };
     me.raf = requestAnimationFrame(step);
   }
 
   /* ---------- making the file ---------- */
-  let stopFlag = false, lastBlob = null, lastName = '';
+  let stopFlag = false, lastBlob = null, lastName = '', REC = null;
   async function pickCodec(W, H) {
     if (!('VideoEncoder' in window) || !('VideoFrame' in window) || !window.Mp4Muxer) return null;
     for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032', 'avc1.640033', 'avc1.4d0033']) { /* level 4.0 first, it covers 1080p and plays on older iPhones and iPads */
@@ -953,16 +1005,23 @@
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(ok => { rec.onstop = ok; });
     rec.start(500); if (src) src.start();
-    const t0 = performance.now();
+    const t0 = performance.now(); let gone = 0, at = 0;
+    /* if you leave the screen while it records, the recording waits for you, picture and music together */
+    REC = {
+      pause() { if (at) return; at = performance.now(); try { if (rec.state === 'recording') rec.pause(); } catch (e) {} try { ac && ac.suspend(); } catch (e) {} },
+      resume() { if (!at) return; gone += performance.now() - at; at = 0; try { ac && ac.resume(); } catch (e) {} try { if (rec.state === 'paused') rec.resume(); } catch (e) {} }
+    };
     await new Promise(ok => {
       const step = () => {
-        const t = (performance.now() - t0) / 1000;
+        if (at) { requestAnimationFrame(step); return; }
+        const t = (performance.now() - t0 - gone) / 1000;
         if (stopFlag || t > TL.dur) { ok(); return; }
         renderFrame(t, cv); const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height);
         progress(t / TL.dur, 'Keep this screen open while it plays through.'); requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     });
+    REC = null; try { if (rec.state === 'paused') rec.resume(); } catch (e) {}
     rec.stop(); if (src) { try { src.stop(); } catch (e) {} } await done; stream.getTracks().forEach(t => t.stop());
     if (stopFlag) return null;
     return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
@@ -1215,7 +1274,10 @@
     const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
     $('vidPlay').onclick = () => { go(2); play(); };
     const mu = $('musicOn'); if (mu) { mu.checked = !!P.music; mu.onchange = () => { P.music = mu.checked; store.set('music', P.music); }; }
-    document.addEventListener('visibilitychange', () => { if (offScreen()) hush(); });
+    document.addEventListener('visibilitychange', () => { if (offScreen()) { hush(); if (REC) REC.pause(); } else if (REC && !document.hidden) REC.resume(); });
+    /* Sky Planner sends these when you switch to another of its tabs: the preview stops so it never runs ahead of its music */
+    window.addEventListener('app:pause', () => { hush(); if (REC) REC.pause(); });
+    window.addEventListener('app:resume', () => { if (REC) REC.resume(); });
     window.addEventListener('pagehide', hush); window.addEventListener('blur', () => setTimeout(() => { if (offScreen()) hush(); }, 50));
     window.addEventListener('resize', () => { if (offScreen()) hush(); });
     const vid = $('vid'); vid.addEventListener('play', () => watchOff(true)); vid.addEventListener('pause', () => { if (!playing) watchOff(false); }); vid.addEventListener('ended', () => { if (!playing) watchOff(false); });

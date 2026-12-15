@@ -202,7 +202,8 @@
   function gl() {
     if (G) return G;
     const cv = document.createElement('canvas');
-    const r = new T3.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    /* the layer is copied out right after it is drawn, so its buffer does not need keeping between frames */
+    const r = new T3.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     r.setPixelRatio(1); r.setClearColor(0x000000, 1);
     const mat = new T3.RawShaderMaterial({
       vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false,
@@ -345,11 +346,31 @@
     ctx.beginPath(); ctx.moveTo(tx, ay); ctx.lineTo(o.sx - dx / dl * r, o.sy - dy / dl * r); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U;
     ctx.beginPath(); ctx.arc(o.sx, o.sy, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 14 * U;
-    ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; ctx.fillText('PASSING', tx, ty);
-    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(38 * U)}px ${font}`; ctx.fillText(L.t.name, tx, ty + 38 * U);
-    ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; ctx.fillText(`${fmtLy(L.t.ly)} light years from Earth`, tx, ty + 70 * U - 6 * U);
+    ctx.textAlign = 'left'; const T = (s2, x, y) => txt(ctx, s2, x, y, 14 * U, 'rgba(0,0,0,0.85)');
+    ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * U)}px ${font}`; T('PASSING', tx, ty);
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(38 * U)}px ${font}`; T(L.t.name, tx, ty + 38 * U);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = `600 ${Math.round(24 * U)}px ${font}`; T(`${fmtLy(L.t.ly)} light years from Earth`, tx, ty + 70 * U - 6 * U);
     ctx.restore();
+  }
+
+  /* words with a soft shadow, drawn once into a small picture and reused on every frame they show. A live shadow
+     on each letter is one of the slowest things an older iPad does. Uses the font, colour and alignment already set */
+  const TX = new Map();
+  function txt(ctx, s2, x, y, blur, col) {
+    const font = ctx.font, fill = ctx.fillStyle, al = ctx.textAlign, key = font + '|' + fill + '|' + blur + '|' + col + '|' + s2;
+    let e = TX.get(key);
+    if (!e) {
+      const m = /(\d+(?:\.\d+)?)px/.exec(font), sz = m ? +m[1] : 20, pad = Math.ceil(blur * 1.6 + 2);
+      ctx.save(); ctx.font = font; const w = Math.ceil(ctx.measureText(s2).width); ctx.restore();
+      const c = document.createElement('canvas'); c.width = Math.max(1, w + pad * 2); c.height = Math.ceil(sz * 1.5 + pad * 2);
+      const x2 = c.getContext('2d'); x2.font = font; x2.fillStyle = fill; x2.textBaseline = 'alphabetic'; x2.textAlign = 'left';
+      x2.shadowColor = col; x2.shadowBlur = blur; x2.fillText(s2, pad, pad + sz * 1.1);
+      e = { c, w, pad, base: pad + sz * 1.1 };
+      if (TX.size > 160) TX.delete(TX.keys().next().value);
+      TX.set(key, e);
+    }
+    const ox = al === 'center' ? e.w / 2 : al === 'right' || al === 'end' ? e.w : 0;
+    ctx.drawImage(e.c, x - ox - e.pad, y - e.base);
   }
 
   /* soften the picture's own edges into the dark */
@@ -377,5 +398,5 @@
     return { cv: F, pose: p1 };
   }
 
-  window.NDEEP = { prep, frame, pose, space, orb, approach, ZS, niceName, bpRgb, _clean: cleanCanvas, _plan: plan };
+  window.NDEEP = { prep, frame, pose, space, orb, approach, ZS, niceName, bpRgb, txt, _clean: cleanCanvas, _plan: plan };
 })();
