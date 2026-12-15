@@ -496,6 +496,17 @@ button.big{min-height:52px;font-size:18px}
 /* Learn and Night Video tabs: the page fills the space under the bar */
 .embp{margin:0 calc(-1 * max(14px,env(safe-area-inset-left)));padding:0}
 .embp iframe{display:block;width:100%;border:0;background:var(--bg);height:70vh}
+.embp{position:relative}
+.embp.loading::before{content:"Loading…";position:absolute;left:0;right:0;top:40px;text-align:center;color:var(--dim);font-size:14px;letter-spacing:.04em;pointer-events:none}
+.embp.loading iframe{opacity:0}
+.embp iframe{transition:opacity .2s ease}
+/* calm, quick fades when you change tabs or open a panel */
+@keyframes tabIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetBg{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(14px);opacity:.4}to{transform:none;opacity:1}}
+[role=tabpanel]:not([hidden]){animation:tabIn .16s ease-out}
+.sheet:not([hidden]){animation:sheetBg .16s ease-out}
+.sheet:not([hidden]) .sheetin{animation:sheetUp .2s cubic-bezier(.2,.8,.2,1)}
 :root.emb main{padding-bottom:0}
 :root.emb .foot,:root.emb footer{display:none}
 @media (max-width:420px){.tabs button{font-size:10px;letter-spacing:.02em}}
@@ -3737,6 +3748,7 @@ function setTab(t) {
   window.scrollTo(0, 0);
   document.documentElement.classList.toggle('emb', t === 'learn' || t === 'night' || t === 'mysky');
   if (t === 'learn' || t === 'night' || t === 'mysky') EMB.show(t);
+  EMB.active(t); /* whatever you left behind goes quiet */
 }
 function heroExtra() {
   const s = S.spot, nt = getNight();
@@ -4813,23 +4825,79 @@ const EMB = (() => {
       if (b && bt && /Sky Planner/.test(bt.textContent)) { e.preventDefault(); e.stopImmediatePropagation(); setTab('plan'); }
     }, true);
     st[t] = { native: nativeRed(d), at: stamp() };
+    hush(t, w);
     try { typeFix(w); } catch (e) {} /* the same typing fix the app uses, inside the page */
     paintRed(t); size(t);
   }
+  /* ---------- a tab you are not looking at sleeps ----------
+     Animation frames wait in a queue, sound and video pause, and spoken words stop.
+     Coming back to the tab picks everything up where it was. Pages can also listen for
+     app:pause and app:resume to stop their own timers. */
+  function hush(t, w) {
+    if (w.__hush) return;
+    const H = w.__hush = { on: false, q: new Map(), n: 1e7, media: new Set(), was: [], ctx: new Set(), sus: [] };
+    const rRaf = w.requestAnimationFrame.bind(w), rCaf = w.cancelAnimationFrame.bind(w);
+    w.requestAnimationFrame = cb => { if (!H.on) return rRaf(cb); const id = ++H.n; H.q.set(id, cb); return id; };
+    w.cancelAnimationFrame = id => { if (H.q.has(id)) H.q.delete(id); else rCaf(id); };
+    H.flush = () => { const q = [...H.q.values()]; H.q.clear(); q.forEach(cb => rRaf(cb)); };
+    try {
+      const mp = w.HTMLMediaElement.prototype, play = mp.play;
+      mp.play = function () { H.media.add(this); if (H.on) { return Promise.resolve(); } return play.apply(this, arguments); };
+    } catch (e) {}
+    try {
+      const AN = w.AudioNode && w.AudioNode.prototype, con = AN && AN.connect;
+      if (con) AN.connect = function () { if (this.context) H.ctx.add(this.context); return con.apply(this, arguments); };
+      ['AudioContext', 'webkitAudioContext'].forEach(k => {
+        const C = w[k]; if (!C) return;
+        const W = function () { const c = new C(...arguments); H.ctx.add(c); if (H.on) { try { c.suspend(); H.sus.push(c); } catch (e) {} } return c; };
+        W.prototype = C.prototype; w[k] = W;
+      });
+    } catch (e) {}
+    if (cur !== t) pause(t);
+  }
+  function pause(t) {
+    const f = fr(t), w = f && f.contentWindow, H = w && w.__hush; if (!H || H.on) return;
+    H.on = true;
+    try { w.document.querySelectorAll('audio,video').forEach(m => H.media.add(m)); } catch (e) {}
+    H.was = [...H.media].filter(m => { try { return !m.paused && !m.ended; } catch (e) { return false; } });
+    H.was.forEach(m => { try { m.pause(); } catch (e) {} });
+    H.sus = [...H.ctx].filter(c => c.state === 'running');
+    H.sus.forEach(c => { try { c.suspend(); } catch (e) {} });
+    try { w.speechSynthesis && w.speechSynthesis.cancel(); } catch (e) {}
+    try { w.dispatchEvent(new w.CustomEvent('app:pause')); } catch (e) {}
+  }
+  function resume(t) {
+    const f = fr(t), w = f && f.contentWindow, H = w && w.__hush; if (!H || !H.on) return;
+    H.on = false; H.flush();
+    H.sus.forEach(c => { try { c.resume(); } catch (e) {} }); H.sus = [];
+    H.was.forEach(m => { try { const p = m.play(); p && p.catch && p.catch(() => {}); } catch (e) {} }); H.was = [];
+    try { w.dispatchEvent(new w.CustomEvent('app:resume')); } catch (e) {}
+  }
+  let cur = '';
+  /* called on every tab change: the tab in view runs, every other embedded tab sleeps */
+  function active(t) {
+    cur = PAGES[t] ? t : '';
+    Object.keys(PAGES).forEach(k => (k === cur && !document.hidden ? resume : pause)(k));
+  }
   function show(t) {
     const f = fr(t); if (!f) return;
-    if (!f.getAttribute('src')) { f.addEventListener('load', () => wire(t)); f.src = P + PAGES[t].path; }
+    if (!f.getAttribute('src')) {
+      const pn = $('#' + PAGES[t].panel); pn.classList.add('loading');
+      f.addEventListener('load', () => { pn.classList.remove('loading'); wire(t); });
+      f.src = P + PAGES[t].path;
+    }
     else if (t === 'learn' && st[t] && st[t].at !== stamp()) { st[t].at = stamp(); try { f.contentWindow.location.reload(); } catch (e) {} } /* new spot or night, fresh lessons */
     requestAnimationFrame(() => size(t));
   }
   function bind() {
     new MutationObserver(() => Object.keys(PAGES).forEach(paintRed)).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     addEventListener('resize', () => Object.keys(PAGES).forEach(size));
+    document.addEventListener('visibilitychange', () => active(cur));
     /* keep page content and the wizard buttons clear of the bottom tab bar, whatever height it really draws at */
     const bar = $('.tabs'), fit = () => { const fixed = getComputedStyle(bar).position === 'fixed'; document.documentElement.style.setProperty('--tabReal', fixed ? Math.ceil(bar.getBoundingClientRect().height) + 'px' : '0px'); };
     if (bar) { fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
   }
-  return { show, bind, size };
+  return { show, bind, size, active };
 })();
 boot();
 
