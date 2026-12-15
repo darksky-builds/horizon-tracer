@@ -670,7 +670,7 @@
     $('busy').hidden = true;
     if (blob) {
       lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-reel-${P.date}.${ext}`;
-      const v = $('vid'); if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(blob); $('done').hidden = false;
+      const v = $('vid'); if (v.dataset.u) URL.revokeObjectURL(v.dataset.u); v.dataset.u = URL.createObjectURL(blob); v.src = v.dataset.u + '#t=5'; $('done').hidden = false;
       $('doneMsg').textContent = 'It goes to your Photos or Files. Add music in Instagram or CapCut if you like.';
     } else { go(2); }
     poster();
