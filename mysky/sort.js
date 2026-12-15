@@ -101,6 +101,20 @@
     for (let x = 0; x < bw; x++) if (cn[x] && cn[x] !== ch[x] - cl[x] + 1) return false;
     return true;
   }
+  /* how many closed holes a letter has: 8 has two, 0 6 9 and e have one, 1 3 7 M C have none */
+  function holes(px, n, W, x0, y0, bw, bh) {
+    const gw = bw + 2, gh = bh + 2, g = new Uint8Array(gw * gh), st = new Int32Array(gw * gh);
+    for (let k = 0; k < n; k++) g[((px[k] / W | 0) - y0 + 1) * gw + (px[k] % W - x0 + 1)] = 1;
+    const fill = s0 => { let sp = 0, c = 0; st[sp++] = s0; g[s0] = 2;
+      while (sp) { const p = st[--sp]; c++; const x = p % gw, y = p / gw | 0;
+        if (x > 0 && !g[p - 1]) { g[p - 1] = 2; st[sp++] = p - 1; } if (x < gw - 1 && !g[p + 1]) { g[p + 1] = 2; st[sp++] = p + 1; }
+        if (y > 0 && !g[p - gw]) { g[p - gw] = 2; st[sp++] = p - gw; } if (y < gh - 1 && !g[p + gw]) { g[p + gw] = 2; st[sp++] = p + gw; } }
+      return c; };
+    fill(0);
+    let h = 0; const min = Math.max(2, bh * bh / 400);
+    for (let p = 0; p < gw * gh; p++) if (!g[p] && fill(p) >= min) h++;
+    return h;
+  }
   /* stars and nebula would read as letters, so ink blobs that are too short or too big to be a letter are wiped.
      A flat wide blob stays, it is the dash in Sh2-155. Returns the letter boxes that stay */
   function clean(c, minH) {
@@ -122,20 +136,53 @@
       const round = bw > bh * 0.7 && bw < bh * 1.4 && n > bw * bh * 0.6 && solid(px, n, W, x0, y0, bw, bh); /* a filled disc is a star, not a letter */
       const letter = bh >= minH && bh <= minH * 4.5 && bw <= bh * 2.2 && !round;
       const dash = bw >= minH * 0.5 && bh * 2 <= bw && bh <= minH && bw <= minH * 2;
-      if (letter) keep.push([x0, y0, x1, y1]);
+      if (letter) keep.push([x0, y0, x1, y1, holes(px, n, W, x0, y0, bw, bh)]);
       else if (!dash) for (let k = 0; k < n; k++) { const o = px[k] * 4; d[o] = d[o + 1] = d[o + 2] = 255; }
     }
     g.putImageData(im, 0, 0); return keep;
   }
   /* the printed lines, each cut out and drawn again with letters of one height, stacked into one picture */
-  function lines(c, boxes, lh) {
+  function group(boxes) {
     boxes = boxes.slice().sort((a, b) => a[1] - b[1]);
     const ls = [];
     boxes.forEach(b => {
       const l = ls.find(l => b[1] <= l[3] && b[3] >= l[1] && Math.abs((b[3] - b[1]) - (l[3] - l[1])) < (l[3] - l[1]) * 0.8);
-      if (l) { l[0] = Math.min(l[0], b[0]); l[1] = Math.min(l[1], b[1]); l[2] = Math.max(l[2], b[2]); l[3] = Math.max(l[3], b[3]); l[4]++; }
-      else ls.push([b[0], b[1], b[2], b[3], 1]);
+      if (l) { l[0] = Math.min(l[0], b[0]); l[1] = Math.min(l[1], b[1]); l[2] = Math.max(l[2], b[2]); l[3] = Math.max(l[3], b[3]); l[4]++; l[5].push(b); }
+      else ls.push([b[0], b[1], b[2], b[3], 1, [b]]);
     });
+    ls.forEach(l => l[5].sort((a, b) => a[0] - b[0]));
+    return ls;
+  }
+  /* A catalog name read from the text is checked against the shapes printed on the picture: the letters of one printed word,
+     left to right, must have the holes its characters have. So an 8 read as a 3 is caught, since 8 has two holes and 3 none */
+  const HOLES = { 0: [1], 4: [0, 1], 6: [1], 8: [2], 9: [1], e: [1], R: [1] };
+  function printed(tok, ls) {
+    const ch = tok.replace(/[^A-Za-z0-9]/g, '').split('');
+    for (const l of ls) {
+      const cs = l[5], hgt = l[3] - l[1] + 1;
+      for (let i = 0; i + ch.length <= cs.length; i++) {
+        const gapL = i === 0 || cs[i][0] - cs[i - 1][2] > hgt * 0.3, j = i + ch.length - 1;
+        const gapR = j === cs.length - 1 || cs[j + 1][0] - cs[j][2] > hgt * 0.3;
+        if (!gapL || !gapR) continue;
+        let ok = true;
+        for (let k = 0; k < ch.length && ok; k++) {
+          const b = cs[i + k], want = HOLES[ch[k]] || [0], asp = (b[2] - b[0] + 1) / (b[3] - b[1] + 1);
+          if (want.indexOf(b[4]) < 0) ok = false;
+          else if (ch[k] === '1' && asp > 0.75) ok = false;
+          else if (/[2-9MNGCS]/.test(ch[k]) && asp < 0.3) ok = false;
+        }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+  /* the text with every catalog name the printed shapes don't bear out taken away */
+  const TOK = /(?:^|[^A-Za-z0-9])((?:M|NGC|IC|Cr|CR|Sh ?2|SH ?2|Mel|C)[ .\-]?\d{1,4})(?![0-9])/g;
+  function checked(text, ls) {
+    return String(text || '').replace(TOK, (all, tok) => printed(tok, ls) ? all : all.replace(tok, ' '));
+  }
+  function lines(c, boxes, lh) {
+    const ls = group(boxes);
     const use = ls.filter(l => l[4] >= 2).slice(0, 4); if (!use.length) return null;
     const pad = lh * 0.6, parts = use.map(l => { const s = lh / (l[3] - l[1] + 1); return { l, s, w: (l[2] - l[0] + 1) * s + pad * 2, h: lh + pad * 2 }; });
     const out = document.createElement('canvas'); out.width = Math.ceil(Math.max.apply(null, parts.map(p => p.w))); out.height = Math.ceil(parts.reduce((a, p) => a + p.h, 0));
@@ -155,12 +202,12 @@
     const ids = t => (namesIn ? namesIn(t) : []), key = l => l.map(x => x.id).sort().join('|');
     let all = '';
     for (const f of PIECES) {
-      const p = piece(src, w, h, f), reads = [];
-      const a = await rd(wk, p.c, '11'); reads.push(ids(a)); all += ' ' + a;
-      const l1 = lines(p.c, p.boxes, 40), b = await rd(wk, l1, '6'); reads.push(ids(b)); all += ' ' + b;
+      const p = piece(src, w, h, f), reads = [], ls = group(p.boxes);
+      const a = await rd(wk, p.c, '11'); reads.push(ids(checked(a, ls))); all += ' ' + a;
+      const l1 = lines(p.c, p.boxes, 40), b = await rd(wk, l1, '6'); reads.push(ids(checked(b, ls))); all += ' ' + b;
       if (reads[0].length && key(reads[0]) === key(reads[1])) { p.c.width = 0; return { text: all, hits: reads[0] }; }
       if (reads[0].length || reads[1].length) {
-        const l2 = lines(p.c, p.boxes, 64), c3 = await rd(wk, l2, '11'); reads.push(ids(c3)); all += ' ' + c3;
+        const l2 = lines(p.c, p.boxes, 64), c3 = await rd(wk, l2, '11'); reads.push(ids(checked(c3, ls))); all += ' ' + c3;
         p.c.width = 0;
         const k = reads.map(key), win = k.findIndex((x, i) => x && k.filter(y => y === x).length >= 2);
         if (win >= 0) return { text: all, hits: reads[win] };
