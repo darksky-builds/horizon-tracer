@@ -2704,17 +2704,20 @@ const LOOK = (() => {
   async function find(q) {
     const want = ask(q); if (!want) return { err: 'Type a name or number first.' };
     if (navigator.onLine === false) return { err: 'Looking up a new target needs signal. Targets you already found still work.' };
+    /* each answer is found, not known, or no answer; a slow server must never read as "not known" */
     const get = async (bases, ms) => {
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms); let none = false;
       const one = async base => { const r = await fetch(base + encodeURIComponent(want), { signal: ctl.signal }); if (!r.ok) throw new Error(r.status);
         const x = new DOMParser().parseFromString(await r.text(), 'text/xml'); if (!x.getElementsByTagName('Sesame')[0]) throw new Error('bad');
-        return { res: [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]) || null }; };
-      try { return await Promise.any(bases.map(one)); }
-      catch (e) { return { fail: true }; }
+        const hit = [...x.getElementsByTagName('Resolver')].find(r => r.getElementsByTagName('jradeg')[0]);
+        if (!hit) { none = true; throw new Error('none'); } return hit; };
+      try { return { res: await Promise.any(bases.map(one)) }; }
+      catch (e) { return none ? { none: true } : { fail: true }; }
       finally { clearTimeout(to); ctl.abort(); }
     };
-    let a = await get(URL0, 20000), res = a.res;
-    if (!res) { const b = await get(URL1, 15000); res = b.res; if (!res && a.fail && b.fail) return { err: 'The star database didn\'t answer. Check your signal and try again.' }; }
+    const slow = { err: 'The star database is slow right now and didn\'t answer in time. Try again in a minute, it often answers faster the second time.' };
+    let a = await get(URL0, 25000), res = a.res;
+    if (!res) { const b = await get(URL1, 20000); res = b.res; if (!res && (a.fail || b.fail)) return slow; }
     if (!res) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
     const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
     const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
@@ -3771,7 +3774,7 @@ function renderFind() {
     (q.trim().length >= 2 ? '<li class="lookli"><button type="button" data-look="' + esc(q.trim()) + '"' + (rows.length ? '' : ' class="pri"') + '><span class="t"><b>' + (rows.length ? 'Not the one? ' : '') + 'Look up \u201c' + esc(q.trim()) + '\u201d</b><span>Searches SIMBAD, the database astronomers use, and adds it here</span></span></button></li>' : '');
 }
 async function lookUp(b) {
-  const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q + ', this can take 10 seconds';
+  const q = b.dataset.look, lab = b.querySelector('b'), was = lab.textContent; b.disabled = true; lab.textContent = 'Looking up ' + q + ', this can take up to 30 seconds';
   const r = await LOOK.find(q); b.disabled = false; lab.textContent = was;
   if (r.err) { $('#srchNote').textContent = r.err; return; }
   const id = LOOK.add(r.tg); renderAll(); openPic(id);
