@@ -2755,7 +2755,7 @@ const LOOK = (() => {
     return '<div class="about" id="aboutBox"><p class="alead">' + esc(tName(tg)) + ' is one you looked up. The app has no write-up for it yet, so these are the measured facts.</p>' +
       '<div class="afacts2">' + f.join('') + '</div>' +
       '<p class="fine">How far, how old and who found it aren\'t in this lookup, so they are left out rather than guessed.</p>' +
-      '<details class="asrc"><summary>Sources and picture credit</summary><ul><li>Position, type, brightness and other names from SIMBAD, run by CDS in Strasbourg, looked up ' + esc(tg.found || '') + (tg.code ? ' (type code ' + esc(tg.code) + ')' : '') + '.</li><li>' + esc(PIC_CREDIT) + '</li></ul></details>' +
+      '<details class="asrc"><summary>Sources and picture credit</summary><ul><li>Position, type, brightness and other names from ' + esc((tg.src || 'SIMBAD').replace(/ via.*/, '')) + ', through the CDS name service (Strasbourg or its Harvard copy), looked up ' + esc(tg.found || '') + (tg.code ? ' (type code ' + esc(tg.code) + ')' : '') + '.</li><li>' + esc(PIC_CREDIT) + '</li></ul></details>' +
       '<button type="button" class="lookrm" data-unadd="' + esc(tg.id) + '">Remove from my targets</button></div>';
   }
   document.addEventListener('click', async e => {
