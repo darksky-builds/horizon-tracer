@@ -114,11 +114,18 @@
        real stars beyond the picture show */
     const th = Math.min(thContain * 1.01, thCover * 1.25), Zend = Math.max(1.6, th / thCover * 2.1);
     const k0 = clamp((u - j0) / (j1 - j0), 0, 1), q = 0.5 - 0.5 * Math.cos(Math.PI * k0), sEnd = D * (1 - 1 / Zend), a = dp.s0;
-    let sz = a * (Math.exp(q * Math.log(1 + sEnd / a)) - 1), Z = D / (D - sz);
-    if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 0.6 * ease((u - aEnd) / 0.5)); sz = D * (1 - 1 / Z); }
+    let sz = a * (Math.exp(q * Math.log(1 + sEnd / a)) - 1), Z = D / (D - sz), ap = 0;
+    /* the approach: the target starts as a small glow far off and grows until it fills the screen, slowing as it comes */
+    if (u < j0) { ap = approach(u, j0); Z = Math.exp(Math.log(ZS) * ap); sz = D * (1 - 1 / Z); }
+    if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 1.4 * ease((u - aEnd) / 0.9)); sz = D * (1 - 1 / Z); }
     const ox = Math.sin(u * 0.37) * w * 0.012 * q, oy = Math.cos(u * 0.29) * h * 0.012 * q;
-    return { x: ox * s * D, y: -oy * s * D, z: -sz, th, asp, Z, q, left: D - sz, pcx: w / 2 + ox, pcy: h / 2 + oy, kpx: s * Z / th };
+    return { x: ox * s * D, y: -oy * s * D, z: -sz, th, asp, Z, q, ap, left: D - sz, pcx: w / 2 + ox, pcy: h / 2 + oy, kpx: s * Z / th };
   }
+  /* how far into the approach we still are: 1 at the start of a target, 0 once it fills the screen */
+  const ZS = 0.045;
+  function approach(u, j0) { const k = clamp(u / j0, 0, 1); return Math.pow(1 - k, 2.2); }
+  /* distance flown through open space between targets: fast out of the flash, easing to a slow drift */
+  function travel(u) { return 0.1 * u + 3.2 * 0.42 * (1 - Math.exp(-Math.max(0, u) / 0.42)); }
 
   /* ---------- star renderer ---------- */
   const VS = `precision highp float;
@@ -155,6 +162,42 @@
       c = 1.0 - exp(-c*1.15);
       gl_FragColor = vec4(c*uA, 1.0);
     }`;
+  /* open space between targets: a deep field of stars streaming past. These are not catalogue stars; inside your
+     picture only the real measured ones are drawn */
+  const VS2 = `precision highp float;
+    attribute vec3 position; attribute vec3 iP; attribute vec3 iCol; attribute float iB;
+    uniform float uT; uniform float uT0; uniform float uF; uniform float uAsp; uniform vec2 uRes; uniform float uPx;
+    varying vec2 vQ; varying float vL; varying float vF; varying float vS; varying vec3 vC;
+    vec2 at(float t, out float d){ d = 0.03 + fract(iP.z - t); return (vec2(iP.x*uF/(d*uAsp), iP.y*uF/d)*0.5 + 0.5)*uRes; }
+    void main(){
+      float d1, d0; vec2 s1 = at(uT, d1), s0 = at(uT0, d0);
+      if (d0 < d1) s0 = s1;
+      float f = iB*0.0016/(d1*d1)*smoothstep(1.03, 0.75, d1)*smoothstep(0.03, 0.09, d1); f = min(f, 60.0);
+      float sig = uPx;
+      float R = sig*(3.0 + sqrt(2.0*log(max(2.0*f, 1.0)))) + sig*min(18.0, 2.0*sqrt(f));
+      vec2 v = s1 - s0; float L = min(length(v), uRes.y*0.5);
+      vec2 ax = L > 0.001 ? normalize(v) : vec2(1.0,0.0), ay = vec2(-ax.y, ax.x);
+      vec2 q = vec2(position.x*(L*0.5 + R), position.y*R);
+      vec2 sp = (s0 + s1)*0.5 + ax*q.x + ay*q.y;
+      if (f < 0.002 || abs(sp.x/uRes.x - 0.5) > 1.5 || abs(sp.y/uRes.y - 0.5) > 1.5) { gl_Position = vec4(3.0,3.0,3.0,1.0); vF = 0.0; return; }
+      gl_Position = vec4(sp/uRes*2.0 - 1.0, 0.0, 1.0);
+      vQ = q; vL = L*0.5; vF = f; vS = sig; vC = iCol;
+    }`;
+  function spaceGeom() {
+    const n = 1400, g = new T3.InstancedBufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const P = new Float32Array(n * 3), C = new Float32Array(n * 3), B = new Float32Array(n);
+    let a = 9; const rnd = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+    for (let i = 0; i < n; i++) {
+      const ang = rnd() * Math.PI * 2, r = 0.05 + 0.75 * Math.sqrt(rnd());
+      P[i * 3] = Math.cos(ang) * r; P[i * 3 + 1] = Math.sin(ang) * r; P[i * 3 + 2] = rnd();
+      const c = bpRgb(-0.2 + rnd() * rnd() * 2.6); C.set(c, i * 3);
+      B[i] = 0.25 + 3.5 * Math.pow(rnd(), 6);
+    }
+    g.setAttribute('iP', new T3.InstancedBufferAttribute(P, 3)); g.setAttribute('iCol', new T3.InstancedBufferAttribute(C, 3)); g.setAttribute('iB', new T3.InstancedBufferAttribute(B, 1));
+    g.instanceCount = n;
+    return g;
+  }
   let G = null;
   function gl() {
     if (G) return G;
@@ -166,7 +209,14 @@
       blending: T3.CustomBlending, blendEquation: T3.AddEquation, blendSrc: T3.OneFactor, blendDst: T3.OneFactor,
       uniforms: { uVP: { value: new T3.Matrix4() }, uVP0: { value: new T3.Matrix4() }, uCam: { value: new T3.Vector3() }, uRes: { value: new T3.Vector2(1, 1) }, uPx: { value: 1.3 }, uMref: { value: 9.5 }, uGam: { value: 0.55 }, uA: { value: 1 } }
     });
-    G = { r, cv, scene: new T3.Scene(), cam: new T3.PerspectiveCamera(30, 1, 1e-3, 1e10), mat, mesh: null, cur: null, size: '' };
+    const mat2 = new T3.RawShaderMaterial({
+      vertexShader: VS2, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false,
+      blending: T3.CustomBlending, blendEquation: T3.AddEquation, blendSrc: T3.OneFactor, blendDst: T3.OneFactor,
+      uniforms: { uT: { value: 0 }, uT0: { value: 0 }, uF: { value: 1.6 }, uAsp: { value: 1 }, uRes: { value: new T3.Vector2(1, 1) }, uPx: { value: 1.3 }, uA: { value: 1 } }
+    });
+    const space = new T3.Mesh(spaceGeom(), mat2); space.frustumCulled = false; space.visible = false;
+    const scene = new T3.Scene(); scene.add(space);
+    G = { r, cv, scene, cam: new T3.PerspectiveCamera(30, 1, 1e-3, 1e10), mat, mat2, space, mesh: null, cur: null, size: '' };
     return G;
   }
   function geomFor(dp) {
@@ -182,18 +232,39 @@
     const c = g.cam; c.fov = 2 * Math.atan(p.th) * R2D; c.aspect = p.asp; c.position.set(p.x, p.y, p.z); c.lookAt(p.x, p.y, p.z - 1); c.updateProjectionMatrix(); c.updateMatrixWorld();
     return new T3.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   }
-  function starLayer(dp, p1, p0, W, H, U) {
+  function starLayer(dp, p1, p0, W, H, U, sp) {
     const g = gl();
     if (g.size !== W + 'x' + H) { g.r.setSize(W, H, false); g.size = W + 'x' + H; }
-    if (g.cur !== dp) {
+    if (dp && g.cur !== dp) {
       if (g.mesh) { g.scene.remove(g.mesh); g.mesh.geometry.dispose(); }
       g.mesh = new T3.Mesh(geomFor(dp), g.mat); g.mesh.frustumCulled = false; g.scene.add(g.mesh); g.cur = dp;
     }
-    const u = g.mat.uniforms;
-    u.uVP0.value.copy(vp(g, p0)); u.uVP.value.copy(vp(g, p1)); u.uCam.value.set(p1.x, p1.y, p1.z);
-    u.uRes.value.set(W, H); u.uPx.value = Math.max(0.9, 1.25 * U);
+    if (g.mesh) g.mesh.visible = !!dp;
+    if (dp) {
+      const u = g.mat.uniforms;
+      u.uVP0.value.copy(vp(g, p0)); u.uVP.value.copy(vp(g, p1)); u.uCam.value.set(p1.x, p1.y, p1.z);
+      u.uRes.value.set(W, H); u.uPx.value = Math.max(0.9, 1.25 * U);
+    }
+    g.space.visible = !!(sp && sp.a > 0.003);
+    if (g.space.visible) {
+      const v = g.mat2.uniforms; v.uT.value = sp.t; v.uT0.value = sp.t0; v.uAsp.value = W / H; v.uRes.value.set(W, H); v.uPx.value = Math.max(0.9, 1.25 * U); v.uA.value = sp.a;
+    }
     g.r.render(g.scene, g.cam);
     return g.cv;
+  }
+  /* open space only, for a picture without star data */
+  function space(W, H, u, dtu, j0, U) {
+    const sp = spaceAt(u, dtu, j0), g = starLayer(null, null, null, W, H, U, sp);
+    return sp.a > 0.003 ? g : null;
+  }
+  function spaceAt(u, dtu, j0) { return { t: travel(u), t0: travel(u - dtu), a: 1 - smooth(j0 - 0.8, j0 + 0.1, u) }; }
+  /* while the target is far off it glows as a soft round shape rather than a hard edged picture */
+  function orb(ctx, W, H, cx, cy, w, h, m) {
+    if (m <= 0.002) return;
+    const lo = Math.min(w, h), hi = Math.hypot(w, h) * 0.5, r0 = lerp(hi * 1.2, lo * 0.12, m), r1 = lerp(hi * 1.6, lo * 0.5, m);
+    const g = ctx.createRadialGradient(cx, cy, Math.max(1, r0), cx, cy, Math.max(2, r1));
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
   }
 
   /* ---------- the picture at its distance ---------- */
@@ -297,12 +368,13 @@
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     drawPhoto(ctx, W, H, dp.cv, dp.core, dp.w, dp.h, p1.kpx * H / 2, p1.pcx, p1.pcy);
     edges(ctx, W, H, dp, p1);
-    const sl = starLayer(dp, p1, p0, W, H, U);
+    const k = p1.kpx * H / 2; orb(ctx, W, H, W / 2, H / 2, dp.w * k, dp.h * k, p1.ap);
+    const sl = starLayer(dp, p1, p0, W, H, U, spaceAt(u, dtu, j0));
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sl, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
     if (!(window.NV_PERF && window.NV_PERF.lv >= 2 && W <= 560)) bloom(ctx, W, H); /* the slowest preview level skips the glow; the saved film always has it */
     labels(ctx, W, H, dp, p1, U, font, W < H, u, j0, j1, aEnd);
     return { cv: F, pose: p1 };
   }
 
-  window.NDEEP = { prep, frame, pose, niceName, bpRgb, _clean: cleanCanvas, _plan: plan };
+  window.NDEEP = { prep, frame, pose, space, orb, approach, ZS, niceName, bpRgb, _clean: cleanCanvas, _plan: plan };
 })();

@@ -395,15 +395,18 @@
 
   /* ---------- the film's timeline ---------- */
   let TL = null;
+  const J0 = 2.4;
   function buildTimeline() {
     const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && typeof x.ph.t === 'number' && isFinite(x.ph.t));
     const k = P.pace, segs = [], intro = 6.5 * k, outro = 6.5 * k;
     let t = intro;
-    /* each target, in units that the pace stretches: wide look 0 to 1.8, zoom 1.8 to 3.4, ride in with facts, arrive, cut */
+    /* each target is one unbroken flight, in units that the pace stretches: out of the light, across open space while
+       the target grows from a far glow until it fills the screen (0 to J0), into it past its real stars with facts,
+       arrive, then on through its middle into the light that carries us to the next one */
     items.forEach(x => {
-      let c = 3.9; const chips = factsOf(x.tg, x.ph).map(f => { const d = clamp(1.5 + f.t.split(/\s+/).length * 0.2, 2.8, 4.9), o = Object.assign({ a: c, b: c + d }, f); c += d; return o; });
-      const jEnd = c + 0.3, aEnd = jEnd + 3.8, len = aEnd + 0.5;
-      segs.push({ a: t, b: t + len * k, x, chips, jEnd, aEnd, len }); t += len * k;
+      let c = J0 + 0.5; const chips = factsOf(x.tg, x.ph).map(f => { const d = clamp(1.5 + f.t.split(/\s+/).length * 0.2, 2.8, 4.9), o = Object.assign({ a: c, b: c + d }, f); c += d; return o; });
+      const jEnd = c + 0.3, aEnd = jEnd + 3.8, len = aEnd + 0.9;
+      segs.push({ a: t, b: t + len * k, x, n: segs.length + 1, chips, j0: J0, jEnd, aEnd, len }); t += len * k;
     });
     const t0 = items.length ? items[0].ph.t : nightStart(P.date, P.spot.tz) + 10 * 3600000;
     const tl = items.length ? items[items.length - 1].ph.t : t0;
@@ -441,7 +444,7 @@
 
   /* state of the film at time t in seconds */
   function stateAt(t, asp) {
-    const st = { t, black: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.12, zoom: 1, arm: 0 };
+    const st = { t, black: 0, flash: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.12, zoom: 1, arm: 0 };
     const segs = TL.segs, k = TL.k;
     let ms, shot, aim;
     if (!segs.length) {
@@ -455,35 +458,23 @@
       const startPos = end.pos.clone().multiplyScalar(2.3).add(new T3.Vector3(0, 9, 0));
       const s0 = { pos: startPos, q: lookQ(startPos, new T3.Vector3(0, 0.6, 0).sub(startPos).normalize().add(new T3.Vector3(0, 0.55, 0)).normalize(), UP), fov: end.fov * 1.12 };
       shot = blend(s0, end, ease(u)); aim = { alt: lerp(20, altAzOf(d).alt, ease(u)), az: altAzOf(d).az };
-      st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 0.7 * k, 0.8 * k, 0.8 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
+      st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 1.6 * k, 0.8 * k, 0.7 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
       st.lines = 0.12 * clamp(u * 2, 0, 1);
+      /* where tonight's targets sit in your sky, then a push toward the first one and into the light */
+      segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(t, (2.2 + i * 0.2) * k, TL.intro - 0.9 * k, 0.5 * k, 0.5 * k), tg: sg.x.tg, big: false, small: true }));
+      const push = ease(clamp((t - (TL.intro - 1.3 * k)) / (1.3 * k), 0, 1));
+      if (push > 0) { shot = { pos: shot.pos, q: shot.q.clone().slerp(lookQ(shot.pos, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
+      st.flash = ease(clamp((t - (TL.intro - 0.8 * k)) / (0.8 * k), 0, 1));
     } else if (t < TL.dur - TL.outro) {
       let si = 0; while (si < segs.length - 1 && t >= segs[si].b) si++;
       const sg = segs[si], x = sg.x, u = (t - sg.a) / k;
-      const prev = si > 0 ? segs[si - 1].x : null, tPh = x.ph.t;
-      const prevMs = prev ? prev.ph.t : tPh;
-      ms = u < 1.4 ? lerp(prevMs, tPh, ease(u / 1.4)) : tPh;
-      const f = frameAt(ms), d = dirOf(f, x.tg), dNow = dirOf(frameAt(tPh), x.tg), pl = R.planes[x.i] || { wDeg: SEESTAR.w, hDeg: SEESTAR.h };
-      st.f = f; st.seg = si;
-      const prevAim = prev ? altAzOf(dirOf(f, prev.tg)) : { alt: 25, az: altAzOf(d).az }, cur = altAzOf(d), sl = ease((u - 0.15) / 1.3);
-      aim = prev ? { alt: lerp(prevAim.alt, cur.alt, sl), az: prevAim.az + wrapD(cur.az - prevAim.az) * sl } : cur;
-      st.arm = win(u, 0.5, 1.9, 0.35, 0.3);
-      if (u < 1.8) {
-        const w = shotWide(dNow, asp); shot = { pos: w.pos.clone().lerp(HEAD, 0.08 * u), q: w.q, fov: w.fov * (1 - 0.03 * u) };
-        st.marks.push({ d, a: win(u, 0.45, 1.8, 0.35, 0.15), tg: x.tg, big: true });
-      } else {
-        const c = shotClose(f, dNow, pl, asp), up0 = { pos: c.pos, q: lookQ(c.pos, dNow, UP), fov: asp < 1 ? 64 : 48 };
-        shot = blend(up0, c, ease((u - 1.8) / 1.6), ease((u - 1.8) / 1.4));
-        st.photoA[x.i] = clamp((u - 2.2) / 0.9, 0, 1);
-        st.lines = 0.12 * (1 - clamp((u - 1.8) / 1.2, 0, 1));
-        st.marks.push({ d, a: win(u, 1.8, 2.8, 0.05, 0.5), tg: x.tg, big: false });
-        /* the ride in: the picture takes over the screen and we fly toward its middle */
-        if (u > 3.0) st.ride = { x, sg, u, a: ease(clamp((u - 3.0) / 0.7, 0, 1)) };
-        if (u > sg.jEnd) st.card = { x, a: win(u, sg.jEnd + 0.15, sg.aEnd, 0.45, 0.35), u };
-      }
-      /* soft fades between targets, and a short dip at the cut from the wide view to the telescope view, so nothing jumps */
-      const dip = 1 - clamp(Math.abs(u - 1.8) / 0.24, 0, 1);
-      st.black = Math.max(si > 0 ? 1 - ease(clamp(u / 0.45, 0, 1)) : 0, ease(clamp((u - (sg.len - 0.45)) / 0.45, 0, 1)), dip * dip * (3 - 2 * dip));
+      ms = x.ph.t; const f = frameAt(ms), d = dirOf(f, x.tg);
+      st.f = f; st.seg = si; st.clock = 0;
+      shot = shotWide(d, asp); aim = altAzOf(d);
+      st.ride = { x, sg, u, a: 1 };
+      if (u > sg.jEnd) st.card = { x, a: win(u, sg.jEnd + 0.15, sg.aEnd, 0.45, 0.35), u };
+      /* out of the light at the start, and into it at the end, so one target flows into the next with no cut */
+      st.flash = Math.max(1 - ease(clamp(u / 0.6, 0, 1)), ease(clamp((u - (sg.len - 0.8)) / 0.8, 0, 1)));
     } else {
       const u = (t - (TL.dur - TL.outro)) / k, last = segs[segs.length - 1].x;
       ms = lerp(last.ph.t, TL.end, ease(u / 6.5));
@@ -496,6 +487,7 @@
       aim = altAzOf(ds[ds.length - 1]);
       ds.forEach((d, i) => st.marks.push({ d, a: win(u, 0.8 + i * 0.15, 6.2, 0.5, 0.6), tg: segs[i].x.tg, big: false, small: true }));
       st.outro = win(u, 1.2, 6.5, 0.8, 0.9); st.black = 1 - clamp((6.5 - u) / 0.8, 0, 1);
+      st.flash = 1 - ease(clamp(u / 0.7, 0, 1));
     }
     st.ms = ms; st.shot = shot; st.aim = aim;
     return st;
@@ -552,9 +544,10 @@
   function drawRide(ctx, W, H, st) {
     const r = st.ride, ph = r.x.ph, sg = r.sg, u = r.u, U = Math.min(W, H) / 1080, port = W < H;
     const pw = ph.w, phh = ph.h, sC = Math.min(W / pw, H / phh), sV = Math.max(W / pw, H / phh);
-    const j0 = 3.0, j1 = sg.jEnd, q = ease((u - j0) / (j1 - j0));
+    const j0 = sg.j0, j1 = sg.jEnd, q = ease((u - j0) / (j1 - j0)), ap = window.NDEEP ? NDEEP.approach(u, j0) : 0;
     let sc = Math.exp(lerp(Math.log(sC), Math.log(sV * 2.1), q));
-    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 0.6 * ease((u - sg.aEnd) / 0.5));
+    if (u < j0 && window.NDEEP) sc *= Math.exp(Math.log(NDEEP.ZS) * ap);
+    if (u > j1) sc *= (1 + 0.10 * easeOut((u - j1) / (sg.aEnd - j1))) * (1 + 1.4 * ease((u - sg.aEnd) / 0.9));
     const cx = pw / 2 + Math.sin(u * 0.37) * pw * 0.012 * q, cy = phh / 2 + Math.cos(u * 0.29) * phh * 0.012 * q;
     const dp = ph.deep && ph.deep.ok && window.NDEEP ? ph.deep : null;
     let dpose = null;
@@ -576,11 +569,16 @@
       const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(pw, sx + vw), by = Math.min(phh, sy + vh);
       if (bx > ax && by > ay) ctx.drawImage(ph.cv, ax, ay, bx - ax, by - ay, (ax - sx) * sc, (ay - sy) * sc, (bx - ax) * sc, (by - ay) * sc);
     }
+    if (window.NDEEP) {
+      NDEEP.orb(ctx, W, H, W / 2, H / 2, pw * sc, phh * sc, ap);
+      const spc = NDEEP.space(W, H, u, (1 / 60) / TL.k, j0, U);
+      if (spc) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(spc, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+    }
     /* darker edges so the words read */
     const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.55);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     /* light streaks flying past */
-    const I = clamp((u - 3.3) / 0.8, 0, 1) * clamp((j1 - u) / 0.9, 0, 1);
+    const I = clamp((u - j0 - 0.3) / 0.8, 0, 1) * clamp((j1 - u) / 0.9, 0, 1);
     if (I > 0) {
       ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       const mx = W / 2, my = H / 2, Rm = Math.hypot(W, H) * 0.62, tt = u * 0.9;
@@ -598,18 +596,19 @@
     const fl = win(u, j1 - 0.12, j1 + 0.5, 0.12, 0.38); if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${(0.3 * fl).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
     /* cockpit readout */
-    const hud = win(u, 3.5, j1 + 0.25, 0.4, 0.35) * r.a;
+    const hud = win(u, 0.45, j1 + 0.25, 0.5, 0.35) * r.a;
     if (hud > 0) {
       ctx.save(); ctx.globalAlpha = hud; ctx.strokeStyle = 'rgba(242,169,59,0.7)'; ctx.lineWidth = 3 * U;
       const ix = 44 * U, iy = (port ? 170 : 44) * U, bl = 60 * U, by2 = H - (port ? 330 : 44) * U, rx = W - (port ? 44 : 44) * U;
       [[ix, iy, 1, 1], [rx, iy, -1, 1], [ix, by2, 1, -1], [rx, by2, -1, -1]].forEach(([x0, y0, sx2, sy2]) => { ctx.beginPath(); ctx.moveTo(x0, y0 + bl * sy2); ctx.lineTo(x0, y0); ctx.lineTo(x0 + bl * sx2, y0); ctx.stroke(); });
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.textAlign = 'center';
       const ty = (port ? 250 : 110) * U, ly = lyOf(aboutOf(r.x.tg).dist);
-      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText('EN ROUTE TO', W / 2, ty);
+      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(24 * U)}px ${FONT}`; ctx.fillText(u < j0 ? `TARGET ${sg.n} OF ${TL.segs.length}  ·  ${fmtTime(r.x.ph.t, P.spot.tz).toUpperCase()}` : 'EN ROUTE TO', W / 2, ty);
       ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(50 * U)}px ${FONT}`; ctx.fillText(nameOf(r.x.tg), W / 2, ty + 58 * U);
       ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.font = `600 ${Math.round(26 * U)}px ${FONT}`;
       const togo = dpose ? dpose.left : ly ? ly * (1 - q) : 0;
-      ctx.fillText(q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
+      const lyNow = ly || (dp ? dp.D : 0);
+      ctx.fillText(u < j0 ? (lyNow ? `${countLeft(lyNow)} LIGHT YEARS FROM EARTH` : typeOf(r.x.tg).toUpperCase()) : q > 0.97 ? 'ARRIVING' : togo ? `${countLeft(togo)} LIGHT YEARS TO GO` : 'DEEP SKY', W / 2, ty + 102 * U);
       ctx.restore();
     }
     /* one fact at a time */
@@ -736,6 +735,13 @@
       ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText('Made with Sky Planner', W / 2, port ? cy + 140 * u : H - 50 * u);
       ctx.restore();
     }
+    if (st.flash > 0.003) {
+      /* the light between targets: a soft glow that opens from the middle, never a hard white flash */
+      const f = st.flash, R0 = Math.hypot(W, H) * (0.25 + 0.6 * f), g2 = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R0);
+      g2.addColorStop(0, `rgba(255,246,232,${(0.95 * f).toFixed(3)})`); g2.addColorStop(0.45, `rgba(214,226,255,${(0.6 * f).toFixed(3)})`); g2.addColorStop(1, 'rgba(160,185,255,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(236,240,250,${(0.62 * f * f).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }
   function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); if (m === 60) return `${h + 1} h`; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
@@ -787,10 +793,13 @@
     /* a rush of air on each fly in, and a soft chime on arrival */
     const nb = ac.createBuffer(1, SR * 3, SR), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R0() * 2 - 1;
     TL.segs.forEach(sg => {
-      const a = sg.a + 3.0 * TL.k, e = sg.a + sg.jEnd * TL.k, w0 = Math.max(0, a - 0.3);
+      const a = sg.a, e = sg.a + sg.jEnd * TL.k, w0 = Math.max(0, a - 0.9 * TL.k);
       const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = nb; src.loop = true; bp.type = 'bandpass'; bp.Q.value = 0.9;
-      bp.frequency.setValueAtTime(180, w0); bp.frequency.exponentialRampToValueAtTime(2400, a + 1.4); bp.frequency.exponentialRampToValueAtTime(500, e);
-      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.2, a + 1.2); g.gain.linearRampToValueAtTime(0.05, a + 2.6); g.gain.setValueAtTime(0.05, Math.max(a + 2.7, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
+      bp.frequency.setValueAtTime(180, w0); bp.frequency.exponentialRampToValueAtTime(2600, a + 0.2 * TL.k); bp.frequency.exponentialRampToValueAtTime(420, a + sg.j0 * TL.k); bp.frequency.exponentialRampToValueAtTime(900, e);
+      g.gain.setValueAtTime(0, w0); g.gain.linearRampToValueAtTime(0.22, a + 0.15 * TL.k); g.gain.linearRampToValueAtTime(0.05, a + sg.j0 * TL.k); g.gain.setValueAtTime(0.05, Math.max(a + sg.j0 * TL.k + 0.1, e - 1)); g.gain.linearRampToValueAtTime(0, e + 0.3);
+      /* a deep swell under the light */
+      const sw = ac.createOscillator(), sg2 = ac.createGain(), s0 = Math.max(0, a - 0.7 * TL.k); sw.type = 'sine'; sw.frequency.setValueAtTime(hz(root - 12), s0); sw.frequency.exponentialRampToValueAtTime(hz(root - 24), a + 1.6);
+      sg2.gain.setValueAtTime(0, s0); sg2.gain.linearRampToValueAtTime(0.16, a); sg2.gain.exponentialRampToValueAtTime(0.0001, a + 2.4); sw.connect(sg2); sg2.connect(dry); sg2.connect(rv); sw.start(s0); sw.stop(a + 2.5);
       src.connect(bp); bp.connect(g); g.connect(dry); g.connect(rv); src.start(w0); src.stop(e + 0.4);
       [0, 7, 12, 19].forEach((iv, j) => { const o = ac.createOscillator(), g2 = ac.createGain(), t2 = e + j * 0.09; o.type = 'triangle'; o.frequency.value = hz(root + 24 + iv); g2.gain.setValueAtTime(0, t2); g2.gain.linearRampToValueAtTime(0.03, t2 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 2.6); o.connect(g2); g2.connect(echo); g2.connect(rv); o.start(t2); o.stop(t2 + 2.7); });
     });
