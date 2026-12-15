@@ -1,231 +1,409 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Sky mask planner</title><meta name="theme-color" content="#0c0e13"><link rel="apple-touch-icon" sizes="180x180" href="../icons/planner-180.png"><link rel="icon" type="image/png" sizes="192x192" href="../icons/planner-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sky Planner"><meta name="apple-mobile-web-app-status-bar-style" content="black"></head><body>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sky Planner</title>
+<meta name="theme-color" content="#08090b">
+<link rel="apple-touch-icon" sizes="180x180" href="../icons/planner-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/planner-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sky Planner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>try{if(JSON.parse(localStorage.getItem('smp3:red')))document.documentElement.classList.add('red')}catch(e){}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
 <style>
 [hidden]{display:none!important}
-[hidden]{display:none!important}
-:root{color-scheme:dark;--bg:#0c0e13;--panel:#141821;--panel2:#1b212d;--line:#283041;--text:#ebeff6;--dim:#9ba6b9;--acc:#9cc2ff;--accInk:#0c0e13;
---clear:#5fd0b4;--twi:#3f7f78;--blk:#4a3d55;--day:#2a2f3c;--moon:#efe1ae;--warn:#ffab85;--sky:#1f3150;--path:#ffd27a}
-:root.red{--bg:#0a0000;--panel:#140202;--panel2:#1d0404;--line:#3a0a08;--text:#ff6a55;--dim:#c2483a;--acc:#ff5a44;--accInk:#120000;
---clear:#ff4a36;--twi:#9e2418;--blk:#3a0907;--day:#220403;--moon:#ff7a62;--warn:#ff8a70;--sky:#2a0504;--path:#ff6e58}
+:root{color-scheme:dark;
+--bg:#08090b;--bg2:#0d0f12;--panel:#111317;--panel2:#171a1f;--line:#22262d;--line2:#2e333b;
+--text:#ebe7de;--dim:#8f939b;--faint:#5c6169;
+--acc:#f2a93b;--accInk:#1a1102;--accSoft:rgba(242,169,59,.14);
+--clear:#58c6a6;--twi:#2c6a61;--blk:#4a3c58;--day:#15181d;--moon:#ead9a2;--warn:#ff9b6e;--sky:#14294a;--path:#f2c56b;
+--go:#5fcf86;--maybe:#e6b03f;--no:#e0604f;
+--cellBase:#0c2547;--cloud:214,218,224;--dewc:240,170,70;--windc:240,120,90;
+--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+--tabH:0px}
+:root.red{--bg:#060000;--bg2:#0b0101;--panel:#110202;--panel2:#180303;--line:#2c0705;--line2:#3d0a07;
+--text:#ff6450;--dim:#b8402f;--faint:#7a2418;
+--acc:#ff4a33;--accInk:#120000;--accSoft:rgba(255,74,51,.14);
+--clear:#ff4a36;--twi:#8e2216;--blk:#3a0907;--day:#1a0302;--moon:#ff7a62;--warn:#ff8a70;--sky:#2a0504;--path:#ff6e58;
+--go:#ff5a40;--maybe:#b8301f;--no:#4d0d08;
+--cellBase:#2a0302;--cloud:150,30,20;--dewc:255,90,60;--windc:255,90,60}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:120px}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;
-padding-bottom:env(safe-area-inset-bottom)}
-button,input,select{font:inherit;color:inherit}
-button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer}
-button:hover{border-color:var(--dim)}
+html{scroll-padding-top:120px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;overflow-x:hidden;font-variant-numeric:tabular-nums;
+padding-bottom:calc(var(--tabH) + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+a{color:var(--acc)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--line2);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:600;letter-spacing:.005em}
+button:active{background:var(--panel2)}
 button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
-button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input[type=text],input[type=search],input[type=date],select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;font-size:16px}
+button.pri:active{filter:brightness(.9)}
+button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=search],input[type=date],select,textarea{background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:9px 12px;min-height:44px;font-size:16px;width:100%}
+select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 input[type=range]{accent-color:var(--acc);width:100%}
-h1,h2{margin:0;line-height:1.1}
-h1{font-size:clamp(26px,5.5vw,40px);font-weight:800;letter-spacing:-.01em}
-h2{font-size:20px;font-weight:800}
-.muted{color:var(--dim);margin:.4em 0}
-.skip{position:absolute;left:-999px;top:0}.skip:focus{left:8px;z-index:9;background:var(--acc);color:var(--accInk);padding:8px 12px;border-radius:8px}
-.bar{position:sticky;top:0;z-index:5;background:var(--bg)}
-.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px max(12px,env(safe-area-inset-left));background:var(--bg);border-bottom:1px solid var(--line)}
-.brand{font-weight:800;font-size:15px;color:var(--dim);margin-right:auto}
-.spotbtn{font-weight:700;display:flex;gap:6px;align-items:center;max-width:46vw}
+h1,h2,h3{margin:0;line-height:1.12;font-weight:650;letter-spacing:-.012em}
+h1{font-size:clamp(25px,6.4vw,38px)}
+h2{font-size:19px}
+h3{font-size:16px}
+.muted{color:var(--dim);margin:.4em 0;font-size:15px}
+.fine{color:var(--faint);font-size:13px;margin:.4em 0}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.skip{position:absolute;left:-999px;top:0}.skip:focus{left:8px;z-index:20;background:var(--acc);color:var(--accInk);padding:8px 12px;border-radius:8px}
+
+/* header */
+.bar{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-left)) 8px max(12px,env(safe-area-inset-right));max-width:1180px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-right:auto;letter-spacing:.01em;white-space:nowrap}
+.brand svg{width:26px;height:26px;flex:none}
+.spotbtn{display:flex;gap:6px;align-items:center;max-width:40vw;border-color:transparent;padding:6px 8px;font-weight:700}
 .spotbtn #spotName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.car{color:var(--dim)}
-.date{display:flex;align-items:center;gap:4px}
-.ic{min-width:44px;padding:0;font-size:22px;line-height:1}
-.dlbl{position:relative;display:flex;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-weight:600;cursor:pointer;white-space:nowrap}
-.dlbl input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.redbtn{font-size:14px}
-.tabs{display:flex;gap:6px;padding:8px 12px;background:var(--bg);max-width:1100px;margin:0 auto}
-.tabs button{flex:1;font-weight:700;border-radius:999px}
-.tabs button[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
-main{max-width:1100px;margin:0 auto;padding:4px 12px 40px}
-.hero{padding:18px 4px 14px}
-.hero p{margin:.5em 0 0;color:var(--dim);font-size:17px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
-.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.car{color:var(--dim);font-size:12px}
+.date{display:flex;align-items:center;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.date .ic{border:0;border-radius:0;min-width:38px;padding:0;font-size:20px;line-height:1;color:var(--dim)}
+.dlbl{position:relative;display:flex;align-items:center;min-height:42px;padding:0 8px;font-weight:650;cursor:pointer;white-space:nowrap;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.dlbl input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;min-height:0;padding:0;border:0}
+.redbtn{width:44px;padding:0;display:flex;align-items:center;justify-content:center}
+.redbtn i{display:block;width:16px;height:16px;border-radius:50%;border:2px solid #d8402e}
+.redbtn[aria-pressed=true]{background:#2a0503;border-color:#7a1a10}
+.redbtn[aria-pressed=true] i{background:#ff4a33;border-color:#ff4a33}
+.tabs{display:flex;gap:0;max-width:1180px;margin:0 auto;padding:0 max(4px,env(safe-area-inset-left))}
+.tabs button{flex:0 0 auto;border:0;border-radius:0;background:none;color:var(--dim);padding:8px 14px 10px;min-height:42px;font-weight:650;display:flex;align-items:center;gap:7px;border-bottom:2px solid transparent}
+.tabs button svg{width:18px;height:18px}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--acc);background:none}
+main{max-width:1180px;margin:0 auto;padding:4px max(14px,env(safe-area-inset-left)) 48px max(14px,env(safe-area-inset-right))}
+
+/* verdict */
+.verdict{padding:18px 0 6px}
+.vtop{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.vline{display:flex;align-items:flex-start;gap:14px;margin-top:10px}
+.vword{flex:none;font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:.12em;padding:7px 10px 6px;border-radius:6px;border:1.5px solid currentColor;margin-top:4px}
+.vword.go{color:var(--go)}.vword.maybe{color:var(--maybe)}.vword.no{color:var(--no)}.vword.off{color:var(--faint)}
+:root.red .vword.no{color:#7a1a10}
+.vwhy{margin:.35em 0 0;font-size:17px;color:var(--text)}
+#sumSub{color:var(--dim);font-size:15px;margin:.7em 0 0}
+.sect{border-top:1px solid var(--line);padding:16px 0 18px;margin:0}
+.sect>.cardhead{margin-bottom:10px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.card{border-top:1px solid var(--line);padding:16px 0 18px}
+.tight{min-height:36px;padding:6px 12px;font-size:14px}
+
+/* weather grid */
+.wx{margin-top:16px}
+.wxscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:0 2px 2px;scrollbar-width:none}
+.wxscroll::-webkit-scrollbar{display:none}
+.wxg{display:grid;grid-auto-rows:20px;gap:2px 1px;font-size:11px;min-width:100%}
+.wxg .rl{position:sticky;left:0;z-index:1;background:var(--bg);color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.02em;white-space:nowrap;padding-right:8px;display:flex;align-items:center}
+.wxg .hh{color:var(--dim);font-family:var(--mono);font-size:10.5px;display:flex;align-items:flex-end;justify-content:center}
+.wxg .c{background:var(--cellBase);position:relative;cursor:pointer}
+.wxg .c.tw{opacity:.45}
+.wxg .c.sel{outline:1.5px solid var(--text);outline-offset:-1px;z-index:2}
+.wxg .c i{position:absolute;inset:0}
+.wxg .v{background:var(--panel2)}
+.wxg .v.go{background:var(--go)}.wxg .v.maybe{background:var(--maybe)}.wxg .v.no{background:var(--no)}
+.wxg .num{background:none;color:var(--text);font-family:var(--mono);font-size:10.5px;display:flex;align-items:center;justify-content:center}
+.wxg .gap{grid-column:1/-1;height:4px}
+.wxdet{font-size:14px;margin:12px 0 0;color:var(--text);min-height:3.2em}
+.wxdet b{font-weight:650}
+.wxdet .k{color:var(--dim)}
+.wxkey{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--dim);align-items:center}
+.wxkey i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.wxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+
 /* timeline */
-.tl{position:relative;height:24px;border-radius:6px;overflow:hidden;background:var(--day)}
+.tl{position:relative;height:22px;border-radius:3px;overflow:hidden;background:var(--day)}
 .tl .seg{position:absolute;top:0;bottom:0}
 .tl .dk{background:var(--sky)}
-.tl .tw{background:var(--sky);background:color-mix(in srgb,var(--sky) 55%,var(--day))}
-.tl .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text)}
-.tl.big{height:58px;margin-top:6px;overflow:visible}
-.tl.big .blk{position:absolute;top:8px;bottom:8px;border-radius:6px;background:var(--clear);color:var(--accInk);font-size:13px;font-weight:700;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.tl .tw{background:#14202f}
+:root.red .tl .tw{background:#200403}
+.tl .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--acc)}
+.tl.big{height:54px;margin-top:6px;overflow:visible}
+.tl.big .blk{position:absolute;top:8px;bottom:8px;border-radius:3px;background:var(--clear);color:var(--accInk);font-size:12.5px;font-weight:700;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .tl.big .blk.bad{background:var(--warn)}
-.tl .moonb{position:absolute;bottom:0;height:4px;background:var(--moon);opacity:.8}
-.tl.axis{height:22px;background:none;overflow:visible;margin:6px 0 2px}
-.tick{position:absolute;top:0;transform:translateX(-50%);font-size:12px;color:var(--dim);white-space:nowrap}
-.tl.big .tick{top:auto;bottom:-20px}
+.tl .moonb{position:absolute;bottom:0;height:3px;background:var(--moon);opacity:.8}
+.tl.axis{height:20px;background:none;overflow:visible;margin:6px 0 2px}
+.tick{position:absolute;top:0;transform:translateX(-50%);font-size:11px;color:var(--dim);white-space:nowrap;font-family:var(--mono)}
+.tl.big .tick{top:auto;bottom:-19px}
 #tlNight{margin-bottom:26px}
 .plan{list-style:none;margin:8px 0 0;padding:0}
 .plan li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.plan .when{font-weight:800;font-size:17px;white-space:nowrap}
+.plan .when{font-weight:700;font-size:16px;white-space:nowrap;font-family:var(--mono)}
 .plan .what b{display:block}
 .plan .what span{color:var(--dim);font-size:14px}
 .plan .flag{grid-column:2/4;color:var(--warn);font-size:14px}
-.plan input[type=time]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px;min-height:40px;font-size:16px;color:var(--text)}
+.plan input[type=time]{background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:6px;min-height:40px;font-size:16px;color:var(--text)}
 .plan .edit{grid-column:1/4;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ptext{display:flex;gap:10px;align-items:center;margin-top:10px}
 /* list */
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chips button{border-radius:999px;padding:6px 14px}
-.filters input{flex:1;min-width:160px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:4px 0}
-.lg{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.lg.high{background:var(--clear);background:color-mix(in srgb,var(--clear) 45%,var(--day))}.lg.clear{background:var(--clear)}.lg.twi{background:var(--twi)}.lg.blk{background:var(--blk)}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chips button{border-radius:6px;padding:6px 12px;min-height:38px;font-size:14px}
+.filters input{flex:1;min-width:160px;width:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:4px 0}
+.lg{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lg.high{background:#2c5e55}.lg.clear{background:var(--clear)}.lg.twi{background:var(--twi)}.lg.blk{background:var(--blk)}
+:root.red .lg.high{background:#5a120a}
 .list{list-style:none;margin:0;padding:0}
 .list>li{border-top:1px solid var(--line)}
-.rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:12px 2px;min-height:0}
-.rowb:hover{background:var(--panel2)}
-.rowb .nm{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:12px 2px;min-height:0;font-weight:400}
+.rowb:active{background:var(--panel)}
+.rowb .nm{font-weight:650;font-size:16.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rowb .nm small{font-weight:500;color:var(--dim);font-size:13px;margin-left:6px}
-.rowb .hr{font-weight:800;color:var(--clear);font-size:17px;text-align:right}
+.rowb .hr{font-weight:700;color:var(--clear);font-size:15px;text-align:right;font-family:var(--mono)}
 .rowb .when{grid-column:1/3;font-size:14px;color:var(--dim)}
-.rowb .when b{color:var(--text);font-weight:700}
-.rowb .tl{grid-column:1/3;height:14px;margin-top:6px}
+.rowb .when b{color:var(--text);font-weight:650}
+.rowb .tl{grid-column:1/3;height:12px;margin-top:6px}
 .rowb .tl .c2{background:var(--clear)}.rowb .tl .c3{background:var(--twi)}.rowb .tl .c1{background:var(--blk)}
-.rowb .tl .c4{background:var(--clear);background:color-mix(in srgb,var(--clear) 45%,var(--day))}
-.planned{display:inline-block;font-size:12px;font-weight:700;color:var(--accInk);background:var(--acc);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.rowb .tl .c4{background:#2c5e55}
+:root.red .rowb .tl .c4{background:#5a120a}
+.planned{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accInk);background:var(--acc);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 .more{width:100%;margin-top:8px}
 .det{padding:4px 2px 16px}
 .det .facts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0}
 .det .facts p{margin:0}
-.det .facts b{font-weight:700}
+.det .facts b{font-weight:650}
 .chart{width:100%;height:190px;display:block;margin-top:6px}
-.chart text{fill:var(--dim);font-size:12px;font-family:inherit}
+.chart text{fill:var(--dim);font-size:11px;font-family:var(--mono)}
 .det .acts{margin-top:10px}
-.set summary{cursor:pointer;font-weight:700;min-height:28px}
+.set summary{cursor:pointer;font-weight:650;min-height:28px;list-style:none}
+.set summary::-webkit-details-marker{display:none}
+.set summary::after{content:" +";color:var(--dim)}
+.set[open] summary::after{content:" \2212"}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .row input[type=range]{flex:1;min-width:140px}
+.row select{width:auto;flex:1}
 /* sky */
-.stage{position:relative;height:min(62vh,640px);min-height:340px;border-radius:16px;overflow:hidden;background:#05070b;border:1px solid var(--line);margin-top:6px;touch-action:none}
-:root.red .stage{background:#050000}
+.stage{position:relative;height:min(64vh,680px);min-height:340px;border-radius:6px;overflow:hidden;background:#030407;border:1px solid var(--line);margin-top:12px;touch-action:none}
+:root.red .stage{background:#030000}
 #gl,.flat{position:absolute;inset:0;width:100%;height:100%;display:block}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;white-space:nowrap;color:var(--text);text-shadow:0 0 4px #000,0 0 2px #000}
-.lab.hr{color:var(--path)}
-.lab.cmp{font-size:14px;color:var(--dim)}
+.lab{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:650;white-space:nowrap;color:var(--text);text-shadow:0 0 4px #000,0 0 2px #000}
+.lab.hr{color:var(--path);font-family:var(--mono);font-size:11px}
+.lab.cmp{font-size:14px;color:var(--dim);font-family:var(--mono)}
 .lab.tg{color:var(--path);font-size:13px}
 .lab.mo{color:var(--moon)}
-.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1.5px solid rgba(150,160,180,.6);border:1.5px solid color-mix(in srgb,var(--text) 60%,transparent);border-radius:50%}
+.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1.5px solid rgba(235,231,222,.55);border-radius:50%}
+:root.red .cross{border-color:rgba(255,100,80,.55)}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.zoom button{width:44px;height:44px;padding:0;font-size:22px;background:var(--panel);background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(4px)}
-.look{position:absolute;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:13px;font-weight:700;background:var(--bg);background:color-mix(in srgb,var(--bg) 75%,transparent);padding:3px 8px;border-radius:6px;white-space:nowrap}
-.glfail{position:absolute;left:10px;right:60px;top:10px;margin:0;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:8px;z-index:2}
+.zoom button{width:44px;height:44px;padding:0;font-size:22px;background:rgba(10,11,14,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.look{position:absolute;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:12px;font-weight:650;background:rgba(8,9,11,.75);padding:3px 8px;border-radius:4px;white-space:nowrap}
+.glfail{position:absolute;left:10px;right:60px;top:10px;margin:0;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:6px;z-index:2}
 .scrub{display:flex;align-items:center;gap:10px;margin:10px 0}
-.scrub b{min-width:7em;text-align:right;font-size:17px}
+.scrub b{min-width:6.5em;text-align:right;font-size:16px;font-family:var(--mono)}
 .skybar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .skybar label{display:flex;gap:8px;align-items:center;flex:1;flex-wrap:wrap}
-.skybar select{flex:1;min-width:180px}
-.skyinfo{font-size:17px;margin:12px 2px}
+.skybar select{flex:1;min-width:180px;width:auto}
+.skyinfo{font-size:16px;margin:12px 2px}
 /* spots */
 .spots{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.spots li{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.spots li{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
 .spots li.on{border-color:var(--acc)}
 .spots .thumb{display:block;width:100%;height:84px;object-fit:cover;background:var(--panel2)}
 .spots .sk{display:block;width:100%;height:84px}
 .spots .info{padding:10px 12px;flex:1}
-.spots .info b{display:block;font-size:17px}
+.spots .info b{display:block;font-size:16.5px;font-weight:650}
 .spots .info span{color:var(--dim);font-size:14px}
 .spots .btns{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}
 .spots .btns button{flex:1}
-.steps{display:flex;gap:6px;list-style:none;padding:0;margin:8px 0 14px;counter-reset:s}
-.steps li{flex:1;text-align:center;font-size:13px;font-weight:700;color:var(--dim);border-bottom:3px solid var(--line);padding-bottom:6px}
+.steps{display:flex;gap:6px;list-style:none;padding:0;margin:8px 0 14px}
+.steps li{flex:1;text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);border-bottom:2px solid var(--line);padding-bottom:6px}
 .steps li.on{color:var(--text);border-color:var(--acc)}
 .steps li.done{border-color:var(--twi)}
 .choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:12px 0}
-.choice{position:relative;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;min-height:110px}
-.choice:hover,.choice:focus-within{border-color:var(--acc)}
-.choice b{font-size:18px}
+.choice{position:relative;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;cursor:pointer;min-height:110px}
+.choice:focus-within{border-color:var(--acc)}
+.choice b{font-size:17px}
 .choice span{color:var(--dim);font-size:14px}
 .choice input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.field{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-weight:600}
-.msg{min-height:1.2em;margin:.5em 0}
-.tracebox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
-.tracebox h3{margin:0 0 4px;font-size:17px}
-.tracebox a.lbtn{display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:inherit;text-decoration:none;font-weight:700}
+.field{display:flex;flex-direction:column;gap:5px;margin:10px 0;font-weight:600;font-size:14px}
+.msg{min-height:1.2em;margin:.5em 0;font-size:15px}
+.tracebox{border-top:1px solid var(--line);padding:14px 0;margin:12px 0}
+.tracebox h3{margin:0 0 4px}
 .tracebox .row{margin-top:8px}
-.tracebox .trprev{display:block;width:100%;height:84px;border-radius:10px;margin:8px 0}
-.tracebox textarea{width:100%;min-height:120px;font:12px ui-monospace,monospace;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px}
+.tracebox .trprev{display:block;width:100%;height:84px;border-radius:4px;margin:8px 0}
+.tracebox textarea{width:100%;min-height:120px;font:12px var(--mono)}
 .msg.ok{color:var(--clear)}
 .msg.bad{color:var(--warn)}
 progress{width:100%;accent-color:var(--acc)}
 .wnav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
-.ed{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#05070b;touch-action:pan-x}
+.ed{overflow-x:auto;border-radius:6px;border:1px solid var(--line);background:#030407;touch-action:pan-x}
 .ed canvas{display:block;height:300px;cursor:crosshair}
 .edtools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0}
 .grp{display:flex;gap:4px;align-items:center}
 .grp span{color:var(--dim);font-size:14px;margin-right:4px}
 .grp b{min-width:3.4em;text-align:center}
 .grp button{min-width:44px;padding:6px 10px}
-.tapdir{background:var(--panel);border:1px solid var(--acc);border-radius:12px;padding:10px 12px}
-.tapdir p{margin:0 0 8px;font-weight:700}
+.tapdir{background:var(--panel);border:1px solid var(--acc);border-radius:6px;padding:10px 12px}
+.tapdir p{margin:0 0 8px;font-weight:650}
 .dirs{display:flex;flex-wrap:wrap;gap:6px}
 .dirs button{min-width:52px}
-.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);background:color-mix(in srgb,#000 60%,transparent);display:flex;align-items:flex-end;justify-content:center}
-.sheetin{background:var(--bg);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px;width:min(720px,100%);max-height:85vh;overflow:auto;padding-bottom:max(16px,env(safe-area-inset-bottom))}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;z-index:11;max-width:90vw}
-@media (min-width:860px){
-  .det .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media (max-width:560px){
-  .brand{display:none}
-  .top{gap:6px}
-  .redbtn{padding:6px 10px}
-  html{scroll-padding-top:170px}
-  .stage{height:56svh}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.sheet{position:fixed;inset:0;z-index:12;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center}
+.sheetin{background:var(--bg);border:1px solid var(--line2);border-bottom:0;border-radius:12px 12px 0 0;padding:16px;width:min(720px,100%);max-height:85vh;overflow:auto;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabH) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:650;z-index:13;max-width:90vw;font-size:15px}
 .choice.off{opacity:.5;pointer-events:none}
 
+/* trace */
+.tr{display:grid;gap:14px;padding-top:14px}
+.trbar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.trbar label{flex:1 1 160px}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:60vh;background:#000;border-radius:6px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;border:1px solid var(--line)}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+:root.red .cam video{filter:grayscale(1) brightness(.45) sepia(1) saturate(6) hue-rotate(-45deg)}
+.cam .x{position:absolute;left:50%;top:50%;width:70px;height:70px;transform:translate(-50%,-50%);pointer-events:none}
+.cam .x::before,.cam .x::after{content:"";position:absolute;background:#ff3b2f;box-shadow:0 0 2px #000}
+.cam .x::before{left:50%;top:0;bottom:0;width:1.5px;transform:translateX(-50%)}
+.cam .x::after{top:50%;left:0;right:0;height:1.5px;transform:translateY(-50%)}
+.cam .ring{position:absolute;left:50%;top:50%;width:22px;height:22px;border:1.5px solid #ff3b2f;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.cam .read{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:10px 12px;background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,0));pointer-events:none}
+.cam .read b{font:600 26px/1.1 var(--mono);display:block;color:#fff}
+:root.red .cam .read b{color:var(--text)}
+.cam .read span{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#cfd3d9;font-weight:700}
+:root.red .cam .read span{color:var(--dim)}
+.cam .hint{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75));font-size:14px;pointer-events:none;text-align:center;color:#eee}
+:root.red .cam .hint{color:var(--text)}
+.cam .arm{position:absolute;left:8px;right:8px;top:70px;padding:8px 10px;border-radius:6px;background:rgba(0,0,0,.8);border:1px solid var(--acc);font-size:14px;text-align:center;pointer-events:none}
+.steady{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--no);margin-right:6px;vertical-align:middle}
+.steady.on{background:var(--go)}
+.cam .start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;background:rgba(0,0,0,.82)}
+.big{width:100%;min-height:58px;font-size:18px}
+canvas.hsky{display:block;width:100%;height:120px;background:var(--bg2);border-radius:4px;border:1px solid var(--line)}
+ol.pts{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto}
+ol.pts li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px;border-bottom:1px solid var(--line);font-size:14px;font-family:var(--mono)}
+ol.pts li button{min-height:40px;padding:4px 12px;font-size:13px;font-family:inherit}
+button.warn{border-color:var(--warn);color:var(--warn)}
+details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
+.tips{margin:.3em 0;padding-left:1.1em;font-size:14px;color:var(--dim)}
+.tips li{margin:.25em 0}
+
+/* layout */
+@media (min-width:900px){
+  .det .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plangrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px}
+  .tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px 30px}
+  .tr .cam{max-height:72vh}
+}
+@media (max-width:699px){
+  :root{--tabH:58px}
+  .brand span{display:none}
+  .top{gap:6px;padding-top:6px;padding-bottom:6px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:rgba(8,9,11,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:none}
+  :root.red .tabs{background:rgba(6,0,0,.95)}
+  .tabs button{flex:1;flex-direction:column;gap:2px;font-size:10.5px;letter-spacing:.04em;padding:7px 0 6px;min-height:var(--tabH);border-bottom:0;border-top:2px solid transparent}
+  .tabs button[aria-selected=true]{border-top-color:var(--acc);border-bottom:0}
+  .tabs button svg{width:22px;height:22px}
+  html{scroll-padding-top:80px}
+  .stage{height:56vh}
+  .spotbtn{max-width:44vw}
+}
+@media (max-width:380px){.dlbl{padding:0 5px}.date .ic{min-width:32px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* zoomable night timeline */
+.tlz{display:flex;align-items:center;gap:6px;margin-top:10px}
+.tlz button{min-height:36px;min-width:40px;padding:4px 10px;font-size:18px;line-height:1}
+.tlz b{font-family:var(--mono);font-size:12px;color:var(--dim);font-weight:600;min-width:6.5em;text-align:center}
+.tlz .fine{margin:0 0 0 auto;text-align:right}
+.tlwrap{position:relative;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x;padding-bottom:2px;scrollbar-width:thin}
+.tlwrap .tl.big{min-width:100%}
+.tl.big .blk{padding:0;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1px var(--bg)}
+.tl.big .blk.on{box-shadow:0 0 0 2px var(--text)}
+.tl.big .blk.drag{opacity:.85}
+.blk .bn{flex:1;overflow:hidden;text-overflow:ellipsis;padding:0 2px;line-height:1.1}
+.blk .bn small{display:block;font-weight:600;font-size:10.5px;opacity:.75;font-family:var(--mono)}
+.blk .hd{flex:none;width:12px;align-self:stretch;position:relative;cursor:ew-resize;display:block}
+.blk .hd::before{content:"";position:absolute;top:30%;bottom:30%;left:50%;width:2px;margin-left:-1px;background:var(--accInk);opacity:.45;border-radius:1px}
+.blk .hd::after{content:"";position:absolute;top:-8px;bottom:-8px;left:-8px;right:-8px}
+#tlTip{position:absolute;top:0;transform:translateX(-50%);background:var(--text);color:var(--bg);font:700 12px var(--mono);padding:2px 6px;border-radius:4px;pointer-events:none;z-index:3}
+.tick.sub{opacity:.6;font-size:10px}
+.plan li{grid-template-columns:auto auto minmax(0,1fr) auto}
+.plan .th{width:44px;height:44px;border-radius:4px;object-fit:cover;background:var(--panel2);grid-row:span 1}
+.plan .what .gear{display:block;font-size:12.5px;color:var(--faint);margin-top:1px}
+.plan .pbtn{display:flex;gap:6px}
+.plan .pbtn button{min-height:38px;padding:6px 10px;font-size:14px}
+.plan .flag,.plan .edit{grid-column:2/5}
+@media (max-width:460px){.plan li{grid-template-columns:auto minmax(0,1fr) auto;row-gap:0}.plan .th{grid-column:1;grid-row:1/3}.plan .when{grid-column:2;grid-row:1;font-size:14px}.plan .what{grid-column:2;grid-row:2}.plan .pbtn{grid-column:3;grid-row:1/3;flex-direction:column;gap:4px}.plan .flag,.plan .edit{grid-column:1/4}}
+/* list and pictures */
+.vsw{display:flex;gap:4px;margin-left:auto}
+.vsw button{min-height:34px;padding:4px 12px;font-size:13.5px;border-radius:6px}
+.gal{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.gal button{display:flex;flex-direction:column;align-items:stretch;text-align:left;width:100%;padding:0;border-radius:6px;overflow:hidden;background:var(--panel);border:1px solid var(--line);font-weight:400;min-height:0}
+.gal img{width:100%;aspect-ratio:1/1;height:auto;object-fit:cover;display:block;background:#000}
+@supports not (aspect-ratio:1/1){.gal img{height:150px}}
+.gal b{font-size:14.5px;font-weight:650;padding:8px 9px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gal span{font-size:12px;color:var(--dim);padding:0 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gal em{font-style:normal;font-size:12px;font-family:var(--mono);color:var(--faint);padding:4px 9px 9px}
+.gal em.up{color:var(--clear)}
+:root.red .gal img,:root.red .plan .th,:root.red #picBody img.big{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.55)}
+#picBody img.big{width:100%;max-width:520px;aspect-ratio:1/1;height:auto;object-fit:cover;display:block;margin:0 auto 10px;border-radius:6px;background:#000}
+#picBody h2{margin:6px 0 0}
+#picBody .det{padding-bottom:4px}
+.sheetin.tall{max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.date,.date .ic,.dlbl{flex:none}
+.wxg .c.nd{background:transparent!important}
+
+.dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
+.dpic img{width:100%;height:100%;object-fit:cover;display:block}
+:root.red .dpic img{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.55)}
+.det:after{content:"";display:block;clear:both}
 </style>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="bar">
 <header class="top">
-  <div class="brand">Sky mask planner</div>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0f1a2e"/><path d="M3 23 L8 19 L11 21 L15 15 L19 20 L23 17 L29 22 L29 29 L3 29Z" fill="#000"/><path d="M5 23 A11 11 0 0 1 27 23" fill="none" stroke="#f2a93b" stroke-width="1.6"/><circle cx="21.5" cy="9" r="1.7" fill="#f2c56b"/></svg><span>Sky Planner</span></div>
   <button id="spotBtn" class="spotbtn" type="button" aria-label="Change spot"><span id="spotName">Spot</span><span class="car" aria-hidden="true">▾</span></button>
   <div class="date" role="group" aria-label="Night">
     <button id="dPrev" type="button" class="ic" aria-label="Previous night">‹</button>
     <label class="dlbl"><span id="dLbl">Tonight</span><input id="dIn" type="date" aria-label="Pick a night"></label>
     <button id="dNext" type="button" class="ic" aria-label="Next night">›</button>
   </div>
-  <button id="redBtn" type="button" class="redbtn" aria-pressed="false" title="Red light mode keeps your night vision">Red light</button>
+  <button id="redBtn" type="button" class="redbtn" aria-pressed="false" aria-label="Red light" title="Red light keeps your night vision"><i></i></button>
 </header>
 <nav class="tabs" role="tablist" aria-label="Sections">
-  <button role="tab" id="tPlan" data-tab="plan" aria-controls="pPlan">Plan</button>
-  <button role="tab" id="tSky" data-tab="sky" aria-controls="pSky">Sky</button>
-  <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot">Spot</button>
+  <button role="tab" id="tPlan" data-tab="plan" aria-controls="pPlan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>Tonight</button>
+  <button role="tab" id="tSky" data-tab="sky" aria-controls="pSky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 18a9 9 0 0 1 18 0"/><path d="M2 18h20"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15.5" cy="8" r=".9" fill="currentColor"/><circle cx="17" cy="13" r=".9" fill="currentColor"/></svg>Sky</button>
+  <button role="tab" id="tTrace" data-tab="trace" aria-controls="pTrace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Trace</button>
+  <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19l5-6 3 3 4-6 4 5 4-3"/><path d="M2 21h20"/></svg>Spots</button>
 </nav>
 </div>
 <main id="main">
 
 <section id="pPlan" role="tabpanel" aria-labelledby="tPlan">
-  <div class="hero">
-    <h1 id="sumTitle">Loading the sky…</h1>
+  <div class="verdict" id="verdict">
+    <div class="vtop"><span class="lbl" id="vWhere"></span><span class="lbl" id="vTz"></span></div>
+    <div class="vline"><b id="vWord" class="vword off" hidden></b><div><h1 id="sumTitle">Loading the sky…</h1><p id="vWhy" class="vwhy" hidden></p></div></div>
     <p id="sumSub"></p>
+    <div class="wx" id="wx" hidden>
+      <div class="wxscroll"><div id="wxGrid" class="wxg"></div></div>
+      <p id="wxDet" class="wxdet" aria-live="polite"></p>
+      <div class="wxkey" aria-hidden="true"><span><i style="background:var(--go)"></i>Go</span><span><i style="background:var(--maybe)"></i>Maybe</span><span><i style="background:var(--no)"></i>No</span><span><i style="background:var(--cellBase)"></i>Clear or good</span><span><i style="background:rgb(var(--cloud))"></i>Cloudy or poor</span></div>
+      <div class="wxbar"><p class="fine" id="wxSrc"></p><button id="wxRef" type="button" class="tight">Refresh</button></div>
+    </div>
+    <p id="wxMsg" class="fine" hidden></p>
   </div>
-
-  <div class="card" id="nightCard">
+  <div class="plangrid">
+  <div class="sect" id="nightCard">
     <div class="cardhead">
       <h2>Your night</h2>
-      <div class="acts"><button id="autoBtn" type="button" class="pri">Build my night</button><button id="clrBtn" type="button">Clear</button></div>
+      <div class="acts"><button id="autoBtn" type="button" class="pri">Build my night</button><button id="rndBtn" type="button">Random</button><button id="planUndo" type="button" hidden>Undo</button><button id="clrBtn" type="button">Clear</button></div>
     </div>
-    <div class="tl big" id="tlNight" aria-hidden="true"></div>
+    <div class="tlz"><button id="tlzOut" type="button" aria-label="Zoom the timeline out">−</button><b id="tlzLvl">Whole night</b><button id="tlzIn" type="button" aria-label="Zoom the timeline in">+</button><p id="tlHelp" class="fine" hidden>Drag a block's ends to change its times. Pinch to zoom.</p></div>
+    <div class="tlwrap" id="tlWrap"><div class="tl big" id="tlNight"></div><span id="tlTip" hidden></span></div>
     <ol id="planList" class="plan"></ol>
     <p id="planEmpty" class="muted">Nothing planned yet. Tap Build my night, or add targets from the list below.</p>
     <div id="planText" class="ptext" hidden><button id="copyBtn" type="button">Copy plan</button><span id="copyMsg" role="status"></span></div>
   </div>
 
-  <div class="card">
+  <div class="sect">
     <div class="cardhead">
       <h2 id="listHead">What's up tonight</h2>
-      <span id="listNote" class="muted" aria-live="polite"></span>
+      <div class="vsw" id="viewSw" role="group" aria-label="View"><button type="button" data-view="list" aria-pressed="true">List</button><button type="button" data-view="pics" aria-pressed="false">Pictures</button></div>
     </div>
+    <p id="listNote" class="muted" aria-live="polite" style="margin:-4px 0 10px"></p>
     <div class="filters">
       <div class="chips" role="group" aria-label="Kind of target">
         <button type="button" data-kind="all" aria-pressed="true">All</button>
@@ -238,9 +416,12 @@ progress{width:100%;accent-color:var(--acc)}
     <div class="legend" aria-hidden="true"><span><i class="lg clear"></i>Clear and dark</span><span><i class="lg twi"></i>Clear in twilight</span><span><i class="lg blk"></i>Behind your skyline</span><span><i class="lg high"></i>Too close to overhead</span></div>
     <div class="tl axis" id="tlAxis" aria-hidden="true"></div>
     <ul id="list" class="list"></ul>
+    <ul id="gal" class="gal" hidden></ul>
+    <p id="galCredit" class="fine" hidden></p>
     <button id="moreBtn" type="button" class="more">Show more</button>
   </div>
-  <details class="card set">
+  </div>
+  <details class="sect set">
     <summary>Settings</summary>
     <label class="row">Lowest height worth shooting <input id="minAlt" type="range" min="0" max="45" step="1"> <b id="minAltV"></b></label>
     <p class="muted">Below this the air is thick and the Seestar struggles. 20° to 25° is a good default.</p>
@@ -274,15 +455,96 @@ progress{width:100%;accent-color:var(--acc)}
   <p id="skyInfo" class="skyinfo"></p>
 </section>
 
+<section id="pTrace" role="tabpanel" aria-labelledby="tTrace" hidden>
+ <div class="tr">
+  <div>
+   <div class="trbar">
+    <label class="field" style="margin:0">Tracing<select id="hLocSel"></select></label>
+    <button id="hLocNew" type="button">New</button>
+    <button id="hLocRen" type="button">Rename</button>
+    <button id="hLocDel" type="button" class="warn">Delete</button>
+   </div>
+   <div class="cam" id="hCam" style="margin-top:12px">
+    <video id="hVid" playsinline muted autoplay></video>
+    <div class="x"></div><div class="ring"></div>
+    <div class="read"><div><span>Bearing</span><b id="hBear">---</b></div><div style="text-align:right"><span>Height</span><b id="hAlt">---</b></div></div>
+    <div class="arm" id="hArm" hidden></div>
+    <div class="hint"><span id="hDot" class="steady"></span><span id="hHintT">Waiting for the compass</span></div>
+    <div class="start" id="hStart">
+     <p>Kneel where the scope sits, aim the red cross at the top of each tree and roof, and tap. The phone asks for the camera and the motion sensors.</p>
+     <button id="hGo" type="button" class="pri">Start camera and compass</button>
+     <p class="fine" id="hStartMsg"></p>
+    </div>
+   </div>
+   <button id="hTap" type="button" class="pri big" style="margin-top:10px" disabled>Save this point</button>
+   <div class="row" style="margin-top:8px"><button id="hUndo" type="button" disabled>Undo</button><button id="hArmCancel" type="button" hidden>Cancel star check</button></div>
+  </div>
+  <div>
+   <div class="cardhead"><span class="lbl">Skyline so far</span><span class="fine" id="hDirty"></span></div>
+   <canvas id="hSky" class="hsky" role="img" aria-label="Your traced skyline from north all the way around" style="margin-top:8px"></canvas>
+   <p class="muted" id="hSum">No points yet.</p>
+
+   <div class="sect" style="padding-bottom:6px">
+    <span class="lbl">Where you are standing</span>
+    <div class="row" style="margin-top:8px"><input id="hLL" type="text" placeholder="51.4779, -0.0015 or 30U YC 08 07" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1"><button id="hGps" type="button">Use my location</button></div>
+    <p class="msg" id="hLLMsg" role="status"></p>
+   </div>
+
+   <div class="sect">
+    <button id="hSave" type="button" class="pri big">Save to my spots</button>
+    <p class="msg" id="hSaveMsg" role="status"></p>
+    <p class="fine">Saving makes this skyline a spot right away, so Tonight shows what clears your trees. Keep tracing later and save again to update the same spot.</p>
+   </div>
+
+   <details class="sect sub" id="hNorth"><summary>Fix north <span id="hNorthState" class="fine"></span></summary>
+    <p class="muted">The app turns the compass reading into true north for you, from where you are standing. <span id="hDeclNote"></span> Metal nearby, like a car or the tripod, can still pull the compass a few degrees. A quick check on a bright star fixes that, and every point updates.</p>
+    <div class="row"><select id="hStarSel" aria-label="Bright star to aim at" style="flex:1"></select><button id="hStarGo" type="button" disabled>Aim at it</button></div>
+    <p class="fine" id="hStarHelp"></p>
+    <p class="msg" id="hNorthMsg" role="status"></p>
+    <button id="hOffReset" type="button">Start the star check over</button>
+    <details class="sub" style="margin-top:12px"><summary>Numbers, for experts</summary>
+     <label class="field">Compass correction (magnetic declination) in degrees, west is negative<span class="row"><input id="hDecl" type="text" autocomplete="off" style="flex:1"><button id="hDeclSign" type="button" aria-label="Flip the sign">±</button></span></label>
+     <p class="fine">Worked out on this device from NOAA's World Magnetic Model 2025 for where you are standing. Change it only if you know better. <button id="hDeclAuto" type="button" hidden>Use the automatic value</button></p>
+     <label class="field">Extra offset in degrees, set by the star check<span class="row"><input id="hOff" type="text" autocomplete="off" style="flex:1"><button id="hOffSign" type="button" aria-label="Flip the sign">±</button></span></label>
+     <p class="fine">Or aim at anything whose true bearing you know, type it here and tap Aim.</p>
+     <div class="row"><input id="hStarAz" type="text" placeholder="True bearing in degrees" autocomplete="off" style="flex:1"><button id="hStarUse" type="button" disabled>Aim</button></div>
+    </details>
+   </details>
+
+   <details class="sect sub"><summary>Points <span id="hCount" class="fine"></span></summary>
+    <ol class="pts" id="hPts"></ol>
+    <button id="hClear" type="button" class="warn" style="margin-top:10px" disabled>Delete all points</button>
+   </details>
+
+   <details class="sect sub" id="hHow"><summary>How to get a good trace</summary>
+    <ul class="tips">
+     <li>Trace at dusk, while you can still see the treetops.</li>
+     <li>Hold the phone upright at the height of the Seestar's lens. Kneel right where the tripod goes, since standing makes trees look lower than the scope sees them.</li>
+     <li>Tap about every 10°, and more often where the treeline changes. For a roof, tap both ends and the point closest to you.</li>
+     <li>Where you can see open horizon, aim at it so that stretch counts as clear.</li>
+     <li>Points save as you go, so you can close the app and come back.</li>
+     <li>Compass off? Trace anyway and fix north from a star later.</li>
+    </ul>
+   </details>
+  </div>
+ </div>
+</section>
+
 <section id="pSpot" role="tabpanel" aria-labelledby="tSpot" hidden>
   <div id="spotHome">
-    <div class="cardhead"><h2>Your spots</h2><button id="newSpot" type="button" class="pri">Scan a new spot</button></div>
-    <p class="muted">A scan is a panorama, a few photos or a short video of the view from where your scope sits. It turns into your skyline and the 3D view. Scans stay on this device.</p>
+    <div class="cardhead" style="padding-top:16px"><h2>Your spots</h2><div class="acts"><button id="goTrace" type="button" class="pri">Trace a spot</button><button id="newSpot" type="button">Scan from photos</button></div></div>
+    <p class="muted">Trace with the camera and compass, or scan a panorama, photos or a video of the view. Spots stay on this device.</p>
+    <ul id="spots" class="spots"></ul>
     <div class="tracebox" id="traceBox">
-      <h3>Trace your horizon</h3>
-      <p class="muted">Two ways to add a spot. A scan uses daytime photos of the view. A trace uses the tracer page on your phone: stand where the scope sits, aim at the top of each tree and roof, and tap all the way around. It saves a skyline file, and you bring that file in here.</p>
-      <p id="trLinkP" hidden><a id="trLink" class="lbtn" target="_blank" rel="noopener">Open the tracer on your phone</a></p>
-      <div class="row"><button id="trImport" type="button" class="pri">Import a traced skyline</button><button id="trExport" type="button">Export the spot in use as CSV</button><input id="trFile" type="file" accept=".csv,text/csv,text/plain" hidden></div>
+      <span class="lbl">Move spots between devices</span>
+      <p class="muted">Back up every spot and trace to one file, then open it on your other device with Restore. AirDrop or Save to Files both work.</p>
+      <div class="row"><button id="bkSave" type="button" class="pri">Back up all spots</button><button id="bkLoad" type="button">Restore a backup</button><input id="bkFile" type="file" accept=".json,application/json,text/plain" hidden></div>
+      <p id="bkMsg" class="msg" role="status"></p>
+    </div>
+    <details class="tracebox sub">
+      <summary>Skyline files</summary>
+      <p class="muted">A skyline file holds one spot. Use it for files from the old tracer page, or to share one spot.</p>
+      <div class="row"><button id="trImport" type="button">Import a skyline file</button><button id="trExport" type="button">Export the spot in use</button><input id="trFile" type="file" accept=".csv,text/csv,text/plain" hidden></div>
       <div id="trForm" hidden>
         <img id="trPrev" class="trprev" alt="Preview of the traced skyline">
         <p id="trInfo" class="muted"></p>
@@ -294,8 +556,7 @@ progress{width:100%;accent-color:var(--acc)}
       </div>
       <div id="trOut" hidden><p class="muted">Saving files isn't available here, so copy this text into a file ending in .csv.</p><textarea id="trText" readonly></textarea></div>
       <p id="trMsg" class="msg" role="status"></p>
-    </div>
-    <ul id="spots" class="spots"></ul>
+    </details>
   </div>
 
   <div id="wiz" hidden>
@@ -367,10 +628,14 @@ progress{width:100%;accent-color:var(--acc)}
     <div class="wnav"><button id="pickClose" type="button">Close</button><button id="pickNew" type="button" class="pri">Scan a new spot</button></div>
   </div>
 </div>
+<div id="pic" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="picH">
+  <div class="sheetin tall"><div id="picBody"></div><div class="wnav"><button id="picClose" type="button">Close</button></div></div>
+</div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="../vendor/three.min.js"></script>
 <script>
+const P = '../';
 /* Sky mask planner core: grid parsing, astronomy, horizon maths. No DOM. */
 (function (root) {
   'use strict';
@@ -896,6 +1161,7 @@ function filtered() {
   });
 }
 function renderList() {
+  if (VIEW === 'pics') { renderGallery(); return; }
   const w = win(), rows = filtered(), list = $('#list'), pl = planNow();
   $('#tlAxis').innerHTML = ticks(w, $('#tlAxis'));
   const n = rows.filter(r => r.hrs > 0).length;
@@ -907,7 +1173,7 @@ function renderList() {
       '<span class="nm">' + esc(tName(r.tg)) + '<small>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</small>' + (inPlan ? '<span class="planned">Planned</span>' : '') + '</span>' +
       '<span class="hr">' + (r.hrs ? r.hrs.toFixed(1) + ' h' : '') + '</span>' +
       '<span class="when">' + whenText(r) + '</span>' +
-      '<span class="tl">' + bgSegs(w) + rowSegs(r, w) + nowMark(w) + '</span></button>' + (op ? detailHtml(r) : '') + '</li>';
+      '<span class="tl">' + bgSegs(w) + rowSegs(r, w) + nowMark(w) + '</span></button>' + (op ? detailHtml(r).replace('<div class="det" id="det">', '<div class="det" id="det"><button type="button" class="dpic" data-pic="' + esc(id) + '" aria-label="Bigger picture of ' + esc(tName(r.tg)) + '"><img alt="" src="' + picUrl(r.tg, 240) + '" onerror="this.parentNode.hidden=true"></button>') : '') + '</li>';
   }).join('') || '<li class="muted" style="padding:12px 0">Nothing matches. Try another name or kind.</li>';
   $('#moreBtn').hidden = rows.length <= SHOW;
   if (OPEN) drawChart(rowById(OPEN));
@@ -977,29 +1243,6 @@ function addToPlan(id) {
   p.push({ id, a: tOfK(a), b: tOfK(b) }); planSave(p); toast(tName(r.tg) + ' added, ' + fT(tOfK(a)) + ' to ' + fT(tOfK(b)));
   renderAll();
 }
-function autoPlan() {
-  const nt = getNight(); if (!nt.darkR) { toast('There\'s no full darkness this night to plan.'); return; }
-  const free = new Uint8Array(nt.n); for (let k = nt.darkR[0]; k < nt.darkR[1]; k++) free[k] = 1;
-  const p = [], used = new Set();
-  for (let pass = 0; pass < 8; pass++) {
-    let best = null;
-    for (const r of nt.rows.slice(0, 60)) {
-      const g = r.tg.same || r.tg.id; if (used.has(g) || !r.main) continue;
-      const fr = runs(nt.n, k => free[k] && r.st[k] === 2 && nt.sun[k] <= -18).filter(f => f[1] - f[0] >= 9);
-      for (const f of fr) {
-        const len = Math.min(f[1] - f[0], 24), c = clamp(r.peakK, f[0] + len / 2, f[1] - len / 2), a = Math.round(c - len / 2), b = a + len;
-        let v = 0; for (let k = a; k < b; k++) v += 0.45 + 0.55 * Math.sin(r.alt[k] * D2R);
-        v *= r.score / Math.max(0.1, r.hrs);
-        if (!best || v > best.v) best = { v, r, a, b };
-      }
-    }
-    if (!best) break;
-    for (let k = best.a; k < best.b; k++) free[k] = 0;
-    used.add(best.r.tg.same || best.r.tg.id); p.push({ id: best.r.tg.id, a: edgeT(best.a), b: edgeT(best.b) });
-  }
-  if (!p.length) { toast('Nothing clears your skyline while it\'s dark.'); return; }
-  planSave(p); toast('Planned ' + p.length + ' targets. Edit any time.'); renderAll();
-}
 function blockFlags(x, r) {
   const a = kOfT(x.a), b = Math.max(a + 1, kOfT(x.b)), nt = getNight(), f = [];
   let blk = -1, tw = 0, msep = 180;
@@ -1011,21 +1254,6 @@ function blockFlags(x, r) {
   return f;
 }
 let EDIT = null;
-function renderPlan() {
-  const p = planNow(), w = win(), tl = $('#tlNight');
-  let blocks = '';
-  p.forEach(x => { const r = rowById(x.id), bad = blockFlags(x, r).length > 0, a = pctK((x.a - getNight().t0) / DT, w), b = pctK((x.b - getNight().t0) / DT, w); blocks += '<span class="blk' + (bad ? ' bad' : '') + '" style="left:' + a + '%;width:' + Math.max(1, b - a) + '%" title="' + esc(tName(r.tg)) + '">' + esc(tName(r.tg)) + '</span>'; });
-  const nt = getNight(); let moon = '';
-  if (nt.moonIllum > 0.03) for (const m of runs(nt.n, k => nt.moon[k].alt > 0)) moon += '<i class="moonb" style="left:' + pctK(m[0], w) + '%;width:' + (pctK(m[1], w) - pctK(m[0], w)) + '%"></i>';
-  tl.innerHTML = bgSegs(w) + moon + blocks + nowMark(w) + ticks(w, tl);
-  $('#planEmpty').hidden = p.length > 0; $('#planText').hidden = !p.length; $('#clrBtn').disabled = !p.length;
-  $('#planList').innerHTML = p.map((x, i) => {
-    const r = rowById(x.id), ka = kOfT(x.a), fl = blockFlags(x, r);
-    const ed = EDIT === i ? '<div class="edit"><label>Start <input type="time" data-ta="' + i + '" value="' + hm24(x.a, S.spot.tz) + '"></label><label>End <input type="time" data-tb="' + i + '" value="' + hm24(x.b, S.spot.tz) + '"></label><button type="button" data-done="' + i + '">Done</button><button type="button" data-rm="' + i + '">Remove</button></div>' : '';
-    return '<li><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span></span>' +
-      '<button type="button" data-ed="' + i + '" aria-expanded="' + (EDIT === i) + '">Edit</button>' + (fl.length ? '<span class="flag">' + fl.join(' ') + '</span>' : '') + ed + '</li>';
-  }).join('');
-}
 function planText() {
   const p = planNow(), s = S.spot;
   return 'Sky plan for ' + s.name + ', night of ' + fmtDate(S.date) + ' (' + tzAbbr(getNight().t0 + 6 * 3600000, s.tz) + ')\n' +
@@ -1037,6 +1265,7 @@ function bindPlan() {
   $('#list').addEventListener('click', e => {
     const add = e.target.closest('[data-add]'); if (add) { addToPlan(add.dataset.add); return; }
     const sk = e.target.closest('[data-sky]'); if (sk) { S.sel = sk.dataset.sky; setTab('sky'); aimAt(S.sel); return; }
+    const pc = e.target.closest('[data-pic]'); if (pc) { openPic(pc.dataset.pic); return; }
     const b = e.target.closest('.rowb'); if (!b) return;
     const id = b.parentElement.dataset.id; OPEN = OPEN === id ? null : id; S.sel = OPEN || S.sel; renderList();
     const li = $('#list li[data-id="' + CSS.escape(id) + '"] .rowb'); if (li) li.focus({ preventScroll: true });
@@ -1044,13 +1273,16 @@ function bindPlan() {
   $('#moreBtn').onclick = () => { SHOW += 20; renderList(); };
   $$('.chips button').forEach(b => b.onclick = () => { S.kind = b.dataset.kind; $$('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); SHOW = 20; renderList(); });
   $('#q').addEventListener('input', e => { S.q = e.target.value; SHOW = 20; renderList(); });
-  $('#autoBtn').onclick = () => { if (!S.spot) { toast('Pick or scan a spot first.'); return; } if (planNow().length && !$('#autoBtn').dataset.sure) { $('#autoBtn').dataset.sure = '1'; $('#autoBtn').textContent = 'Replace my night?'; setTimeout(() => { delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; }, 4000); return; } delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; EDIT = null; autoPlan(); };
-  $('#clrBtn').onclick = () => { planSave([]); EDIT = null; renderAll(); toast('Cleared. Tap Build my night to start again.'); };
+  $('#autoBtn').onclick = () => { if (!S.spot) { toast('Pick or scan a spot first.'); return; } if (planNow().length && !$('#autoBtn').dataset.sure) { $('#autoBtn').dataset.sure = '1'; $('#autoBtn').textContent = 'Replace my night?'; setTimeout(() => { delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; }, 4000); return; } delete $('#autoBtn').dataset.sure; $('#autoBtn').textContent = 'Build my night'; EDIT = null; autoPlan('best'); };
+  $('#rndBtn').onclick = () => { if (!S.spot) { toast('Pick or scan a spot first.'); return; } EDIT = null; autoPlan('random'); };
+  $('#planUndo').onclick = planUndo;
+  $('#clrBtn').onclick = () => { planSnap(); planSave([]); EDIT = null; renderAll(); toast('Cleared. Undo brings it back.'); };
   $('#planList').addEventListener('click', e => {
     const t = e.target, p = planNow();
+    if (t.dataset.sw != null) { swapOne(+t.dataset.sw); return; }
     if (t.dataset.ed != null) { EDIT = EDIT === +t.dataset.ed ? null : +t.dataset.ed; renderPlan(); const f = $('[data-ta="' + EDIT + '"]'); if (f) f.focus(); }
     else if (t.dataset.done != null) { const i = EDIT; EDIT = null; renderPlan(); const b = $('[data-ed="' + i + '"]'); if (b) b.focus(); }
-    else if (t.dataset.rm != null) { const r = rowById(p[+t.dataset.rm].id); p.splice(+t.dataset.rm, 1); planSave(p); EDIT = null; renderAll(); toast(tName(r.tg) + ' removed'); }
+    else if (t.dataset.rm != null) { const r = rowById(p[+t.dataset.rm].id); planSnap(); p.splice(+t.dataset.rm, 1); planSave(p); EDIT = null; renderAll(); toast(tName(r.tg) + ' removed. Undo brings it back.'); }
   });
   $('#planList').addEventListener('change', e => {
     const t = e.target, p = planNow(), i = +(t.dataset.ta ?? t.dataset.tb); if (!p[i]) return;
@@ -1058,7 +1290,7 @@ function bindPlan() {
     const nt = getNight(), lo = nt.t0, hi = nt.t0 + (nt.n - 1) * nt.dt, c = clamp(v, lo, hi);
     if (t.dataset.ta != null) p[i].a = c; else p[i].b = c;
     if (p[i].b <= p[i].a) { toast('The end has to be after the start.'); return; }
-    const keep = p[i], fld = t.dataset.ta != null ? 'ta' : 'tb'; planSave(p); const q = planNow(); EDIT = q.findIndex(x => x.id === keep.id && x.a === keep.a); if (EDIT < 0) EDIT = null; renderPlan(); renderList(); if (EDIT != null) { const f = $('[data-' + fld + '="' + EDIT + '"]'); if (f) f.focus(); }
+    const keep = p[i], fld = t.dataset.ta != null ? 'ta' : 'tb'; planSnap(); planSave(p); const q = planNow(); EDIT = q.findIndex(x => x.id === keep.id && x.a === keep.a); if (EDIT < 0) EDIT = null; renderPlan(); renderList(); if (EDIT != null) { const f = $('[data-' + fld + '="' + EDIT + '"]'); if (f) f.focus(); }
     if (v !== c) toast('Times have to fall between ' + fT(lo) + ' and ' + fT(hi) + '.');
   });
   $('#copyBtn').onclick = () => { const txt = planText(), m = $('#copyMsg'); const ok = () => m.textContent = 'Copied'; const fb = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length); let r = false; try { r = document.execCommand('copy'); } catch (e) {} ta.remove(); m.textContent = r ? 'Copied' : 'Copy didn\'t work here'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb(); setTimeout(() => m.textContent = '', 2500); };
@@ -1771,22 +2003,15 @@ function renderDate() {
   $('#dLbl').textContent = S.date === tn ? 'Tonight' : S.date === addDays(tn, 1) ? 'Tomorrow' : fmtDate(S.date);
   $('#dIn').value = S.date;
 }
-function setTab(t) {
-  S.tab = t; store.set('tab', t);
-  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['spot', 'tSpot', 'pSpot']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
-  if (t === 'sky') renderSky();
-  if (t === 'spot' && $('#wiz').hidden) renderSpots();
-}
 function renderAll() {
   if (!S.spot) return;
   getNight(); if (S.k < 0) S.k = defaultK();
   $('#spotName').textContent = S.spot.name; renderDate();
-  renderHero(); renderPlan(); renderList(); renderSky();
+  renderHero(); heroExtra(); WX.render(); renderPlan(); renderList(); renderSky();
 }
 function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pickClose').focus(); } else $('#spotBtn').focus(); }
 
 /* ---- traced skylines: CSV import and export ---- */
-const TRACER_URL = '../';
 const TR = { pts: null, meta: null, mask: null };
 function parseTraceCSV(text) { /* key,value rows for details, then bearing,altitude rows (true bearing, degrees) */
   const meta = {}, pts = [], num = /^[-+]?(\d+\.?\d*|\.\d+)$/;
@@ -1909,10 +2134,8 @@ async function trExport() {
   $('#trText').value = csv; $('#trOut').hidden = false; $('#trText').focus(); $('#trText').select();
 }
 function bindTrace() {
-  if (TRACER_URL) { $('#trLink').href = TRACER_URL; $('#trLinkP').hidden = false; }
   $('#trImport').onclick = () => { $('#trOut').hidden = true; $('#trFile').click(); };
   $('#trFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) trRead(f); };
-  $('#trLink').onclick = () => { $('#trLink').href = TRACER_URL + (document.documentElement.classList.contains('red') ? '?red=1' : ''); };
   $('#trCancel').onclick = () => { trShowForm(false); trMsg(''); };
   $('#trSave').onclick = trSave;
   $('#trLoc').oninput = () => { const p = C.parsePlace($('#trLoc').value.trim()); trMsg(p && !p.error ? placeNote(p) : ''); };
@@ -1938,7 +2161,7 @@ function bindMain() {
     const u = e.target.closest('[data-use]'); if (u) { useSpot(u.dataset.use); if (!$('#pick').hidden) openPick(false); toast(S.spot.name + ' in use'); return; }
     const d = e.target.closest('[data-del]'); if (!d) return;
     if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'Tap again to delete'; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = 'Delete'; } }, 4000); return; }
-    const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; store.set('spot', null); $('#sumTitle').textContent = 'Scan or trace your first spot to start'; setTab('spot'); } } toast('Spot deleted'); });
+    const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; store.set('spot', null); $('#sumTitle').textContent = 'Trace or scan your first spot to start'; setTab('spot'); } } toast('Spot deleted'); });
   };
   $('#spots').addEventListener('click', spotClick); $('#pickList').addEventListener('click', spotClick);
   window.addEventListener('resize', () => { clearTimeout(bindMain.h); bindMain.h = setTimeout(() => { if (S.spot) { renderList(); renderPlan(); SKY.dirty = true; } }, 150); });
@@ -1949,17 +2172,795 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace();
-  const [cat, stars, idx] = await Promise.allSettled([getJ('catalog.json'), getJ('stars.json'), getJ('spots/index.json')]);
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra();
+  const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
   window.STARS = stars.status === 'fulfilled' && stars.value && stars.value.s ? stars.value : { s: [], lines: [] };
   BUILTIN = idx.status === 'fulfilled' && Array.isArray(idx.value) ? idx.value : [];
-  await Promise.all(BUILTIN.map(async s => { if (s.stripFile) { try { s.strip = await getBlob(s.stripFile); } catch (e) { s.strip = null; } } }));
+  await Promise.all(BUILTIN.map(async s => { if (s.stripFile) { try { s.strip = await getBlob(P + s.stripFile); } catch (e) { s.strip = null; } } }));
   await refreshSpots();
-  if (!SPOTS.length) { $('#sumTitle').textContent = 'Scan your first spot to start'; setTab('spot'); return; }
+  if (!SPOTS.length) { $('#sumTitle').textContent = 'Trace or scan your first spot to start'; setTab(store.get('tab', 'spot') === 'trace' ? 'trace' : 'spot'); return; }
   useSpot(store.get('spot', SPOTS[0].id));
   setTab(store.get('tab', 'plan'));
+}
+/* Compass declination from NOAA/NCEI World Magnetic Model 2025 (coefficients public domain, valid 2025 to 2030).
+   Field maths adapted from the magvar package by Darren Yeates (MIT licence). Runs on the device, no network. */
+const WMM = (() => {
+  const G=[[0],[-29351.8,-1410.8],[-2556.6,2951.1,1649.3],[1361,-2404.1,1243.8,453.6],[895,799.5,55.7,-281.1,12.1],[-233.2,368.9,187.2,-138.7,-142,20.9],[64.4,63.8,76.9,-115.7,-40.9,14.9,-60.7],[79.5,-77,-8.8,59.3,15.8,2.5,-11.1,14.2],[23.2,10.8,-17.5,2,-21.7,16.9,15,-16.8,0.9],[4.6,7.8,3,-0.2,-2.5,-13.1,2.4,8.6,-8.7,-12.9],[-1.3,-6.4,0.2,2,-1,-0.6,-0.9,1.5,0.9,-2.7,-3.9],[2.9,-1.5,-2.5,2.4,-0.6,-0.1,-0.6,-0.1,1.1,-1,-0.2,2.6],[-2,-0.2,0.3,1.2,-1.3,0.6,0.6,0.5,-0.1,-0.4,-0.2,-1.3,-0.7]], H=[[0],[0,4545.4],[0,-3133.6,-815.1],[0,-56.6,237.5,-549.5],[0,278.6,-133.9,212,-375.6],[0,45.4,220.2,-122.9,43,106.1],[0,-18.4,16.8,48.8,-59.8,10.9,72.7],[0,-48.9,-14.4,-1,23.4,-7.4,-25.1,-2.3],[0,7.1,-12.6,11.4,-9.7,12.7,0.7,-5.2,3.9],[0,-24.8,12.2,8.3,-3.3,-5.2,7.2,-0.6,0.8,10],[0,3.3,0,2.4,5.3,-9.1,0.4,-4.2,-3.8,0.9,-9.1],[0,0,2.9,-0.6,0.2,0.5,-0.3,-1.2,-1.7,-2.9,-1.8,-2.3],[0,-1.3,0.7,1,-1.4,0,0.6,-0.1,0.8,0.1,-1,0.1,0.2]], GT=[[0],[12,9.7],[-11.6,-5.2,-8],[-1.3,-4.2,0.4,-15.6],[-1.6,-2.4,-6,5.6,-7],[0.6,1.4,0,0.6,2.2,0.9],[-0.2,-0.4,0.9,1.2,-0.9,0.3,0.9],[0,-0.1,-0.1,0.5,-0.1,-0.8,-0.8,0.8],[-0.1,0.2,0,0.5,-0.1,0.3,0.2,0,0.2],[0,-0.1,0.1,0.3,-0.3,0,0.3,-0.1,0.1,-0.1],[0.1,0,0.1,0.1,0,-0.3,0,-0.1,-0.1,0,0],[0,0,0,0,0,-0.1,0,0,-0.1,-0.1,-0.1,-0.1],[0,0,0,0,0,0,0.1,0,0,0,-0.1,0,-0.1]], HT=[[0],[0,-21.5],[0,-27.7,-12.1],[0,4,-0.3,-4.1],[0,-1.1,4.1,1.6,-4.4],[0,-0.5,2.2,0.4,1.7,1.9],[0,0.3,-1.6,-0.4,0.9,0.7,0.9],[0,0.6,0.5,-0.8,0,-1,0.6,-0.2],[0,-0.2,0.5,-0.4,0.4,-0.5,-0.6,0.3,0.2],[0,-0.3,0.3,-0.3,0.3,0.2,-0.1,-0.2,0.4,0.1],[0,0,0,-0.2,0.1,-0.1,0.1,0,-0.1,0.2,0],[0,0,0.1,0,0.1,0,0,0.1,0,0,0,0],[0,0,0,-0.1,0.1,0,0,0,0,0,0,0,-0.1]];
+  const N = 12, a = 6378.137, b = 6356.7523142, r0 = 6371.2, R = Math.PI / 180;
+  const root = [], roots = [];
+  for (let n = 2; n <= N; n++) root[n] = Math.sqrt((2 * n - 1) / (2 * n));
+  for (let m = 0; m <= N; m++) { roots[m] = []; for (let n = Math.max(m + 1, 2); n <= N; n++) roots[m][n] = [Math.sqrt((n - 1) * (n - 1) - m * m), 1 / Math.sqrt(n * n - m * m)]; }
+  function decYear(ms) { const d = new Date(ms), y = d.getUTCFullYear(), s = Date.UTC(y, 0, 1); return y + (ms - s) / (Date.UTC(y + 1, 0, 1) - s); }
+  /* declination in degrees, east positive, at sea level */
+  function decl(lat, lon, ms) {
+    const yr = decYear(ms == null ? Date.now() : ms), dy = yr - 2025, g = [], h = [];
+    for (let n = 0; n <= N; n++) { g[n] = []; h[n] = []; for (let m = 0; m <= n; m++) { g[n][m] = G[n][m] + dy * GT[n][m]; h[n][m] = H[n][m] + dy * HT[n][m]; } }
+    const la = lat * R, lo = lon * R, sl = Math.sin(la), cl = Math.cos(la);
+    const sr = Math.sqrt(a * a * cl * cl + b * b * sl * sl), th = Math.atan2(cl * a * a, sl * b * b);
+    const r = Math.sqrt((a ** 4 - (a ** 4 - b ** 4) * sl * sl) / (a * a - (a * a - b * b) * sl * sl));
+    const c = Math.cos(th), s = Math.sin(th), invS = 1 / (s + (s === 0 ? 1e-8 : 0)), P = [], DP = [];
+    for (let n = 0; n <= N; n++) { P[n] = new Array(N + 1).fill(0); DP[n] = new Array(N + 1).fill(0); }
+    P[0][0] = 1; P[1][1] = s; DP[1][1] = c; P[1][0] = c; DP[1][0] = -s;
+    for (let n = 2; n <= N; n++) { P[n][n] = P[n - 1][n - 1] * s * root[n]; DP[n][n] = (DP[n - 1][n - 1] * s + P[n - 1][n - 1] * c) * root[n]; }
+    for (let m = 0; m <= N; m++) for (let n = Math.max(m + 1, 2); n <= N; n++) {
+      const q = roots[m][n];
+      P[n][m] = (P[n - 1][m] * c * (2 * n - 1) - P[n - 2][m] * q[0]) * q[1];
+      DP[n][m] = ((DP[n - 1][m] * c - P[n - 1][m] * s) * (2 * n - 1) - DP[n - 2][m] * q[0]) * q[1];
+    }
+    const f0 = r0 / r; let fn = f0 * f0, BR = 0, BT = 0, BP = 0;
+    for (let n = 1; n <= N; n++) {
+      let c1 = 0, c2 = 0, c3 = 0;
+      for (let m = 0; m <= n; m++) {
+        const cm = Math.cos(m * lo), sm = Math.sin(m * lo), t = g[n][m] * cm + h[n][m] * sm;
+        c1 += t * P[n][m]; c2 += t * DP[n][m]; c3 += m * (g[n][m] * sm - h[n][m] * cm) * P[n][m];
+      }
+      fn *= f0; BR += (n + 1) * c1 * fn; BT -= c2 * fn; BP += c3 * fn * invS;
+    }
+    const psi = th - (Math.PI / 2 - la), x = -BT * Math.cos(psi) - BR * Math.sin(psi), y = BP;
+    return Math.atan2(y, x) / R;
+  }
+  return { decl, valid: ms => { const y = decYear(ms == null ? Date.now() : ms); return y >= 2025 && y < 2030; } };
+})();
+const getPS = () => S;
+/* ---------- Trace tab: camera, compass and gyro, saved straight into your spots ----------
+   Trace sessions keep the old tracer's storage key, so points traced before the merge show up here. */
+const TRC = (() => {
+  const KEY = 'ht1:data', R = D2R, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const wrap180 = a => wrap360(a + 180) - 180;
+  const fmtAz = az => wrap360(az).toFixed(1) + '° ' + dirName(az);
+  const num = s => { const v = parseFloat(String(s == null ? '' : s).trim().replace(/^−/, '-').replace(',', '.')); return isFinite(v) ? v : NaN; };
+  const mkLoc = () => ({ points: [], decl: 0, declHand: false, off: 0, lat: null, lon: null, cals: [], undo: [], dirty: false });
+  const r1 = v => Math.round(v * 10) / 10;
+  const autoDecl = l => l.lat != null && WMM.valid() ? r1(WMM.decl(l.lat, l.lon)) : null;
+  function fixDecl(l) { /* the compass correction follows the location unless it was set by hand */
+    if (l.declHand == null) l.declHand = !!l.decl;
+    const a = autoDecl(l); if (a != null && !l.declHand && l.decl !== a) { l.decl = a; return true; } return false;
+  }
+  const ew = v => Math.abs(v).toFixed(1) + '° ' + (v < 0 ? 'west' : 'east');
+  let D = load();
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.locs && Object.keys(d.locs).length) {
+        Object.keys(d.locs).forEach(k => { const l = d.locs[k]; l.points = l.points || []; l.cals = l.cals || []; l.undo = l.undo || []; if (l.dirty == null) l.dirty = !!l.points.length; fixDecl(l); });
+        if (!has(d.locs, d.cur)) d.cur = Object.keys(d.locs)[0];
+        return d;
+      }
+    } catch (e) {}
+    return { cur: 'Backyard', locs: { 'Backyard': mkLoc() } };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('This device blocked saving. Private browsing can do that.'); } }
+  const L = () => D.locs[D.cur];
+  function snap() { const u = L().undo; u.push(JSON.stringify(L().points)); if (u.length > 30) u.shift(); }
+  function changed() { L().dirty = true; save(); render(); }
+  const trueAz = p => wrap360(p.mag + L().decl + L().off);
+
+  /* sensors. On an iPhone the compass is solid near level but can jump once the camera tilts up,
+     so the compass anchors the gyro heading while the phone is within 15° of level and the gyro carries it at any tilt. */
+  const S = { mag: null, alt: null, acc: null, gam: 0, hist: [], live: false, src: '', k: null, pre: null, lastSave: 0, arm: null, started: false, on: false, raf: 0 };
+  function onOrient(e) {
+    if (!S.on || e.beta == null || e.gamma == null) return;
+    const alt = Math.asin(Math.max(-1, Math.min(1, -Math.cos(e.beta * R) * Math.cos(e.gamma * R)))) / R;
+    let mag = null;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
+      S.src = 'ios'; S.acc = e.webkitCompassAccuracy;
+      const gyro = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
+      if (gyro != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gyro); S.k = S.k == null ? k : wrap360(S.k + 0.15 * wrap180(k - S.k)); }
+      mag = gyro != null && S.k != null ? wrap360(gyro + S.k) : e.webkitCompassHeading;
+    } else if (e.absolute && e.alpha != null) { mag = camHeading(e.alpha, e.beta, e.gamma); S.src = 'abs'; }
+    if (mag == null) return;
+    S.mag = wrap360(mag); S.alt = alt; S.gam = e.gamma; S.live = true;
+    const t = performance.now(); S.hist.push({ t, mag: S.mag, alt }); while (S.hist.length && t - S.hist[0].t > 600) S.hist.shift();
+  }
+  function camHeading(a, b, g) { /* where the back camera points, from the W3C angles */
+    const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
+    const x = -cA * sG - sA * sB * cG, y = -sA * sG + cA * sB * cG;
+    return wrap360(Math.atan2(x, y) / R);
+  }
+  function steadyReading() { /* average of the last 0.6 s and how much it wobbled */
+    const now = performance.now(), h = S.hist.filter(v => now - v.t < 600); if (h.length < 3) return null;
+    let sx = 0, sy = 0, sa = 0; h.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
+    const mag = wrap360(Math.atan2(sx, sy) / R), alt = sa / h.length;
+    let spread = 0; h.forEach(v => { spread = Math.max(spread, Math.abs(wrap180(v.mag - mag)), Math.abs(v.alt - alt)); });
+    return { mag, alt, spread, acc: S.src === 'ios' ? S.acc : null };
+  }
+  async function start() {
+    const m = $('#hStartMsg'), go = $('#hGo'); if (go.disabled) return; go.disabled = true; m.textContent = '';
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { m.textContent = 'Motion access was turned down. In Settings, open Safari, turn on Motion and Orientation Access, then reopen the app and try again.'; go.disabled = false; return; }
+      }
+    } catch (e) { m.textContent = 'Motion access didn\'t start (' + (e && e.name || 'error') + '). Reopen the app and tap Start again.'; go.disabled = false; return; }
+    if (!S.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); }
+    $('#hStart').hidden = true; go.disabled = false; /* hide the cover first, so a slow camera can't leave it over the cross */
+    S.started = true; S.on = true; ensureCam(true); lock();
+    setTimeout(() => { if (S.on && !S.live) $('#hHintT').textContent = 'No compass reading yet. Move the phone in a figure eight. If nothing changes, check Motion and Orientation Access for Safari.'; }, 3000);
+    loop();
+  }
+  async function lock() { try { if (navigator.wakeLock) S.lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  async function ensureCam(first) {
+    const v = $('#hVid'), st = v.srcObject;
+    if (st && st.getVideoTracks().some(t => t.readyState === 'live')) { v.play().catch(() => {}); return; }
+    try {
+      v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+      if (!S.on) { stopCam(); return; }
+      v.play().catch(() => {});
+    } catch (e) { if (first) toast('No camera (' + (e && e.name || 'error') + '). You can still trace with the cross on a blank view.'); }
+  }
+  function stopCam() { const v = $('#hVid'), st = v.srcObject; if (st) st.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+  function loop() { if (!S.raf && S.on) S.raf = requestAnimationFrame(tick); }
+  function show() { /* the tab opened */
+    render();
+    if (!S.started) return;
+    S.on = true; S.k = null; S.hist = []; ensureCam(false); lock(); loop();
+  }
+  function hide() { /* the tab closed: camera and sensors off to save battery */
+    S.on = false; stopCam(); if (S.lock) { S.lock.release().catch(() => {}); S.lock = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !S.on) return;
+    S.k = null; S.hist = []; /* the gyro can restart from a new zero after the phone sleeps */
+    ensureCam(false); lock();
+  });
+  function tick() {
+    S.raf = 0; if (!S.on) return;
+    const r = steadyReading();
+    if (r) {
+      $('#hBear').textContent = fmtAz(r.mag + L().decl + L().off);
+      $('#hAlt').textContent = r.alt.toFixed(1) + '°';
+      const ok = r.spread < 2;
+      $('#hDot').className = 'steady' + (ok ? ' on' : '');
+      let h = ok ? (S.arm ? 'Steady. Tap to check north.' : 'Steady. Tap the button or the picture to save.') : 'Hold still';
+      if (Math.abs(S.gam) > 35) h = 'Hold the phone upright, in portrait.';
+      else if (S.src === 'ios' && (S.acc == null || S.acc < 0)) h = 'Compass needs calibrating. Move the phone in a figure eight.';
+      else if (S.src === 'ios' && S.acc > 15) h = 'Compass may be off by ' + Math.round(S.acc) + '°. Step away from cars and metal, or trace now and fix north from a star later.';
+      if (r.alt > 70) h = 'Near straight up the compass gets unreliable.';
+      $('#hHintT').textContent = h;
+      $('#hTap').disabled = false;
+    } else if (S.live) {
+      $('#hTap').disabled = true; $('#hDot').className = 'steady'; $('#hHintT').textContent = 'Lost the compass. Hold still for a moment.';
+    }
+    $('#hStarGo').disabled = !S.live || !$('#hStarSel').value; $('#hStarUse').disabled = !S.live;
+    S.raf = requestAnimationFrame(tick);
+  }
+  /* the reading from just before the finger lands, so the tap itself doesn't shake it */
+  function grab() { S.pre = { r: steadyReading(), t: performance.now() }; }
+  function readingForTap() { const p = S.pre; S.pre = null; return p && p.r && performance.now() - p.t < 1500 ? p.r : steadyReading(); }
+  function onTap() {
+    const now = performance.now(); if (now - S.lastSave < 600) return;
+    const r = readingForTap(); if (!r) return; S.lastSave = now;
+    if (S.arm) { calibrate(r); return; }
+    snap(); L().points.push({ mag: Math.round(r.mag * 100) / 100, alt: Math.round(r.alt * 100) / 100, t: Date.now(), acc: r.acc != null && r.acc >= 0 ? Math.round(r.acc) : null });
+    changed();
+    if (navigator.vibrate) navigator.vibrate(30);
+    toast('Saved ' + fmtAz(trueAz(L().points[L().points.length - 1])) + ', ' + r.alt.toFixed(1) + '° up' + (r.spread >= 2 ? '. It was wobbling, so check it.' : ''));
+  }
+  function delPoint(i) { snap(); L().points.splice(i, 1); changed(); }
+  function undo() { const u = L().undo; if (!u.length) return; L().points = JSON.parse(u.pop()); changed(); toast('Undone'); }
+  function clearAll() {
+    const n = L().points.length; if (!n) return;
+    if (!confirm('Delete all ' + n + ' points for ' + D.cur + '? Undo can bring them back.')) return;
+    snap(); L().points = []; changed(); toast('All points deleted. Undo brings them back.');
+  }
+  function sortedTrue() { return L().points.map((p, i) => ({ az: trueAz(p), alt: p.alt, i })).sort((a, b) => a.az - b.az); }
+  function render() {
+    const sel = $('#hLocSel'); sel.innerHTML = '';
+    Object.keys(D.locs).forEach(k => sel.add(new Option(k + (D.locs[k].points.length ? ' (' + D.locs[k].points.length + ')' : ''), k)));
+    sel.value = D.cur;
+    const l = L();
+    if (fixDecl(l)) { applyCals(); save(); }
+    if (document.activeElement !== $('#hDecl')) $('#hDecl').value = l.decl;
+    const au = autoDecl(l);
+    $('#hDeclNote').textContent = au == null ? 'Add where you are standing and it works out the correction.' : l.declHand ? 'You set the correction by hand to ' + ew(l.decl) + '. The model gives ' + ew(au) + ' here.' : 'Here the correction is ' + ew(au) + '.';
+    $('#hDeclAuto').hidden = !(l.declHand && au != null);
+    if (document.activeElement !== $('#hOff')) $('#hOff').value = l.off;
+    $('#hNorthState').textContent = l.cals && l.cals.length ? 'checked on stars' : l.decl || l.off ? 'set' : 'optional';
+    if (document.activeElement !== $('#hLL')) $('#hLL').value = l.lat != null ? l.lat.toFixed(5) + ', ' + l.lon.toFixed(5) : '';
+    const q = sortedTrue(), n = q.length;
+    $('#hUndo').disabled = !l.undo.length; $('#hClear').disabled = !n; $('#hLocDel').disabled = Object.keys(D.locs).length < 2;
+    const g = n < 2 ? 360 : widestGap(q).size;
+    let sum = n ? n + ' point' + (n === 1 ? '' : 's') + '. Widest gap ' + Math.round(g) + '°' + (g > 30 ? ', so add a few more there.' : '.') : 'No points yet. Start the camera, aim at a treetop and tap.';
+    if (n && g > BIG_GAP) sum += ' Gaps over ' + BIG_GAP + '° count as blocked until you fill them.';
+    $('#hSum').textContent = sum;
+    const linked = l.spotId && SPOTS.find(s => s.id === l.spotId);
+    $('#hDirty').textContent = !n ? '' : l.dirty ? (linked ? 'Changes not saved to ' + linked.name : 'Not saved as a spot yet') : linked ? 'Saved as ' + linked.name : '';
+    $('#hSave').textContent = linked ? 'Update ' + linked.name : 'Save to my spots';
+    $('#hCount').textContent = n ? n : '';
+    const ol = $('#hPts'); ol.innerHTML = '';
+    q.forEach(v => {
+      const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+      s.textContent = fmtAz(v.az) + ', ' + v.alt.toFixed(1) + '° up'; b.type = 'button'; b.textContent = 'Delete'; b.setAttribute('aria-label', 'Delete the point at ' + fmtAz(v.az)); b.onclick = () => delPoint(v.i);
+      li.append(s, b); ol.appendChild(li);
+    });
+    renderStars(); renderCals(); draw(q);
+  }
+  function draw(q) {
+    q = q || sortedTrue();
+    const c = $('#hSky'); if (!c.clientWidth) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight || 120;
+    c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue(k).trim();
+    const top = 60, Y = a => H - 14 - Math.max(0, Math.min(top, a)) / top * (H - 20), X = az => az / 360 * W;
+    g.clearRect(0, 0, W, H);
+    g.strokeStyle = col('--line'); g.lineWidth = 1; g.fillStyle = col('--dim'); g.font = '10px ' + col('--mono');
+    [0, 90, 180, 270].forEach((a, i) => { g.beginPath(); g.moveTo(X(a), 0); g.lineTo(X(a), H - 12); g.stroke(); g.fillText('NESW'[i], X(a) + 3, H - 2); });
+    [15, 30, 45].forEach(a => { g.beginPath(); g.moveTo(0, Y(a)); g.lineTo(W, Y(a)); g.stroke(); g.fillText(a + '°', 2, Y(a) - 2); });
+    if (!q.length) return;
+    const m = maskFromPoints(q);
+    g.globalAlpha = .28; g.fillStyle = col('--acc'); g.beginPath(); g.moveTo(0, H - 14);
+    for (let b = 0; b <= MN; b++) g.lineTo(X(b * MSTEP), Y(m[b % MN]));
+    g.lineTo(W, H - 14); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = col('--acc'); g.lineWidth = 1.5; g.beginPath(); for (let b = 0; b <= MN; b++) { const y = Y(m[b % MN]); b ? g.lineTo(X(b * MSTEP), y) : g.moveTo(0, y); } g.stroke();
+    g.fillStyle = col('--text'); q.forEach(v => { g.beginPath(); g.arc(X(v.az), Y(v.alt), 2.5, 0, 7); g.fill(); });
+  }
+
+  /* true north from the stars, J2000 right ascension in hours and declination in degrees */
+  const STARS = [['Sirius', 6.7525, -16.716], ['Arcturus', 14.2610, 19.182], ['Vega', 18.6156, 38.784], ['Capella', 5.2782, 45.998], ['Rigel', 5.2423, -8.202],
+    ['Procyon', 7.6550, 5.225], ['Betelgeuse', 5.9195, 7.407], ['Altair', 19.8464, 8.868], ['Aldebaran', 4.5987, 16.509], ['Spica', 13.4199, -11.161],
+    ['Antares', 16.4901, -26.432], ['Pollux', 7.7553, 28.026], ['Fomalhaut', 22.9608, -29.622], ['Deneb', 20.6905, 45.280], ['Regulus', 10.1395, 11.967], ['Polaris', 2.5303, 89.2641]];
+  function starNow(raH, decD, lat, lon, ms) { /* J2000 position precessed to now, then to bearing and height */
+    const jd = ms / 86400000 + 2440587.5, T = (jd - 2451545) / 36525, as = R / 3600;
+    const ra0 = raH * 15 * R, de0 = decD * R;
+    const ze = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T * T * T) * as, z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T * T * T) * as, th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T * T * T) * as;
+    const A = Math.cos(de0) * Math.sin(ra0 + ze), B = Math.cos(th) * Math.cos(de0) * Math.cos(ra0 + ze) - Math.sin(th) * Math.sin(de0), Cc = Math.sin(th) * Math.cos(de0) * Math.cos(ra0 + ze) + Math.cos(th) * Math.sin(de0);
+    const ra = Math.atan2(A, B) + z, de = Math.asin(Math.max(-1, Math.min(1, Cc)));
+    const gmst = wrap360(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T) * R;
+    const H = gmst + lon * R - ra, ph = lat * R;
+    const alt = Math.asin(Math.sin(ph) * Math.sin(de) + Math.cos(ph) * Math.cos(de) * Math.cos(H));
+    const az = Math.atan2(-Math.sin(H) * Math.cos(de), Math.sin(de) * Math.cos(ph) - Math.cos(de) * Math.sin(ph) * Math.cos(H));
+    return { az: wrap360(az / R), alt: alt / R };
+  }
+  function renderStars() {
+    const l = L(), sel = $('#hStarSel'), keep = sel.value;
+    if (l.lat == null) { sel.innerHTML = '<option value="">Set where you are standing first</option>'; $('#hStarHelp').textContent = ''; return; }
+    const now = Date.now(), up = STARS.map(s => Object.assign({ name: s[0] }, starNow(s[1], s[2], l.lat, l.lon, now))).filter(s => s.alt >= 10 && s.alt <= 65).sort((a, b) => a.az - b.az);
+    if (!up.length) { sel.innerHTML = '<option value="">No bright stars up right now</option>'; $('#hStarHelp').textContent = 'Check again after dark.'; return; }
+    sel.innerHTML = up.map(s => '<option value="' + s.name + '">' + s.name + ', ' + Math.round(s.alt) + '° up in the ' + dirName(s.az) + '</option>').join('');
+    if (up.some(s => s.name === keep)) sel.value = keep;
+    $('#hStarHelp').textContent = 'At night, aim the cross at the star, hold still and tap. Two or three stars in different directions are better than one. The camera may not show the star, so aim along the top of the phone.';
+  }
+  function targetAz(t) { if (t.az != null) return t.az; const s = STARS.find(x => x[0] === t.name); return starNow(s[1], s[2], L().lat, L().lon, Date.now()).az; }
+  function armFor(t) {
+    S.arm = t; S.lastSave = 0;
+    $('#hArm').textContent = 'Star check. Aim the cross at ' + t.label + ', hold still, then tap.'; $('#hArm').hidden = false;
+    $('#hTap').textContent = 'Check north on ' + t.label; $('#hArmCancel').hidden = false;
+    $('#hCam').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function disarm() { S.arm = null; $('#hArm').hidden = true; $('#hTap').textContent = 'Save this point'; $('#hArmCancel').hidden = true; }
+  function calibrate(r) {
+    const t = S.arm; disarm();
+    const az = targetAz(t);
+    L().cals.push({ name: t.label, az: Math.round(az * 100) / 100, mag: Math.round(r.mag * 100) / 100 }); if (L().cals.length > 8) L().cals.shift();
+    applyCals(); changed(); $('#hNorth').open = true;
+    if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+  }
+  function calDelta(c) { return wrap180(c.az - (c.mag + L().decl)); }
+  function applyCals() {
+    const c = L().cals; if (!c.length) return;
+    let sx = 0, sy = 0; c.forEach(v => { const d = calDelta(v) * R; sx += Math.sin(d); sy += Math.cos(d); });
+    L().off = Math.round(Math.atan2(sx, sy) / R * 10) / 10;
+  }
+  function renderCals() {
+    const l = L(), c = l.cals; if (!c.length) { if (!$('#hNorthMsg').dataset.keep) northMsg(''); return; }
+    const ds = c.map(calDelta), spread = Math.max(...ds.map(d => Math.abs(wrap180(d - l.off))));
+    let m = 'North fixed from ' + c.map(v => v.name).join(', ') + '. Correction ' + (l.off > 0 ? '+' : '') + l.off + '°.';
+    let bad = false;
+    if (c.length > 1) m += spread <= 3 ? ' They agree within ' + spread.toFixed(1) + '°.' : (bad = true, ' They disagree by up to ' + spread.toFixed(1) + '°. Metal nearby, like a car, a fence or the Seestar itself, can bend the compass. Step away and check again.');
+    else m += ' A second star in another direction would confirm it.';
+    if (Math.abs(l.decl) > 3 && Math.abs(l.off + l.decl) < 2.5) { bad = true; m += ' This phone seems to give true north already. Set the declination under Numbers to 0, then check again.'; }
+    else if (Math.abs(l.off) > 10) { bad = true; m += ' That is a big correction, so check you aimed at the right star.'; }
+    northMsg(m, bad);
+  }
+  function northMsg(m, bad, keep) { const e = $('#hNorthMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); if (keep) e.dataset.keep = '1'; else delete e.dataset.keep; }
+  function llMsg(m, bad) { const e = $('#hLLMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); }
+  const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+  /* straight into your spots, no file step */
+  async function saveSpot() {
+    const l = L(), msg = (m, bad) => { const e = $('#hSaveMsg'); e.textContent = m; e.className = 'msg ' + (bad ? 'bad' : 'ok'); };
+    const q = sortedTrue();
+    if (q.length < 3) { msg('Tap at least 3 points around the circle first, and the more the better.', true); return; }
+    if (l.lat == null) { msg('Add where you are standing first, so the sky lines up.', true); $('#hLL').focus(); return; }
+    let id = l.spotId && SPOTS.some(s => s.id === l.spotId && s.mine) ? l.spotId : null;
+    if (!id) {
+      const same = SPOTS.find(s => s.mine && s.name.toLowerCase() === D.cur.toLowerCase());
+      if (same && !confirm('You already have a spot called ' + same.name + '. Replace it with this trace?')) { msg('Rename this trace to keep both.', true); return; }
+      id = same ? same.id : 't' + Date.now().toString(36);
+    }
+    const old = SPOTS.find(s => s.id === id);
+    const pts = tidyPoints(q.map(v => ({ az: v.az, alt: v.alt })));
+    const rec = { id, name: D.cur, lat: l.lat, lon: l.lon, tz: old && old.tz ? old.tz : guessTz(l.lon, l.lat), mask: maskFromPoints(pts), scanned: new Array(MN).fill(1), cov: null, strip: null, line: null, unscan: 0,
+      made: Date.now(), how: 'trace', points: pts.map(v => [Math.round(v.az * 100) / 100, Math.round(v.alt * 100) / 100]),
+      trace: { declination: l.decl, offset: l.off, north_check: l.cals.map(c => c.name).join(' '), phone: S.src === 'ios' ? 'iPhone compass and gyro' : S.src === 'abs' ? 'absolute orientation' : '', made: new Date().toISOString() } };
+    $('#hSave').disabled = true;
+    try {
+      await IDB.put(rec); delete GROUND[id];
+      l.spotId = id; l.dirty = false; save();
+      await refreshSpots(); useSpot(id); render(); msg('');
+      setTab('plan'); toast(rec.name + (old ? ' updated' : ' saved') + '. Here\'s what clears your skyline.');
+    } catch (e) { msg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + '). Private browsing can block saving.', true); }
+    $('#hSave').disabled = false;
+  }
+  function useSpotLoc() { /* a fresh trace starts with the location of the spot in use, if it has one */
+    const l = L(); if (l.lat == null && !l.points.length && S0() && S0().lat != null && S0().mine) { l.lat = S0().lat; l.lon = S0().lon; fixDecl(l); save(); }
+  }
+  const S0 = () => getPS().spot;
+
+  function bind() {
+    $('#hGo').onclick = start;
+    $('#hTap').addEventListener('pointerdown', grab);
+    $('#hTap').onclick = onTap;
+    $('#hCam').addEventListener('pointerdown', () => { if ($('#hStart').hidden) grab(); });
+    $('#hCam').addEventListener('click', () => { if ($('#hStart').hidden && !$('#hTap').disabled) onTap(); });
+    $('#hUndo').onclick = undo;
+    $('#hClear').onclick = clearAll;
+    $('#hArmCancel').onclick = disarm;
+    $('#hSave').onclick = saveSpot;
+    $('#hLocSel').onchange = e => { if (has(D.locs, e.target.value)) { D.cur = e.target.value; disarm(); save(); render(); } };
+    $('#hLocNew').onclick = () => { const n = cleanName(prompt('Name for the new trace', 'Dark site')); if (!n) return; if (!has(D.locs, n)) D.locs[n] = mkLoc(); D.cur = n; disarm(); save(); render(); };
+    $('#hLocRen').onclick = () => { const n = cleanName(prompt('New name', D.cur)); if (!n || n === D.cur) return; if (has(D.locs, n)) { toast('There is already a trace called ' + n); return; } D.locs[n] = L(); delete D.locs[D.cur]; D.cur = n; L().dirty = !!L().points.length; save(); render(); };
+    $('#hLocDel').onclick = () => { if (Object.keys(D.locs).length < 2) return; if (!confirm('Delete the trace ' + D.cur + ' and its ' + L().points.length + ' points? A spot you already saved from it stays.')) return; delete D.locs[D.cur]; D.cur = Object.keys(D.locs)[0]; disarm(); save(); render(); };
+    $('#hDecl').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) < 60) { L().decl = v; L().declHand = true; applyCals(); changed(); } else render(); };
+    $('#hDeclAuto').onclick = () => { L().declHand = false; fixDecl(L()); applyCals(); changed(); };
+    $('#hOff').onchange = e => { const v = num(e.target.value); if (isFinite(v) && Math.abs(v) <= 180) { L().off = v; L().cals = []; changed(); northMsg('Correction set by hand to ' + v + '°.', false, true); } else render(); };
+    $('#hDeclSign').onclick = () => { L().decl = -L().decl; L().declHand = true; applyCals(); changed(); };
+    $('#hOffSign').onclick = () => { L().off = -L().off; L().cals = []; changed(); };
+    $('#hOffReset').onclick = () => { L().off = 0; L().cals = []; disarm(); changed(); northMsg('Star check cleared. The correction is back to 0.', false, true); };
+    $('#hStarGo').onclick = () => { const n = $('#hStarSel').value; if (!n || L().lat == null) return; armFor({ name: n, label: n }); };
+    $('#hStarUse').onclick = () => { const v = num($('#hStarAz').value); if (!isFinite(v)) { northMsg('Type the true bearing first.', true, true); return; } armFor({ az: wrap360(v), label: 'your mark (' + wrap360(v).toFixed(1) + '°)' }); };
+    $('#hLL').oninput = e => { const p = C.parsePlace(e.target.value.trim()); if (p && !p.error) llMsg(placeNote(p)); else llMsg(''); };
+    $('#hLL').onchange = e => { const v = e.target.value.trim(); if (!v) return; const p = C.parsePlace(v); if (!p || p.error) { llMsg(p && p.error ? p.error : 'Type it like 51.4779, -0.0015, or an MGRS grid.', true); return; } L().lat = p.lat; L().lon = p.lon; fixDecl(L()); applyCals(); changed(); llMsg('Location set. ' + placeNote(p)); };
+    $('#hGps').onclick = () => {
+      if (!navigator.geolocation) { llMsg('This browser has no location access.', true); return; }
+      llMsg('Finding you…');
+      navigator.geolocation.getCurrentPosition(p => { L().lat = p.coords.latitude; L().lon = p.coords.longitude; fixDecl(L()); applyCals(); changed(); llMsg('Location set, good to about ' + Math.round(p.coords.accuracy) + ' m.'); },
+        e => llMsg(e.code === 1 ? 'Location access was turned down. You can type the numbers instead.' : 'Couldn\'t get a location. You can type the numbers instead.', true), { enableHighAccuracy: true, timeout: 15000 });
+    };
+    setInterval(() => { if (S.on && L().lat != null && $('#hNorth').open) renderStars(); }, 60000);
+    if (!window.isSecureContext) $('#hStartMsg').textContent = 'The app has to be opened from its https address for the camera and compass to work.';
+    if (!Object.values(D.locs).some(l => l.points.length)) $('#hHow').open = true;
+  }
+  return { bind, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
+    if (!d || !d.locs) return 0; let n = 0;
+    Object.keys(d.locs).forEach(k => { const l = d.locs[k]; if (!l || !Array.isArray(l.points)) return; const mine = D.locs[k];
+      if (!mine || (mine.points || []).length < l.points.length) { D.locs[k] = Object.assign(mkLoc(), l, { undo: [] }); fixDecl(D.locs[k]); n++; } });
+    save(); render(); return n; } };
+})();
+/* ---------- your night: build, random, swap one, undo, and a zoomable timeline you can drag ---------- */
+let TLZ = 1; const TLZS = [1, 1.5, 2, 3, 4, 6, 8];
+const UNDO = { key: null, stack: [] };
+function planSnap() { const k = planKey(); if (UNDO.key !== k) { UNDO.key = k; UNDO.stack = []; } UNDO.stack.push(JSON.stringify(store.get(k, []))); if (UNDO.stack.length > 15) UNDO.stack.shift(); }
+function planUndo() { const k = planKey(); if (UNDO.key !== k || !UNDO.stack.length) return; store.set(k, JSON.parse(UNDO.stack.pop())); EDIT = null; renderAll(); toast('Undone'); }
+const fitsAll = (r, a, b) => { for (let k = a; k < b; k++) if (r.st[k] !== 2) return false; return true; };
+const groupOf = r => r.tg.same || r.tg.id;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function autoPlan(mode) {
+  const nt = getNight(); if (!nt.darkR) { toast('There\'s no full darkness this night to plan.'); return; }
+  const free = new Uint8Array(nt.n); for (let k = nt.darkR[0]; k < nt.darkR[1]; k++) free[k] = 1;
+  const p = [], used = new Set(), slot = r => runs(nt.n, k => free[k] && r.st[k] === 2 && nt.sun[k] <= -18).filter(f => f[1] - f[0] >= 9);
+  if (mode === 'random') {
+    /* any target with at least an hour clear and dark, in random order, each given 1 to 2 hours where it fits */
+    for (const r of shuffle(nt.rows.filter(r => r.main && r.hrs >= 1))) {
+      if (used.has(groupOf(r))) continue;
+      const fr = slot(r); if (!fr.length) continue;
+      const f = fr[Math.floor(Math.random() * fr.length)], len = Math.min(f[1] - f[0], 12 + Math.floor(Math.random() * 13));
+      const a = f[0] + Math.floor(Math.random() * (f[1] - f[0] - len + 1)), b = a + len;
+      for (let k = a; k < b; k++) free[k] = 0;
+      used.add(groupOf(r)); p.push({ id: r.tg.id, a: edgeT(a), b: edgeT(b) });
+      if (p.length >= 8) break;
+    }
+  } else {
+    for (let pass = 0; pass < 8; pass++) {
+      let best = null;
+      for (const r of nt.rows.slice(0, 60)) {
+        if (used.has(groupOf(r)) || !r.main) continue;
+        for (const f of slot(r)) {
+          const len = Math.min(f[1] - f[0], 24), c = clamp(r.peakK, f[0] + len / 2, f[1] - len / 2), a = Math.round(c - len / 2), b = a + len;
+          let v = 0; for (let k = a; k < b; k++) v += 0.45 + 0.55 * Math.sin(r.alt[k] * D2R);
+          v *= r.score / Math.max(0.1, r.hrs);
+          if (!best || v > best.v) best = { v, r, a, b };
+        }
+      }
+      if (!best) break;
+      for (let k = best.a; k < best.b; k++) free[k] = 0;
+      used.add(groupOf(best.r)); p.push({ id: best.r.tg.id, a: edgeT(best.a), b: edgeT(best.b) });
+    }
+  }
+  if (!p.length) { toast('Nothing clears your skyline while it\'s dark.'); return; }
+  planSnap(); planSave(p); EDIT = null; renderAll();
+  toast((mode === 'random' ? 'Random night with ' : 'Planned ') + p.length + ' targets. Drag a block\'s ends to change its times.');
+}
+function swapOne(i) { /* another target that stays clear of your skyline for the whole block */
+  const p = planNow(), x = p[i]; if (!x) return;
+  const a = kOfT(x.a), b = Math.max(a + 1, kOfT(x.b)), taken = new Set(p.map(y => groupOf(rowById(y.id))));
+  const pool = getNight().rows.filter(r => !taken.has(groupOf(r)) && fitsAll(r, a, b));
+  if (!pool.length) { toast('Nothing else stays clear for that whole block. Shorten it and try again.'); return; }
+  const old = rowById(x.id), nu = pool[Math.floor(Math.random() * pool.length)];
+  planSnap(); p[i] = { id: nu.tg.id, a: x.a, b: x.b }; planSave(p); EDIT = null; renderAll();
+  toast(tName(old.tg) + ' swapped for ' + tName(nu.tg) + '. Undo brings it back.');
+}
+function tlTicks(w, inner) {
+  const nt = getNight(), W = inner.clientWidth || 600, pxH = W / ((w[1] - w[0]) * nt.dt / 3600000), out = [];
+  const step = pxH > 260 ? 900000 : pxH > 130 ? 1800000 : pxH > 46 ? 3600000 : 7200000;
+  const first = Math.ceil(tOfK(w[0]) / step) * step;
+  for (let t = first; t <= tOfK(w[1]); t += step) {
+    const p = ((t - nt.t0) / nt.dt - w[0]) / (w[1] - w[0]) * 100; if (p < 1 || p > 99) continue;
+    const hr = +hm24(t, S.spot.tz).slice(3) === 0;
+    if (step === 7200000 && +hm24(t, S.spot.tz).slice(0, 2) % 2) continue;
+    out.push('<span class="tick' + (hr ? '' : ' sub') + '" style="left:' + p + '%">' + (hr ? fH(t) : fT(t).replace(/\s?[ap]m$/i, '')) + '</span>');
+  }
+  return out.join('');
+}
+function renderPlan() {
+  const p = planNow(), w = win(), tl = $('#tlNight'), nt = getNight();
+  tl.style.width = (TLZ * 100) + '%';
+  let blocks = '';
+  p.forEach((x, i) => {
+    const r = rowById(x.id), bad = blockFlags(x, r).length + WX.flag(x.a, x.b).length > 0, a = pctK((x.a - nt.t0) / nt.dt, w), b = pctK((x.b - nt.t0) / nt.dt, w);
+    blocks += '<span class="blk' + (bad ? ' bad' : '') + (EDIT === i ? ' on' : '') + '" data-i="' + i + '" style="left:' + a + '%;width:' + Math.max(0.6, b - a) + '%"><b class="hd l" data-h="a"></b><span class="bn">' + esc(tName(r.tg)) + '<small>' + fT(x.a) + ' to ' + fT(x.b) + '</small></span><b class="hd r" data-h="b"></b></span>';
+  });
+  let moon = '';
+  if (nt.moonIllum > 0.03) for (const m of runs(nt.n, k => nt.moon[k].alt > 0)) moon += '<i class="moonb" style="left:' + pctK(m[0], w) + '%;width:' + (pctK(m[1], w) - pctK(m[0], w)) + '%"></i>';
+  tl.innerHTML = bgSegs(w) + moon + blocks + nowMark(w) + tlTicks(w, tl);
+  $('#tlzOut').disabled = TLZ <= 1; $('#tlzIn').disabled = TLZ >= 8; $('#tlzLvl').textContent = TLZ === 1 ? 'Whole night' : TLZ + '×';
+  $('#planEmpty').hidden = p.length > 0; $('#planText').hidden = !p.length; $('#clrBtn').disabled = !p.length;
+  $('#planUndo').hidden = !(UNDO.key === planKey() && UNDO.stack.length);
+  $('#tlHelp').hidden = !p.length;
+  $('#planList').innerHTML = p.map((x, i) => {
+    const r = rowById(x.id), ka = kOfT(x.a), fl = blockFlags(x, r).concat(WX.flag(x.a, x.b));
+    const ed = EDIT === i ? '<div class="edit"><label>Start <input type="time" data-ta="' + i + '" value="' + hm24(x.a, S.spot.tz) + '"></label><label>End <input type="time" data-tb="' + i + '" value="' + hm24(x.b, S.spot.tz) + '"></label><button type="button" data-done="' + i + '">Done</button><button type="button" data-rm="' + i + '">Remove</button></div>' : '';
+    return '<li><img class="th" alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 96) + '" onerror="this.style.visibility=\'hidden\'"><span class="when">' + fT(x.a) + '</span><span class="what"><b>' + esc(tName(r.tg)) + '</b><span>until ' + fT(x.b) + ', ' + Math.round(r.alt[ka]) + '° up ' + dirName(r.az[ka]) + ' at the start</span><span class="gear">' + gearLine(r.tg) + '</span></span>' +
+      '<span class="pbtn"><button type="button" data-sw="' + i + '" aria-label="Swap ' + esc(tName(r.tg)) + ' for a random target that fits">Swap</button><button type="button" data-ed="' + i + '" aria-expanded="' + (EDIT === i) + '">Edit</button></span>' + (fl.length ? '<span class="flag">' + fl.join(' ') + '</span>' : '') + ed + '</li>';
+  }).join('');
+}
+function tlZoom(z, cx) { /* keep the time under cx (px from the left of the scroll box) in place */
+  const box = $('#tlWrap'), tl = $('#tlNight'), nz = clamp(Math.round(z * 100) / 100, 1, 8); if (nz === TLZ) return;
+  if (cx == null) cx = box.clientWidth / 2;
+  const f = (box.scrollLeft + cx) / (tl.clientWidth || 1);
+  TLZ = nz; renderPlan(); box.scrollLeft = f * tl.clientWidth - cx;
+}
+function bindTimeline() {
+  const box = $('#tlWrap'), tl = $('#tlNight'), tip = $('#tlTip');
+  $('#tlzIn').onclick = () => tlZoom(TLZS.find(z => z > TLZ) || 8);
+  $('#tlzOut').onclick = () => tlZoom(TLZS.slice().reverse().find(z => z < TLZ) || 1);
+  /* pinch with two fingers on the timeline */
+  let pin = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', e => { if (e.touches.length === 2) { const r = box.getBoundingClientRect(); pin = { d: dist(e.touches), z: TLZ, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left }; } }, { passive: true });
+  box.addEventListener('touchmove', e => { if (pin && e.touches.length === 2) { e.preventDefault(); tlZoom(pin.z * dist(e.touches) / pin.d, pin.cx); } }, { passive: false });
+  box.addEventListener('touchend', e => { if (e.touches.length < 2) pin = null; });
+  ['gesturestart', 'gesturechange'].forEach(n => box.addEventListener(n, e => e.preventDefault())); /* stops Safari zooming the whole page */
+  box.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); tlZoom(TLZ * Math.exp(-e.deltaY / 120), e.clientX - r.left); }, { passive: false });
+  /* drag a block's ends; a tap on a block opens its times below */
+  let drag = null;
+  const kAt = x => { const r = tl.getBoundingClientRect(), w = win(); return w[0] + clamp((x - r.left) / r.width, 0, 1) * (w[1] - w[0]); };
+  tl.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.hd'), blk = e.target.closest('.blk'); if (!blk) return;
+    const i = +blk.dataset.i, p = planNow(); if (!p[i]) return;
+    drag = { i, h: h ? h.dataset.h : null, p, x0: e.clientX, moved: false, blk };
+    if (drag.h) { e.preventDefault(); try { tl.setPointerCapture(e.pointerId); } catch (er) {} blk.classList.add('drag'); }
+  });
+  tl.addEventListener('pointermove', e => {
+    if (!drag || !drag.h) return;
+    if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+    const nt = getNight(), x = drag.p[drag.i], w = win(), lo = tOfK(w[0]), hi = tOfK(w[1]);
+    let t = nt.t0 + Math.round(kAt(e.clientX)) * nt.dt;
+    if (drag.h === 'a') { t = clamp(t, lo, x.b - 2 * nt.dt); x.a = t; } else { t = clamp(t, x.a + 2 * nt.dt, hi); x.b = t; }
+    const a = pctK((x.a - nt.t0) / nt.dt, w), b = pctK((x.b - nt.t0) / nt.dt, w);
+    drag.blk.style.left = a + '%'; drag.blk.style.width = Math.max(0.6, b - a) + '%';
+    drag.blk.querySelector('small').textContent = fT(x.a) + ' to ' + fT(x.b);
+    const br = box.getBoundingClientRect();
+    tip.textContent = (drag.h === 'a' ? 'Start ' : 'End ') + fT(t); tip.hidden = false;
+    tip.style.left = clamp(e.clientX - br.left, 40, br.width - 40) + 'px';
+    if (e.clientX - br.left < 28) box.scrollLeft -= 10; else if (br.right - e.clientX < 28) box.scrollLeft += 10;
+  });
+  const end = () => {
+    if (!drag) return; const d = drag; drag = null; tip.hidden = true;
+    if (d.h && d.moved) { const keep = d.p[d.i]; planSnap(); planSave(d.p); EDIT = null; renderPlan(); renderList(); toast(tName(rowById(keep.id).tg) + ' now ' + fT(keep.a) + ' to ' + fT(keep.b)); return; }
+    if (d.h) d.blk.classList.remove('drag');
+    EDIT = EDIT === d.i ? null : d.i; renderPlan();
+    const li = $$('#planList li')[d.i]; if (li && EDIT != null) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  tl.addEventListener('pointerup', end); tl.addEventListener('pointercancel', () => { if (drag) { drag = null; tip.hidden = true; renderPlan(); } });
+}
+
+/* ---------- target pictures: Digitized Sky Survey colour cutouts from CDS Strasbourg, made on request, nothing stored here ---------- */
+function picUrl(tg, px) {
+  const fov = clamp((tg.maj || 12) / 60 * 1.7, 0.25, 4.5);
+  return 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=' + px + '&height=' + px + '&fov=' + fov.toFixed(3) + '&projection=TAN&coordsys=icrs&ra=' + (+tg.ra).toFixed(4) + '&dec=' + (+tg.dec).toFixed(4) + '&format=jpg';
+}
+const PIC_CREDIT = 'Pictures from the Digitized Sky Survey (DSS2 colour, STScI, US Government grant NAG W 2166) via CDS Strasbourg. They need a signal to load.';
+let VIEW = store.get('view', 'list');
+function galleryRows() {
+  const q = S.q.trim().toLowerCase().replace(/\s+/g, '');
+  return getNight().rows.filter(r => (S.kind === 'all' || kgroup(r.tg.kind) === S.kind) && (!q || (r.tg.id + r.tg.name + (KIND_LABEL[r.tg.kind] || '')).toLowerCase().replace(/\s+/g, '').includes(q)));
+}
+function renderGallery() {
+  const rows = galleryRows(), pl = planNow();
+  $('#listHead').textContent = 'All targets';
+  $('#listNote').textContent = rows.length + (S.q ? ' found' : ', best ' + nightWord() + ' first');
+  $('#list').hidden = true; $('#tlAxis').hidden = true; $('.legend').hidden = true;
+  const g = $('#gal'); g.hidden = false;
+  g.innerHTML = rows.slice(0, SHOW).map(r => '<li><button type="button" data-pic="' + esc(r.tg.id) + '"><img alt="" loading="lazy" decoding="async" src="' + picUrl(r.tg, 200) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(tName(r.tg)) + '</b><span>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</span><em class="' + (r.hrs > 0 ? 'up' : '') + '">' + (pl.some(p => p.id === r.tg.id) ? 'Planned' : r.hrs > 0 ? r.hrs.toFixed(1) + ' h clear ' + nightWord() : 'Not clear ' + nightWord()) + '</em></button></li>').join('') || '<li class="muted">Nothing matches.</li>';
+  $('#moreBtn').hidden = rows.length <= SHOW;
+  $('#galCredit').hidden = false;
+}
+function setView(v) {
+  VIEW = v; store.set('view', v); SHOW = 20;
+  $$('#viewSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  if (v === 'list') { $('#gal').hidden = true; $('#galCredit').hidden = true; $('#list').hidden = false; $('#tlAxis').hidden = false; $('.legend').hidden = false; }
+  renderList();
+}
+function openPic(id) {
+  const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
+  $('#picBody').innerHTML = '<img class="big" alt="' + esc(tName(r.tg)) + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 600) + '" onerror="this.hidden=true"><h2 id="picH">' + esc(tName(r.tg)) + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
+  $('#pic').hidden = false; drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
+}
+function bindPics() {
+  $$('#viewSw button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#gal').addEventListener('click', e => { const b = e.target.closest('[data-pic]'); if (b) openPic(b.dataset.pic); });
+  const close = () => { $('#pic').hidden = true; $('#picBody').innerHTML = ''; };
+  $('#picClose').onclick = close;
+  $('#pic').addEventListener('click', e => {
+    if (e.target.id === 'pic') { close(); return; }
+    const add = e.target.closest('[data-add]'); if (add) { addToPlan(add.dataset.add); const id = add.dataset.add; close(); openPic(id); return; }
+    const sk = e.target.closest('[data-sky]'); if (sk) { close(); S.sel = sk.dataset.sky; setTab('sky'); aimAt(S.sel); }
+  });
+  $('#pic').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  $$('#viewSw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === VIEW));
+  if (VIEW === 'pics') { $('#list').hidden = true; $('#tlAxis').hidden = true; $('.legend').hidden = true; $('#gal').hidden = false; }
+}
+/* ---------- weather: an hour by hour go or no go for the dark window ----------
+   Open-Meteo forecast (clouds by layer, wind, dew, jet stream) and air quality (haze, as aerosol optical depth).
+   Free, no key. The spot is rounded to 2 decimals (about 1 km) before it is sent. Saved on the device for use without signal. */
+const WX = (() => {
+  const FRESH = 30 * 60000, inflight = {};
+  const keyOf = s => s.lat.toFixed(2) + ',' + s.lon.toFixed(2);
+  const get = k => { try { return JSON.parse(localStorage.getItem('smp3:wx:' + k)); } catch (e) { return null; } };
+  function put(k, v) {
+    try { localStorage.setItem('smp3:wx:' + k, JSON.stringify(v)); }
+    catch (e) { prune(true); try { localStorage.setItem('smp3:wx:' + k, JSON.stringify(v)); } catch (e2) {} }
+  }
+  function prune(hard) { /* drop forecasts older than 3 days, and keep only the 6 newest */
+    const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('smp3:wx:') === 0) { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} ks.push([k, t]); } }
+    ks.sort((a, b) => b[1] - a[1]);
+    ks.forEach(([k, t], i) => { if (i >= (hard ? 2 : 6) || Date.now() - t > 3 * 86400000) localStorage.removeItem(k); });
+  }
+  async function fetchFor(s) {
+    const la = s.lat.toFixed(2), lo = s.lon.toFixed(2);
+    const fu = 'https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,temperature_2m,dew_point_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_speed_250hPa,precipitation_probability&timezone=GMT&forecast_days=7&wind_speed_unit=mph&temperature_unit=fahrenheit&timeformat=unixtime';
+    const au = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + la + '&longitude=' + lo + '&hourly=aerosol_optical_depth&timezone=GMT&forecast_days=7&timeformat=unixtime';
+    const j = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    const [f, a] = await Promise.allSettled([j(fu), j(au)]);
+    if (f.status !== 'fulfilled' || !f.value.hourly || !f.value.hourly.time) throw new Error('forecast');
+    return { t: Date.now(), f: f.value.hourly, a: a.status === 'fulfilled' && a.value.hourly ? a.value.hourly : null };
+  }
+  /* one hour, judged */
+  const LV = ['', 'Excellent', 'Good', 'Fair', 'Poor'];
+  function hour(d, t) {
+    const i = d.ix.get(t / 1000); if (i == null) return null;
+    const f = d.f, n = (a, x) => a && a[x] != null ? a[x] : null;
+    const lo = n(f.cloud_cover_low, i), mid = n(f.cloud_cover_mid, i), hi = n(f.cloud_cover_high, i);
+    if (lo == null || mid == null || hi == null) return null;
+    const cover = 1 - (1 - lo / 100) * (1 - mid / 100) * (1 - 0.5 * hi / 100);
+    const rh = n(f.relative_humidity_2m, i), vis = n(f.visibility, i), tmp = n(f.temperature_2m, i), dp = n(f.dew_point_2m, i);
+    const ws = n(f.wind_speed_10m, i), gu = n(f.wind_gusts_10m, i), jet = n(f.wind_speed_250hPa, i), pp = n(f.precipitation_probability, i);
+    const ai = d.aix ? d.aix.get(t / 1000) : null, aod = ai != null ? n(d.a.aerosol_optical_depth, ai) : null;
+    let tr = aod == null ? 2 : aod < 0.08 ? 1 : aod < 0.15 ? 2 : aod < 0.25 ? 3 : 4;
+    if ((hi > 40 || (rh != null && rh >= 90) || (vis != null && vis < 15000)) && tr < 3) tr = 3;
+    let se = jet == null ? 2 : jet < 35 ? 1 : jet < 70 ? 2 : jet < 105 ? 3 : 4; if (gu != null && gu > 20 && se < 4) se++;
+    const spread = tmp != null && dp != null ? tmp - dp : null, dew = spread == null ? 0 : spread < 4 ? 3 : spread < 8 ? 2 : 1;
+    const g = gu != null ? gu : ws, wl = g == null ? 0 : g < 10 ? 1 : g < 16 ? 2 : g < 22 ? 3 : 4;
+    const why = [];
+    if (pp != null && pp >= 50) why.push('rain');
+    if (cover >= 0.65) why.push('clouds');
+    if (wl >= 4) why.push('wind');
+    if (vis != null && vis < 1000) why.push('fog');
+    const v = why.length ? 'no' : cover < 0.2 && (pp == null || pp < 20) && wl <= 2 && tr <= 2 ? 'go' : 'maybe';
+    if (v === 'maybe') { if (cover >= 0.2) why.push('some cloud'); if (pp != null && pp >= 20) why.push('a chance of rain'); if (wl === 3) why.push('gusty wind'); if (tr > 2) why.push('haze'); }
+    return { v, why, cover, lo, mid, hi, tr, aod, se, jet, spread, dew, ws, gu, wl, pp, rh, vis, tmp };
+  }
+  let SEL = null;
+  function cellBg(f) { const a = clamp(f, 0, 1).toFixed(2); return 'linear-gradient(rgba(var(--cloud),' + a + '),rgba(var(--cloud),' + a + ')),var(--cellBase)'; }
+  function render() {
+    if (!S.spot) return;
+    const s = S.spot, k = keyOf(s), nt = getNight(), w = win(), first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000, last = tOfK(w[1]);
+    const hours = []; for (let t = first; t <= last; t += 3600000) hours.push(t);
+    let d = get(k);
+    const stale = !d || Date.now() - d.t > FRESH;
+    if (stale && navigator.onLine !== false && !inflight[k]) {
+      inflight[k] = fetchFor(s).then(v => { put(k, v); prune(false); }).catch(() => { inflight[k + ':err'] = Date.now(); }).then(() => { delete inflight[k]; if (S.spot && keyOf(S.spot) === k) render(); });
+    }
+    const msg = $('#wxMsg'), box = $('#wx');
+    const tooFar = hours[0] > Date.now() + 7 * 86400000, past = hours[hours.length - 1] < Date.now() - 3600000;
+    const showMsg = m => { box.hidden = true; msg.hidden = false; msg.textContent = m; verdict(null); };
+    if (past) return showMsg('This night has passed, so there is no forecast to show.');
+    if (tooFar) return showMsg('Forecasts reach 7 days ahead, so this night has none yet.');
+    if (!d) return showMsg(inflight[k] ? 'Getting the forecast…' : 'No forecast saved yet. It loads when you have a signal, then stays on this device for the field.');
+    d.ix = new Map(d.f.time.map((x, i) => [x, i])); d.aix = d.a && d.a.time ? new Map(d.a.time.map((x, i) => [x, i])) : null;
+    const H = hours.map(t => ({ t, h: hour(d, t), sun: nt.sun[kOfT(t)], moon: nt.moon[kOfT(t)] }));
+    if (!H.some(x => x.h)) return showMsg('The saved forecast doesn\'t cover this night yet. It updates when you have a signal.');
+    msg.hidden = true; box.hidden = false;
+    const cols = 'grid-template-columns:auto repeat(' + H.length + ',minmax(27px,1fr))';
+    const row = (label, f) => '<span class="rl">' + label + '</span>' + H.map((x, i) => f(x, i)).join('');
+    const cell = (x, i, bg, txt, any) => '<span class="c' + (!x.h && !any ? ' nd' : '') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + (txt != null ? ' num' : '') + '" data-t="' + x.t + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (txt != null ? txt : '') + '</span>';
+    const lvlBg = l => l == null ? '' : cellBg((l - 1) / 3);
+    let g = row('', x => '<span class="hh">' + fH(x.t) + '</span>');
+    g += row('Shoot', (x, i) => '<span class="c v ' + (x.h ? x.h.v : 'nd') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + '" data-t="' + x.t + '"></span>');
+    g += row('Clouds', (x, i) => cell(x, i, x.h ? cellBg(x.h.cover) : ''));
+    g += row('Low', (x, i) => cell(x, i, x.h ? cellBg(x.h.lo / 100) : ''));
+    g += row('Mid', (x, i) => cell(x, i, x.h ? cellBg(x.h.mid / 100) : ''));
+    g += row('High', (x, i) => cell(x, i, x.h ? cellBg(x.h.hi / 100) : ''));
+    g += row('Haze', (x, i) => cell(x, i, x.h ? lvlBg(x.h.tr) : ''));
+    g += row('Seeing', (x, i) => cell(x, i, x.h ? lvlBg(x.h.se) : ''));
+    g += row('Dew', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + '),rgba(var(--dewc),' + [0, 0, .45, .9][x.h.dew] + ')),var(--cellBase)' : ''));
+    g += row('Wind', (x, i) => cell(x, i, x.h ? 'linear-gradient(rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + '),rgba(var(--windc),' + [0, 0, .35, .65, .95][x.h.wl] + ')),var(--cellBase)' : '', x.h && x.h.gu != null ? Math.round(x.h.gu) : null));
+    g += row('Moon', (x, i) => cell(x, i, x.moon.alt > 0 ? cellBg(0.15 + 0.75 * x.moon.illum) : '', null, 1));
+    g += row('Dark', (x, i) => cell(x, i, x.sun <= -18 ? 'var(--sky)' : x.sun <= -6 ? 'var(--twi)' : 'var(--day)', null, 1));
+    const grid = $('#wxGrid'), sc = grid.parentElement.scrollLeft; grid.setAttribute('style', cols); grid.innerHTML = g; grid.parentElement.scrollLeft = sc;
+    const age = Math.round((Date.now() - d.t) / 60000), at = fT(d.t);
+    $('#wxSrc').textContent = 'Forecast from Open-Meteo, fetched ' + at + (age < 1 ? ', just now' : age < 90 ? ', ' + age + ' min ago' : ', ' + Math.round(age / 60) + ' h ago') + (inflight[k + ':err'] && stale ? '. No signal, so this is the saved copy' : '') + '. Saved on this device for use without signal. Seeing and haze are estimates. Your spot\'s location is rounded to about 1 km before it\'s sent.';
+    detail(H.find(x => x.t === SEL) || null);
+    verdict(H);
+    WX.H = H;
+  }
+  function detail(x) {
+    const e = $('#wxDet');
+    if (!x || !x.h) { e.innerHTML = '<span class="k">Tap any hour for the details.</span>'; return; }
+    const h = x.h, wd = { go: 'Go', maybe: 'Maybe', no: 'No' }[h.v];
+    const p = [];
+    p.push('<b>' + fT(x.t) + ', ' + wd + (h.why.length ? ' (' + h.why.join(', ') + ')' : '') + '.</b>');
+    p.push('Clouds ' + Math.round(h.cover * 100) + '%, low ' + h.lo + ', mid ' + h.mid + ', high ' + h.hi + '.');
+    p.push('Haze ' + LV[h.tr].toLowerCase() + (h.aod != null ? ' (aerosol ' + h.aod.toFixed(2) + ')' : '') + '.');
+    p.push('Seeing ' + LV[h.se].toLowerCase() + (h.jet != null ? ', estimated from the jet stream at ' + Math.round(h.jet) + ' mph' : '') + '.');
+    if (h.spread != null) p.push(h.dew === 3 ? 'Dew likely, the air is within ' + Math.round(h.spread) + '°F of its dew point.' : h.dew === 2 ? 'Dew possible, ' + Math.round(h.spread) + '°F above the dew point.' : 'Dew unlikely.');
+    if (h.ws != null) p.push('Wind ' + Math.round(h.ws) + ' mph' + (h.gu != null ? ', gusts ' + Math.round(h.gu) : '') + '.');
+    if (h.pp != null) p.push('Rain chance ' + h.pp + '%.');
+    if (h.tmp != null) p.push(Math.round(h.tmp) + '°F.');
+    p.push(x.moon.alt > 0 ? 'Moon up, ' + Math.round(x.moon.illum * 100) + '% lit.' : 'Moon down.');
+    e.innerHTML = p.join(' ');
+  }
+  function verdict(H) {
+    const vw = $('#vWord'), why = $('#vWhy');
+    if (!H) { vw.hidden = true; why.hidden = true; return; }
+    let dk = H.filter(x => x.h && x.sun <= -18); if (!dk.length) dk = H.filter(x => x.h && x.sun <= -12);
+    if (!dk.length) { vw.hidden = true; why.hidden = true; return; }
+    const go = dk.filter(x => x.h.v === 'go'), mb = dk.filter(x => x.h.v === 'maybe');
+    let best = [], cur = []; dk.forEach(x => { if (x.h.v === 'go') { cur.push(x); if (cur.length > best.length) best = cur.slice(); } else cur = []; });
+    const v = best.length >= 2 || go.length >= dk.length / 2 ? 'go' : go.length + mb.length >= 2 ? 'maybe' : 'no';
+    vw.hidden = false; vw.className = 'vword ' + v; vw.textContent = { go: 'GO', maybe: 'MAYBE', no: 'NO' }[v];
+    const reasons = {}; dk.forEach(x => x.h.why.forEach(r => reasons[r] = (reasons[r] || 0) + 1));
+    const top = Object.keys(reasons).sort((a, b) => reasons[b] - reasons[a])[0];
+    let t;
+    if (best.length >= 2) t = 'Clear from ' + fT(best[0].t) + ' to ' + fT(best[best.length - 1].t + 3600000) + (best.length < dk.length && top ? ', ' + top + ' the rest of the night' : '') + '.';
+    else if (v === 'maybe') t = 'Patchy. ' + (top ? top[0].toUpperCase() + top.slice(1) : 'Mixed conditions') + ' for part of the dark hours, so check the hours below.';
+    else t = (top ? top[0].toUpperCase() + top.slice(1) : 'Poor conditions') + ' most of the dark hours.';
+    why.hidden = false; why.textContent = t;
+  }
+  function flag(a, b) { /* plan blocks that land in forecast No hours */
+    const H = WX.H; if (!H) return [];
+    const bad = H.filter(x => x.h && x.h.v === 'no' && x.t + 3600000 > a && x.t < b);
+    return bad.length ? ['Forecast says ' + (bad[0].h.why[0] || 'poor conditions') + ' around ' + fT(bad[0].t) + '.'] : [];
+  }
+  function bind() {
+    $('#wxGrid').addEventListener('click', e => { const c = e.target.closest('[data-t]'); if (!c) return; const t = +c.dataset.t; SEL = SEL === t ? null : t; render(); });
+    $('#wxRef').onclick = () => { if (!S.spot) return; const k = keyOf(S.spot), d = get(k); if (d) { d.t = 0; put(k, d); } delete inflight[k + ':err']; render(); };
+    window.addEventListener('online', () => { if (S.spot) render(); });
+    prune(false);
+  }
+  return { render, bind, flag, H: null };
+})();
+/* ---------- the merged app: four tabs, backups, offline ---------- */
+function setTab(t) {
+  if (['plan', 'sky', 'trace', 'spot'].indexOf(t) < 0) t = 'plan';
+  const prev = S.tab; S.tab = t; store.set('tab', t);
+  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
+  if (prev === 'trace' && t !== 'trace') TRC.hide();
+  if (t === 'trace') TRC.show();
+  if (t === 'sky' && S.spot) renderSky();
+  if (t === 'spot' && $('#wiz').hidden) renderSpots();
+  window.scrollTo(0, 0);
+}
+function heroExtra() {
+  const s = S.spot, nt = getNight();
+  $('#vWhere').textContent = (S.date === nightDateIn(s.tz) ? 'Tonight' : fmtDate(S.date)) + ' at ' + s.name;
+  $('#vTz').textContent = 'Times ' + tzAbbr(nt.t0 + 6 * 3600000, s.tz);
+}
+/* one short line on the filter and the framing, for the plan list */
+function gearLine(tg) {
+  const a = advise(tg), f = C.frameFit(tg.maj, tg.min);
+  const fr = f.tier === 'unknown' ? 'size not listed' : f.tier === 'big' ? 'mosaic of about ' + f.tiles + ' panels' : f.tier === 'long' ? 'fits one frame lying level, or 2 panels' : f.tier === 'small' ? 'small in the frame' : 'fits one frame';
+  return 'LP filter ' + (a.lp ? 'on' : 'off') + ' · ' + fr;
+}
+
+/* ---------- backup and restore: every spot and trace in one file ---------- */
+const bkMsg = (m, bad) => { const e = $('#bkMsg'); e.textContent = m; e.classList.toggle('bad', !!bad); };
+const blobToUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+async function packSpot(s) {
+  const o = {};
+  for (const k of Object.keys(s)) {
+    const v = s[k]; if (k === 'mine') continue;
+    if (v instanceof Blob) o[k] = { $blob: await blobToUrl(v) };
+    else if (ArrayBuffer.isView(v)) o[k] = { $arr: v.constructor.name, d: Array.from(v) };
+    else o[k] = v;
+  }
+  return o;
+}
+async function unpackSpot(o) {
+  const s = {};
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (v && typeof v === 'object' && v.$blob) s[k] = await (await fetch(v.$blob)).blob();
+    else if (v && typeof v === 'object' && v.$arr && Array.isArray(v.d)) { const T = { Float32Array, Float64Array, Uint8Array, Int8Array, Int16Array, Uint16Array, Int32Array, Uint32Array }[v.$arr] || Float32Array; s[k] = T.from(v.d); }
+    else s[k] = v;
+  }
+  return s;
+}
+async function backupSave() {
+  bkMsg('Packing…');
+  let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
+  const file = { app: 'sky-planner', v: 1, made: new Date().toISOString(), spots: await Promise.all(mine.map(packSpot)), traces: TRC.data() };
+  const json = JSON.stringify(file), d = new Date(), fn = 'sky-planner-backup-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+  const nT = Object.keys((file.traces && file.traces.locs) || {}).filter(k => file.traces.locs[k].points && file.traces.locs[k].points.length).length;
+  const what = mine.length + (mine.length === 1 ? ' spot' : ' spots') + ' and ' + nT + (nT === 1 ? ' trace' : ' traces');
+  try { /* the share sheet works best on iPhone and iPad, including from the home screen */
+    const f = new File([json], fn, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sky Planner backup' }); bkMsg('Backed up ' + what + '. On your other device, open Spots and tap Restore a backup.'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') { bkMsg('Backup cancelled.'); return; } }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = fn;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    bkMsg('Saved ' + what + ' to your downloads as ' + fn + '.');
+  } catch (e) { bkMsg('This browser can\'t save files here.', true); }
+}
+async function backupLoad(f) {
+  bkMsg('Reading…');
+  let d; try { d = JSON.parse(await f.text()); } catch (e) { bkMsg('That file isn\'t a Sky Planner backup.', true); return; }
+  if (!d || d.app !== 'sky-planner' || !Array.isArray(d.spots)) { bkMsg('That file isn\'t a Sky Planner backup.', true); return; }
+  let have = []; try { have = await IDB.all(); } catch (e) {}
+  let added = 0, kept = 0;
+  for (const o of d.spots) {
+    if (!o || !o.id || !o.name || !Array.isArray(o.mask) && !(o.mask && o.mask.$arr)) continue;
+    const s = await unpackSpot(o); if (!s.mask || s.mask.length !== MN) continue;
+    const old = have.find(x => x.id === s.id);
+    if (old && (old.made || 0) >= (s.made || 0)) { kept++; continue; }
+    try { await IDB.put(s); delete GROUND[s.id]; added++; } catch (e) { bkMsg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + ').', true); return; }
+  }
+  const nt = d.traces ? TRC.merge(d.traces) : 0;
+  await refreshSpots(); if (!S.spot && SPOTS.length) useSpot(SPOTS[0].id); else renderSpots();
+  bkMsg('Restored ' + added + (added === 1 ? ' spot' : ' spots') + (kept ? ', kept ' + kept + ' you already had' : '') + (nt ? ', and ' + nt + (nt === 1 ? ' trace' : ' traces') : '') + '.');
+}
+function bindExtra() {
+  $('#goTrace').onclick = () => setTab('trace');
+  $('#bkSave').onclick = backupSave;
+  $('#bkLoad').onclick = () => $('#bkFile').click();
+  $('#bkFile').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) backupLoad(f); };
+  WX.bind();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(P + 'sw.js').catch(() => {});
 }
 boot();
 
