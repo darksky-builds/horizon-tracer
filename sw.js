@@ -1,7 +1,7 @@
 /* Sky Planner offline copy. Pages and data are fetched fresh when there's a signal and saved for when there isn't. */
-const V = 'sky-a581a16c4b', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
+const V = 'sky-d1983ae27f', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
 /* Learn and Night Reel are tabs of the same app. Their own owners can rename files, so read each page and save what it loads, without failing the rest. */
-const SUB = ['learn/', 'night/'];
+const SUB = ['learn/', 'night/', 'mysky/'];
 const subFiles = async c => {
   for (const p of SUB) {
     try {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; /* forecasts go straight to the network */
   const fixed = /\/vendor\/|\/icons\//.test(u.pathname);
   if (fixed) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); return n; }))); return; }
-  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match(u.pathname.indexOf('/planner/') >= 0 ? 'planner/' : u.pathname.indexOf('/learn/') >= 0 ? 'learn/' : u.pathname.indexOf('/night/') >= 0 ? 'night/' : './') : undefined));
+  const saved = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match(u.pathname.indexOf('/planner/') >= 0 ? 'planner/' : u.pathname.indexOf('/learn/') >= 0 ? 'learn/' : u.pathname.indexOf('/night/') >= 0 ? 'night/' : u.pathname.indexOf('/mysky/') >= 0 ? 'mysky/' : './') : undefined));
   const net = fetch(e.request).then(n => { if (n.ok) { const c = n.clone(); caches.open(V).then(x => x.put(e.request, c)); } return n; });
   const slow = new Promise(ok => setTimeout(ok, 4000)).then(saved).then(r => r || net); /* a weak signal in the field: after 4 s use the saved copy */
   e.respondWith(Promise.race([net, slow]).catch(() => saved().then(r => r || Response.error())));

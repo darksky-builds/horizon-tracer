@@ -581,9 +581,23 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .pflockbody{max-width:640px;margin:0 auto;padding-top:12px}
 .pflockbody img.big{display:block;width:100%;max-width:520px;aspect-ratio:1;object-fit:cover;border-radius:10px;margin:0 auto 12px}
 .pflockbody h2{margin:4px 0 0}
-.pflockpos{font-size:16px;background:var(--panel2);border-radius:8px;padding:10px 12px}
+.pflockpos{display:flex;flex-direction:column;gap:4px;font-size:16px;background:var(--panel2);border-radius:10px;padding:12px 14px;margin:10px 0}.pflockpos span{font-size:13px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}.pflockpos b{font-size:20px;line-height:1.35;font-weight:650}.pflockpos i{font-style:normal;line-height:1.45}.pflockpos small{color:var(--faint);font-size:13px}
 :root.red .pflockbody img.big{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.7)}
 .pfpic{flex-wrap:wrap}.pfpic figcaption{flex:1;min-width:140px}
+
+/* plain words target facts, readable at arm's length at night */
+.alead{font-size:18px;font-weight:600;line-height:1.45}
+.akind{color:var(--dim);line-height:1.5}
+.afacts2{display:flex;flex-direction:column;gap:12px;margin:14px 0}
+.afact{display:flex;flex-direction:column;gap:3px;border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.afact span{font-size:13px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.afact b{font-size:18px;line-height:1.35}
+.afact em{font-style:normal;color:var(--dim);font-size:15px}
+.afact i{font-style:normal;line-height:1.45}
+.asrc{margin:16px 0 6px;border-top:1px solid var(--line);padding-top:10px}
+.asrc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--dim)}
+.asrc ul{margin:6px 0 0;padding-left:18px;color:var(--faint);font-size:13.5px;line-height:1.5}.asrc li{margin:.35em 0}
+.pflockbody{font-size:17px}.pflockbody .alead{font-size:20px}.pflockbody .afact b{font-size:20px}.pflockbody .afx{font-size:17px}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -612,6 +626,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <button role="tab" id="tSpot" data-tab="spot" aria-controls="pSpot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19l5-6 3 3 4-6 4 5 4-3"/><path d="M2 21h20"/></svg>Spots</button>
   <button role="tab" id="tLearn" data-tab="learn" aria-controls="pLearn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Learn</button>
   <button role="tab" id="tNight" data-tab="night" aria-controls="pNight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>Night Reel</button>
+  <button role="tab" id="tMySky" data-tab="mysky" aria-controls="pMySky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-25 12 12)"/><circle cx="19" cy="6" r="1.2" fill="currentColor"/></svg>My Sky</button>
 </nav>
 </div>
 <main id="main">
@@ -800,6 +815,9 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 </section>
 <section id="pNight" role="tabpanel" aria-labelledby="tNight" class="embp" hidden>
   <iframe title="Night Reel" allow="fullscreen; web-share"></iframe>
+</section>
+<section id="pMySky" role="tabpanel" aria-labelledby="tMySky" class="embp" hidden>
+  <iframe title="My Sky" allow="fullscreen; web-share"></iframe>
 </section>
 
 <section id="pSpot" role="tabpanel" aria-labelledby="tSpot" hidden>
@@ -3173,16 +3191,78 @@ function loadAbout() {
   return ABOUT_P;
 }
 const capF = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+/* everyday comparisons so the big numbers mean something. All rounded, and said to be rough. */
+const SCALE = (() => {
+  const NOW = new Date().getFullYear();
+  /* how many years ago each thing happened, worded to follow "around when" or "before" */
+  const PAST = [[250, 'the United States was founded'], [534, 'Columbus reached the Americas'], [1030, 'Vikings reached North America'], [2000, 'the Roman Empire ruled'],
+    [4600, 'the Great Pyramid was built'], [5200, 'people first invented writing'], [11500, 'people first started farming'], [21000, 'the last ice age was at its coldest'],
+    [45000, 'people painted the oldest known cave art'], [300000, 'our own species first appeared'], [3.3e6, 'the first known stone tools were made'],
+    [66e6, 'the dinosaurs died out'], [230e6, 'the first dinosaurs appeared']];
+  const sig2 = n => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1)); return Math.round(n / p) * p; };
+  const big = n => n >= 1e9 ? +(n / 1e9).toPrecision(2) + ' billion' : n >= 1e6 ? +(n / 1e6).toPrecision(2) + ' million' : sig2(n).toLocaleString('en-US');
+  /* pulls the numbers out of text like "7,100 to 11,000 light years" or "about 2.5 million light years" */
+  function nums(s) {
+    const out = []; String(s).replace(/([\d][\d,]*(?:\.\d+)?)\s*(million|billion)?/g, (m, a, u) => { out.push(parseFloat(a.replace(/,/g, '')) * (u === 'billion' ? 1e9 : u === 'million' ? 1e6 : 1)); });
+    if (out.length === 2 && /^[\d,.]+ to /.test(String(s).replace(/^about /, '')) && !/million|billion/.test(String(s).split(' to ')[0])) { const u = /billion/.test(s) ? 1e9 : /million/.test(s) ? 1e6 : 1; if (u > 1 && out[0] < 1000) out[0] *= u; }
+    return out;
+  }
+  function past(n) {
+    let near = null, best = 9; for (const p of PAST) { const r = Math.abs(Math.log(n / p[0])); if (r < Math.log(1.15) && r < best) { best = r; near = p; } }
+    if (near) return 'around when ' + near[1];
+    let pick = null; for (const p of PAST) if (p[0] < n) pick = p;
+    if (!pick) return '';
+    if (n > 5e6 && n < 66e6) return 'after the dinosaurs died out, but long before any people existed';
+    return 'before ' + pick[1];
+  }
+  function far(d) {
+    if (/its stars|deep/.test(d)) return '';
+    const v = nums(d); if (!v.length) return '';
+    const n = v.length > 1 ? (v[0] + v[1]) / 2 : v[0];
+    const when = n < NOW - 100 ? 'around the year ' + Math.round((NOW - n) / 100) * 100 : (v.length > 1 ? 'roughly ' : 'about ') + big(n) + ' years ago';
+    const why = past(n);
+    return 'The light you see left it ' + when + (why ? ', ' + why : '') + '.';
+  }
+  function size(s) {
+    const n = nums(s)[0]; if (!n) return '';
+    if (n < 1.5) { const k = sig2(n / 0.00095); return 'About ' + k.toLocaleString('en-US') + ' times wider than our whole solar system out to Neptune.'; }
+    if (n < 20000) { const k = n / 4.24; return k < 0.75 ? 'About half the distance between the Sun and the nearest other star.' : k < 1.5 ? 'About as wide as the gap between the Sun and the nearest other star.' : 'Wide enough to line up about ' + sig2(k).toLocaleString('en-US') + ' gaps like the one between the Sun and the nearest other star.'; }
+    const k = n / 100000; return k < 0.8 ? 'About ' + (k < 0.15 ? 'a tenth' : k < 0.3 ? 'a fifth' : k < 0.4 ? 'a third' : k < 0.6 ? 'half' : 'three quarters') + ' as wide as our own Milky Way.' : k < 1.25 ? 'About as wide as our own Milky Way.' : 'About ' + (+k.toPrecision(2)) + ' times as wide as our own Milky Way.';
+  }
+  function age(a) {
+    const n = nums(a)[0]; if (!n) return '';
+    if (n >= 4.6e9) return 'Older than our Sun and Earth, which are about 4.6 billion years old.';
+    if (n >= 230e6) return 'Older than the dinosaurs.';
+    if (n >= 66e6) return 'It formed while dinosaurs walked the Earth.';
+    if (n >= 300000) return 'It formed after the dinosaurs died out, but long before people existed.';
+    return 'It formed after our own species first appeared.';
+  }
+  function heavy(m) {
+    const n = nums(m)[0]; if (!n) return '';
+    return 'Picture about ' + big(n) + ' Suns packed into one ball of stars.';
+  }
+  return { far, size, age, heavy };
+})();
 function aboutHtml(tg) {
   if (!ABOUT) return '<div class="about" id="aboutBox"><p class="muted">Loading the description.</p></div>';
-  const a = ABOUT[tg.id]; if (!a) return '';
+  const a = ABOUT[tg.id]; if (!a) return '<div class="about" id="aboutBox"><details class="asrc"><summary>Picture credit</summary><ul><li>' + esc(PIC_CREDIT) + '</li></ul></details></div>';
   const k = ABOUT._ && ABOUT._.kinds && ABOUT._.kinds[tg.kind];
-  const row = (h, v, sm) => '<dt>' + h + '</dt><dd>' + esc(v) + (sm ? '<small>' + esc(sm) + '</small>' : '') + '</dd>';
-  return '<div class="about" id="aboutBox"><h3>What it is</h3><p>' + esc(a.l) + '</p>' + (k ? '<p class="muted">' + esc(k) + '</p>' : '') +
-    '<dl class="afacts">' + row('How far', capF(a.d), 'Source, ' + a.ds) + (a.s ? row('How big', capF(a.s), 'Estimate from its size in our sky') : '') +
-    (a.a ? row('How old', capF(a.a), 'Source, Cantat-Gaudin and others 2020, from Gaia') : '') + (a.m ? row('How heavy', capF(a.m), 'Source, Baumgardt and Vasiliev 2021') : '') +
-    row('Who found it', a.f, a.i) + '</dl><h3>Cool facts</h3><ul class="afx">' + a.x.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-    (a.w ? '<p class="aflag">Heads up. ' + esc(a.w) + '</p>' : '') + '</div>';
+  const differ = / sources differ$/.test(a.d), dist = a.d.replace(/, sources differ$/, '');
+  const fact = (h, v, cmp, note) => '<div class="afact"><span>' + h + '</span><b>' + esc(v) + '</b>' + (note ? '<em>' + esc(note) + '</em>' : '') + (cmp ? '<i>' + esc(cmp) + '</i>' : '') + '</div>';
+  const src = ['How far comes from ' + a.ds + '.'];
+  if (a.s) src.push('How big is an estimate from how wide it looks in our sky and how far away it is.');
+  if (a.a) src.push('How old comes from Cantat-Gaudin and others 2020, from Gaia.');
+  if (a.m) src.push('How heavy comes from Baumgardt and Vasiliev 2021.');
+  if (a.i) src.push('Discovery. ' + a.i);
+  src.push('The comparisons are rounded, to give a sense of scale. The Milky Way is taken as about 100,000 light years wide and the nearest star as 4.2 light years away.');
+  if (ABOUT._ && ABOUT._.note) src.push(ABOUT._.note);
+  src.push(PIC_CREDIT);
+  return '<div class="about" id="aboutBox"><p class="alead">' + esc(a.l) + '</p>' + (k ? '<p class="akind">' + esc(k) + '</p>' : '') +
+    '<div class="afacts2">' + fact('How far', capF(dist), SCALE.far(a.d), differ ? 'Measurements differ, so this is a range.' : '') +
+    (a.s ? fact('How big', capF(a.s), SCALE.size(a.s)) : '') + (a.a ? fact('How old', capF(a.a), SCALE.age(a.a)) : '') + (a.m ? fact('How heavy', capF(a.m)) : '') +
+    fact('Who found it', a.f) + '</div><h3>Cool facts</h3><ul class="afx">' + a.x.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    (a.w ? '<p class="aflag">Heads up. ' + esc(a.w) + '</p>' : '') +
+    '<details class="asrc"><summary>Sources and picture credit</summary><ul>' + src.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details></div>';
 }
 function aboutFill(id) {
   loadAbout().then(j => {
@@ -3227,7 +3307,7 @@ function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
   closeSheets();
   const nm = esc(tName(r.tg));
-  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + aboutHtml(r.tg) + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
+  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + aboutHtml(r.tg) + detailHtml(r);
   $('#picBody').dataset.id = id; $('#pic').hidden = false; if (!ABOUT) aboutFill(id); drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
 /* full screen picture: pinch or double tap to zoom, drag to look around, and a switch to see it the way the Seestar frames it */
@@ -3433,16 +3513,16 @@ const WX = (() => {
 })();
 /* ---------- the merged app: four tabs, backups, offline ---------- */
 function setTab(t) {
-  if (['plan', 'sky', 'trace', 'spot', 'learn', 'night'].indexOf(t) < 0) t = 'plan';
+  if (['plan', 'sky', 'trace', 'spot', 'learn', 'night', 'mysky'].indexOf(t) < 0) t = 'plan';
   const prev = S.tab; S.tab = t; store.set('tab', t);
-  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot'], ['learn', 'tLearn', 'pLearn'], ['night', 'tNight', 'pNight']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
+  [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot'], ['learn', 'tLearn', 'pLearn'], ['night', 'tNight', 'pNight'], ['mysky', 'tMySky', 'pMySky']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
   if (prev === 'trace' && t !== 'trace') TRC.hide();
   if (t === 'trace') TRC.show();
   if (t === 'sky' && S.spot) renderSky();
   if (t === 'spot' && $('#wiz').hidden) renderSpots();
   window.scrollTo(0, 0);
-  document.documentElement.classList.toggle('emb', t === 'learn' || t === 'night');
-  if (t === 'learn' || t === 'night') EMB.show(t);
+  document.documentElement.classList.toggle('emb', t === 'learn' || t === 'night' || t === 'mysky');
+  if (t === 'learn' || t === 'night' || t === 'mysky') EMB.show(t);
 }
 function heroExtra() {
   const s = S.spot, nt = getNight();
@@ -3832,13 +3912,31 @@ const PF = (() => {
     if (!P.vid) { const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.muted = true; v.loop = true; v.src = AWAKE; v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(v); P.vid = v; }
     try { await P.vid.play(); } catch (e) {}
   }
+  const FULLDIR = { N: 'north', NNE: 'north', NE: 'northeast', ENE: 'east', E: 'east', ESE: 'east', SE: 'southeast', SSE: 'south', S: 'south', SSW: 'south', SW: 'southwest', WSW: 'west', W: 'west', WNW: 'west', NW: 'northwest', NNW: 'north' };
+  /* where it sits, in words first. The degrees stay as small print for anyone who wants them. */
+  function placeWords(t) {
+    const d = FULLDIR[dirName(t.az)] || dirName(t.az), h = t.alt;
+    if (h < 0) return 'Below the horizon right now, toward the ' + d + '.';
+    if (h < 10) return 'Just above the horizon, toward the ' + d + '.';
+    if (h < 30) return 'Low in the ' + d + ', about a quarter of the way up.';
+    if (h < 55) return 'In the ' + d + ', about halfway up the sky.';
+    if (h < 75) return 'High in the ' + d + ', most of the way up.';
+    return 'Nearly straight overhead, leaning a little to the ' + d + '.';
+  }
+  /* when to shoot, as one plain sentence */
+  function shootWords(r) {
+    if (!r.good.length) return whenText(r);
+    const g = r.good.filter(x => x[1] - x[0] >= 3), w = (g.length ? g : [r.good[0]]).map(x => span(x[0], x[1])).join(' and ');
+    return 'Shoot it ' + nightWord() + ' from ' + w + ', when the sky is dark and it is clear of your skyline. It is highest, so the sharpest, around ' + fT(tOfK(r.peakK)) + '.' + tooHighText(r);
+  }
   function lock(r, t) {
     r = r || (P.id && rowById(P.id)); if (!r) return;
     t = t || where(r.tg, Date.now());
     P.locked = true; const nm = esc(tName(r.tg)), tm = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     $('#pfLockBody').innerHTML = '<img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.hidden=true"><h2>' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p>' +
-      '<p class="pflockpos">At ' + tm + ' it was at ' + Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up. The sky turns about 15° an hour, so unlock to point again later.</p><p>' + whenText(r) + '</p>' +
-      aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') + '<p class="fine">' + PIC_CREDIT + '</p>';
+      '<div class="pflockpos"><span>Where it is</span><b>' + esc(placeWords(t)) + '</b><i>That was at ' + tm + '. The sky slowly turns, so it drifts through the night. If you come back later, unlock and point again.</i><small>Compass ' + Math.round(t.az) + '°, ' + Math.round(t.alt) + '° above the horizon</small></div>' +
+      '<div class="pflockpos"><span>When to shoot it</span><b>' + shootWords(r) + '</b></div>' +
+      aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"');
     if (!ABOUT) loadAbout().then(j => { const b = $('#pfAbout'); if (!b || !P.locked) return; b.outerHTML = j ? aboutHtml(r.tg).replace('id="aboutBox"', 'id="pfAbout"') : '<p class="muted">The description needs a signal the first time. After that it works offline.</p>'; });
     $('#pfLock').hidden = false; $('#pfLock').scrollTop = 0; $('#pfUnlock').focus({ preventScroll: true }); awake(true);
   }
@@ -4295,7 +4393,7 @@ const G360 = (() => {
    Each page keeps its own folder and owner. The app loads it once in a frame, keeps it alive
    across tab switches, and handles the shared parts here: red light, sizing, and the way back. */
 const EMB = (() => {
-  const PAGES = { learn: { path: 'learn/', panel: 'pLearn', red: 'learn1:red' }, night: { path: 'night/', panel: 'pNight', red: 'nreel:red' } };
+  const PAGES = { learn: { path: 'learn/', panel: 'pLearn', red: 'learn1:red' }, night: { path: 'night/', panel: 'pNight', red: 'nreel:red' }, mysky: { path: 'mysky/', panel: 'pMySky', red: 'mysky:red' } };
   const st = {};
   const fr = t => $('#' + PAGES[t].panel + ' iframe');
   const isRedNow = () => document.documentElement.classList.contains('red');
@@ -4339,7 +4437,7 @@ const EMB = (() => {
     if (!d.getElementById('inAppCss')) {
       const s = d.createElement('style'); s.id = 'inAppCss';
       /* the app already shows the title, the red light button and the way back */
-      s.textContent = t === 'night' ? '.in-app body>.bar{display:none!important}.in-app main{padding-top:12px}' : '.in-app #redBtn{display:none!important}';
+      s.textContent = t === 'night' || t === 'mysky' ? '.in-app body>.bar{display:none!important}.in-app main{padding-top:12px}' : '.in-app #redBtn{display:none!important}';
       d.head.appendChild(s);
     }
     d.addEventListener('click', e => {
