@@ -312,7 +312,7 @@
   /* ---------- the film's timeline ---------- */
   let TL = null;
   function buildTimeline() {
-    const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && isFinite(x.ph.t));
+    const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && typeof x.ph.t === 'number' && isFinite(x.ph.t));
     const k = P.pace, segs = [], intro = 6.5 * k, seg = 8 * k, outro = 6.5 * k;
     let t = intro;
     items.forEach(x => { segs.push({ a: t, b: t + seg, x }); t += seg; });
@@ -679,7 +679,7 @@
   /* ---------- picture list ---------- */
   function guess(ph) {
     if (!ph.tid) { const tg = findTarget(ph.nm.target) || findTarget(ph.nm.guess) || findTarget(parseName(ph.fname).guess); if (tg) { ph.tid = norm(tg.id); ph.tsrc = 'name'; } }
-    if (!isFinite(ph.t)) { const r = photoTime(ph); ph.t = r.t; ph.how = r.how; }
+    if (typeof ph.t !== 'number' || !isFinite(ph.t)) { const r = photoTime(ph); ph.t = r.t; ph.how = r.how; }
   }
   function fromPlan(ph) {
     if (ph.tid) return; const bl = planBlocks(); if (!bl.length) return;
