@@ -998,8 +998,9 @@
   let pending = [];
   function groupsOf(list) {
     const S = window.MySkySort, gs = [];
-    list.forEach(p => {
-      const g = S && p.sig ? gs.find(g => g.some(o => o.sig && S.alike(p.sig, o.sig) >= MAYBE + 0.08)) : null;
+    starGroups.forEach(g => { const m = g.filter(p => list.includes(p)); if (m.length) gs.push(m); });
+    list.filter(p => !gs.some(g => g.includes(p))).forEach(p => {
+      const g = S && p.sig ? gs.find(g => g.some(o => o.sig && S.alike(p.sig, o.sig) >= GROUP)) : null;
       if (g) g.push(p); else gs.push([p]);
     });
     return gs;
@@ -1128,44 +1129,57 @@
 
   /* many pictures at once. Order of clues: the file name, the words the Seestar app prints on the picture,
      then how much it looks like a picture already sorted. Anything still unclear is asked about, alike ones together. */
-  let MAYBE = 0.5;
+  const MAYBE = 0.8, GROUP = 0.9;
   async function addFiles(files) {
     files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|tiff?|heic|webp)$/i.test(f.name));
     if (!files.length) return;
-    const S = window.MySkySort;
+    const S = window.MySkySort, M3 = window.Model3D;
     const known = new Set(PICS.map(p => p.fname + '|' + p.size)), shas = new Set(PICS.map(p => p.sha).filter(Boolean)), had = new Set(Object.keys(MINE));
     let i = 0, skipped = 0, bad = 0; const added = [];
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    /* 1. read each picture once: its file name, an exact fingerprint for repeats, a look fingerprint and its brightest stars */
     for (const f of files) {
-      busy('Reading ' + (i + 1) + ' of ' + files.length, i / files.length); i++;
+      busy('Reading ' + (i + 1) + ' of ' + files.length, i / files.length * 0.5); i++;
       if (known.has(f.name + '|' + f.size)) { skipped++; continue; }
       const buf = await f.arrayBuffer().catch(() => null), h = buf && S ? await S.sha(buf) : null;
       if (h && shas.has(h)) { skipped++; continue; }
-      if (i > 1 && !parseName(f.name).guess) busy('Reading the printed words on ' + i + ' of ' + files.length, (i - 1) / files.length);
-      let p = null; try { p = await readFile(f, { buf, sha: h, read: true }); } catch (e) { p = null; }
+      let p = null; try { p = await readFile(f, { buf, sha: h }); } catch (e) { p = null; }
       if (!p) { bad++; continue; }
-      try { await DB.put(p); } catch (e) { busy(null); if (S) S.done(); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
+      try { await DB.put(p); } catch (e) { busy(null); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
       PICS.push(p); added.push(p); known.add(f.name + '|' + f.size); if (h) shas.add(h);
     }
-    if (S) S.done();
-    /* a picture whose stars line up with a sorted picture's stars shows the same patch of sky, so it takes that target.
-       Round after round, so a chain of edits all lands together. Only the closest looking few are checked, to keep it quick. */
-    const M3 = window.Model3D, todo = added.filter(p => !p.tid && p.pts && p.pts.length >= 10);
-    let moved = true, round = 0;
-    while (moved && todo.some(p => !p.tid) && M3 && S) {
-      moved = false; round++;
-      const left = todo.filter(p => !p.tid);
-      for (let j = 0; j < left.length; j++) {
-        const p = left[j]; busy('Comparing stars, ' + (j + 1) + ' of ' + left.length, j / left.length);
-        await new Promise(r => setTimeout(r, 0));
-        const near = PICS.filter(o => o.tid && o.pts && o !== p).map(o => [o, S.alike(p.sig, o.sig)]).sort((a, b) => b[1] - a[1]);
-        const seenT = new Set(), cand = [];
-        for (const [o] of near) { if (cand.length >= 6) break; if (seenT.has(o.tid) && cand.length >= 3) continue; seenT.add(o.tid); cand.push(o); }
-        for (const o of cand) {
-          const r = M3.sameStars(p.pts, o.pts);
-          if (r) { p.tid = o.tid; p.by = 'look'; p.like = o.id; p.nStars = r.n; await DB.put(p); moved = true; break; }
-        }
+    /* 2. group by stars. A picture whose stars line up with another's shows the same patch of sky,
+          whatever the turn, flip, crop or edit. Each picture is checked against the closest looking few groups. */
+    const groupsT = {}, loose = [];
+    PICS.forEach(p => { if (p.tid && !added.includes(p)) { const g = groupsT[p.tid] = groupsT[p.tid] || { tid: p.tid, m: [], reps: [] }; if (p.pts && g.reps.length < 2) g.reps.push(p); } });
+    added.filter(p => p.tid).forEach(p => { const g = groupsT[p.tid] = groupsT[p.tid] || { tid: p.tid, m: [], reps: [] }; g.m.push(p); if (p.pts && g.reps.length < 3) g.reps.push(p); });
+    const all = () => Object.values(groupsT).concat(loose);
+    const unk = added.filter(p => !p.tid);
+    for (let j = 0; j < unk.length; j++) {
+      const p = unk[j]; busy('Matching stars, ' + (j + 1) + ' of ' + unk.length, 0.5 + j / unk.length * 0.2); await tick();
+      let home = null;
+      if (M3 && S && p.pts && p.pts.length >= 10) {
+        const cand = all().filter(g => g.reps.length).map(g => [g, Math.max(...g.reps.map(o => S.alike(p.sig, o.sig)))]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        for (const [g] of cand) { const o = g.reps.find(o => M3.sameStars(p.pts, o.pts)); if (o) { home = g; p.like = o.id; break; } }
+      }
+      if (home) { home.m.push(p); if (home.reps.length < 3) home.reps.push(p); }
+      else loose.push({ tid: null, m: [p], reps: p.pts && p.pts.length >= 10 ? [p] : [] });
+    }
+    Object.values(groupsT).forEach(g => g.m.forEach(p => { if (!p.tid) { p.tid = g.tid; p.by = 'look'; } }));
+    /* 3. groups nobody has named yet: read the words the Seestar app prints, on one picture after another, until one says */
+    const nameless = loose.filter(g => !g.tid);
+    let k = 0;
+    for (const g of nameless) {
+      k++;
+      for (const p of g.m.slice(0, 3)) {
+        busy('Reading the printed words, group ' + k + ' of ' + nameless.length, 0.7 + k / nameless.length * 0.3); await tick();
+        const hit = await readWords(p);
+        if (hit.length === 1) { g.tid = hit[0].id; g.m.forEach(o => { o.tid = g.tid; o.by = o === p ? 'mark' : 'look'; if (o !== p) o.like = p.id; }); break; }
+        if (hit.length > 1) p.guess = hit.map(x => x.id).join(' or ');
       }
     }
+    if (S) S.done();
+    for (const p of added) await DB.put(p);
     busy(null);
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
     await sync(true);
@@ -1177,10 +1191,21 @@
     if (bad) msg += '. ' + bad + ' could not be read';
     toast(msg, 4000);
     pending = added.filter(p => !p.tid);
+    starGroups = loose.filter(g => !g.tid).map(g => g.m);
     lastSort = { n: added.length, name: cnt('name'), mark: cnt('mark'), look: added.filter(p => p.by === 'look'), skipped };
     if (pending.length || lastSort.look.length) openMatch();
     else if (newT.length) { const t = BY[norm(newT[newT.length - 1])]; if (t.pos && R) { peek(t); viewTarget(t); } else if (t.pos) openTarget(t.id); }
   }
+  /* the words printed on a saved picture, read on this device */
+  async function readWords(p) {
+    const S = window.MySkySort; if (!S) return [];
+    const u = urlOf(p, 'full'), img = await loadImg(u); if (!img) return [];
+    let txt = ''; try { txt = await S.readMark(img, img.naturalWidth, img.naturalHeight) || ''; } catch (e) { txt = ''; }
+    const hit = S.targetsIn(txt, findTarget, CAT);
+    if (!p.taken) { const d = S.dateIn(txt); if (d) { p.taken = d; p.how = 'mark'; } }
+    return hit;
+  }
+  let starGroups = [];
   let lastSort = null;
 
   /* backup: one file with your pictures and badges, to move to another device or keep safe */
@@ -1260,7 +1285,7 @@
       else if (act === 'lite') { LITE = !LITE; store.set('lite', LITE); toast('Reloading with the new setting'); setTimeout(() => location.reload(), 700); }
       else if (act === 'erase') { if (!(await ask('Erase My Sky?', 'This deletes every picture and badge in My Sky on this device. Save a backup first if you might want them back.', 'Erase'))) return; await DB.clear(); PICS.forEach(dropUrls); PICS = []; ['badges', 'rank', 'seen', 'path'].forEach(k => localStorage.removeItem('mysky:' + k)); sel.path = null; await sync(false); closeSheet(); zoomTo('galaxy'); toast('My Sky is empty'); }
       else if (act === 'skipmatch') { const left = pending.length; pending = []; lastSort = null; closeSheet(); if (!left) return; toast('They stay saved. Match them any time from More.', 4000); }
-      else if (act === 'match') { pending = PICS.filter(x => !x.tid); openMatch(); }
+      else if (act === 'match') { pending = PICS.filter(x => !x.tid); starGroups = []; openMatch(); }
     });
     const rb = $('redBtn');
     const paintRed = () => { rb.setAttribute('aria-pressed', String(isRed())); dirty = true; if (R) Object.keys(MINE).forEach(id => { const t = BY[norm(id)]; if (t.pos) placeTarget(t, MINE[id]); }); };

@@ -108,7 +108,7 @@
     const sig = Math.max(0.6, median(smp) * 1.4826);
     const thr = sig * (opt.sigma || 6), out = [], E = 6;
     /* leave out the corner where the Seestar writes its label */
-    const skip = (x, y) => y > h * 0.9 && (x > w * 0.6 || x < w * 0.25);
+    const skip = opt.bottom ? (x, y) => y > h * (1 - opt.bottom) : (x, y) => y > h * 0.9 && (x > w * 0.6 || x < w * 0.25);
     for (let y = E; y < h - E; y++) for (let x = E; x < w - E; x++) {
       const v = R[y * w + x]; if (v < thr || skip(x, y)) continue;
       let peak = true;
@@ -265,14 +265,15 @@
 
   /* the brightest stars of a picture, as points on a 1000 wide scale, small enough to keep with the picture */
   function points(src, max) {
-    const d = detect(src, { maxDim: 1000, max: max || 40 }), k = 1000 / Math.max(d.w, d.h);
+    const d = detect(src, { maxDim: 1000, max: max || 40, bottom: 0.12 }), k = 1000 / Math.max(d.w, d.h);
     return d.stars.map(s => [Math.round(s.x * k * 10) / 10, Math.round(s.y * k * 10) / 10]);
   }
   /* do two pictures show the same stars, in any turn, flip, crop or edit. Same shot or same field, true or false */
   function sameStars(a, b) {
     if (!a || !b || a.length < 10 || b.length < 10) return null;
-    const f = fit(a, b, 0.35, 2.9, 3, { cfg: [[20, 26], [30, 40]], tries: 2500 });
-    return f.ok ? { n: f.n } : false;
+    const o = { cfg: [[20, 26], [30, 40]], tries: 2500 };
+    let f = fit(a, b, 0.35, 2.9, 3, o); if (f.ok) return { n: f.n };
+    f = fit(b, a, 0.35, 2.9, 3, o); return f.ok ? { n: f.n } : false;
   }
 
   function inv(A) {
