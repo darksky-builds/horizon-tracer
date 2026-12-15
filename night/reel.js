@@ -463,7 +463,7 @@
       /* where tonight's targets sit in your sky, then a push toward the first one and into the light */
       segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(t, (2.2 + i * 0.2) * k, TL.intro - 0.9 * k, 0.5 * k, 0.5 * k), tg: sg.x.tg, big: false, small: true }));
       const push = ease(clamp((t - (TL.intro - 1.3 * k)) / (1.3 * k), 0, 1));
-      if (push > 0) { const pp = shot.pos.clone().lerp(HEAD.clone().add(d.clone().multiplyScalar(0.7)), 0.9 * push); shot = { pos: pp, q: shot.q.clone().slerp(lookQ(pp, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
+      if (push > 0) { const pp = shot.pos.clone().lerp(HEAD.clone().add(new T3.Vector3(0, 0.55, 0)).add(d.clone().multiplyScalar(0.7)), 0.9 * push); shot = { pos: pp, q: shot.q.clone().slerp(lookQ(pp, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
       st.flash = ease(clamp((t - (TL.intro - 0.8 * k)) / (0.8 * k), 0, 1));
     } else if (t < TL.dur - TL.outro) {
       let si = 0; while (si < segs.length - 1 && t >= segs[si].b) si++;
