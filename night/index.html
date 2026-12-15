@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Night Reel · Sky Planner</title>
+<title>Night Video · Sky Planner</title>
 <meta name="theme-color" content="#08090b">
 <link rel="apple-touch-icon" sizes="180x180" href="../icons/planner-180.png">
 <script>try{var r=localStorage.getItem('nreel:red');if(r==null)r=localStorage.getItem('smp3:red');if(JSON.parse(r))document.documentElement.classList.add('red')}catch(e){}</script>
@@ -152,7 +152,6 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
   <section id="s2" hidden>
     <div class="screen" id="screen"><canvas class="out" id="out"></canvas><button class="playov" id="play" aria-label="Watch a preview"><span>&#9654;</span></button><div class="ov" id="ov" hidden>Loading the sky</div></div>
     <p class="fine center" id="how"></p>
-    <div class="seg shape" role="group" aria-label="Shape"><button id="fmtV" aria-pressed="true">iPhone, for TikTok</button><button id="fmtH" aria-pressed="false">Wide, for YouTube</button></div>
     <label class="check"><input type="checkbox" id="musicOn" checked> Space music</label>
     <button class="big" id="make" disabled>Make my video</button>
 
@@ -197,7 +196,7 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
 </section>
 <script src="../vendor/three.min.js"></script>
 <script src="vendor/mp4-muxer.js"></script>
-<script src="sky.js?v=17"></script>
-<script src="reel.js?v=17"></script>
+<script src="sky.js?v=18"></script>
+<script src="reel.js?v=18"></script>
 </body>
 </html>

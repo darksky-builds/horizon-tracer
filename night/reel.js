@@ -1,4 +1,4 @@
-/* Night Reel. Builds a short 3D film of one night from the pictures you add.
+/* Night video. Builds a short 3D film of one night from the pictures you add.
    Everything runs on the device. Pictures are read with a file picker and never leave it. */
 (function () {
   'use strict';
@@ -54,7 +54,7 @@
   /* ---------- data ---------- */
   let PADSET = () => {};
   let CAT = [], BYKEY = {}, STARS = null, SPOTS = [], ABOUT = {};
-  const P = { spot: null, date: '', photos: [], fmt: store.get('fmt', 'v'), pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), music: store.get('music', true), title: '', dateTouched: false };
+  const P = { spot: null, date: '', photos: [], fmt: 'v', pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), music: store.get('music', true), title: '', dateTouched: false };
 
   async function getJ(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
   function idbSpots() {
@@ -930,9 +930,9 @@
     }
     $('busy').hidden = true;
     if (blob) {
-      lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-reel-${P.date}.${ext}`;
+      lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-${P.date}.${ext}`;
       showVideo(blob);
-      const shape = W < H ? `${W} by ${H}, the tall shape for TikTok, Reels and Shorts` : `${W} by ${H}, the wide shape for YouTube`;
+      const shape = `${W} by ${H}, iPhone size`;
       $('doneMsg').textContent = `${shape}${P.music && !withMusic ? '. This browser couldn\'t add the music, so it is silent' : ''}. Save puts it in your Photos or Files.`;
     } else { go(2); }
     poster();
@@ -1123,7 +1123,7 @@
     $('date').onchange = e => { if (!e.target.value) return; P.date = e.target.value; P.dateTouched = true; $('planNote').hidden = true; planNote(); P.photos.forEach(fromPlan); changed(); };
     $('title').oninput = e => { P.title = e.target.value.trim(); clearTimeout(bindUi.tt); bindUi.tt = setTimeout(poster, 250); };
     const seg = (a, b, key, va, vb) => { const set = v => { P[key] = v; store.set(key, v); $(a).setAttribute('aria-pressed', v === va); $(b).setAttribute('aria-pressed', v === vb); poster(); }; $(a).onclick = () => set(va); $(b).onclick = () => set(vb); $(a).setAttribute('aria-pressed', P[key] === va); $(b).setAttribute('aria-pressed', P[key] === vb); };
-    seg('fmtV', 'fmtH', 'fmt', 'v', 'h'); seg('paceN', 'paceS', 'pace', 1, 1.3);
+    seg('paceN', 'paceS', 'pace', 1, 1.3);
     const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
     $('vidPlay').onclick = () => { go(2); play(); };
     const mu = $('musicOn'); if (mu) { mu.checked = !!P.music; mu.onchange = () => { P.music = mu.checked; store.set('music', P.music); }; }
