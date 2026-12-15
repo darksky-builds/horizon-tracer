@@ -784,6 +784,7 @@
     fillSpots();
     try { buildScene(); } catch (e) { $('ov').textContent = 'This device couldn\'t start the 3D view.'; return; }
     buildSkyline(P.spot); planNote(); changed();
+    if (/#test/.test(location.hash)) window.__nreel = { P, TL: () => (buildTimeline(), TL), show: t => renderFrame(t, out), stateAt, pickCodec };
     if (window.NREEL_TEST) window.NREEL_TEST({ P, R, TL: () => TL, renderFrame, addFiles, make, pickCodec, stateAt, buildTimeline, BYKEY, changed });
   }
   boot();
