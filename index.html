@@ -2991,7 +2991,7 @@ const TRC = (() => {
     try { await v.play(); } catch (e) {} /* muted inline video can play without a tap, a tap on the view retries */
     const ok = await new Promise(res => { if (v.videoWidth) return res(true); const t0 = Date.now(), iv = setInterval(() => { if (v.videoWidth || Date.now() - t0 > 4000) { clearInterval(iv); res(!!v.videoWidth); } }, 150); });
     if (!ok) { S.cam = 'err'; const m = 'The camera opened but no picture came through. Tap Try the camera again, or close and reopen the app.'; msg.textContent = m; camSay(m); cover(); return false; }
-    S.cam = 'on'; msg.textContent = 'Camera on.'; camSay(''); cover(); return true;
+    S.cam = 'on'; msg.textContent = ''; camSay(''); cover(); return true;
   }
   function stopCam() { const v = $('#hVid'), st = v.srcObject; if (st) st.getTracks().forEach(t => t.stop()); v.srcObject = null; if (S.cam === 'on') S.cam = 'off'; }
   /* the cover over the view: camera button first, then the compass button */
@@ -3316,7 +3316,6 @@ const TRC = (() => {
     if (!window.isSecureContext) $('#hStartMsg').textContent = 'The app has to be opened from its https address for the camera and compass to work.';
     if (!Object.values(D.locs).some(l => l.points.length)) $('#hHow').open = true;
     S.cam = 'off'; cover();
-    if (store.get('trHeightIn', null) == null) $('#hSetup').open = true;
   }
   return { bind, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
     if (!d || !d.locs) return 0; let n = 0;
