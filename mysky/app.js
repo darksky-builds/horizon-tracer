@@ -983,6 +983,42 @@
     $('stage').appendChild(d);
   }
 
+  /* ---------- test hook, only with #test in the address: made-up pictures, nothing private ---------- */
+  const errs = [];
+  if (TEST) { addEventListener('error', e => errs.push(String(e.message))); addEventListener('unhandledrejection', e => errs.push(String(e.reason && e.reason.message || e.reason))); }
+  async function fakeFiles(n) {
+    const ids = ['M 42', 'M 31', 'M 13', 'NGC 6992', 'M 1', 'M 57', 'M 45', 'M 101', 'NGC 7000', 'M 51', 'M 81', 'M 65', 'M 66', 'NGC 3628', 'M 27', 'M 33', 'M 92', 'M 8'];
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const g = c.getContext('2d');
+      g.fillStyle = '#05060a'; g.fillRect(0, 0, 1920, 1080);
+      for (let k = 0; k < 400; k++) { g.fillStyle = 'rgba(255,255,255,' + Math.random() + ')'; g.fillRect(Math.random() * 1920, Math.random() * 1080, 2, 2); }
+      const gr = g.createRadialGradient(960, 540, 0, 960, 540, 380), h = (i * 47) % 360;
+      gr.addColorStop(0, 'hsla(' + h + ',80%,75%,1)'); gr.addColorStop(0.4, 'hsla(' + (h + 40) + ',70%,45%,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080);
+      g.fillStyle = '#fff'; g.font = '700 90px sans-serif'; g.fillText('TEST ' + (i + 1), 70, 140);
+      const b = await canvasBlob(c, 0.85), day = 10 + (i % 4), hr = 20 + (i % 7);
+      const stamp = '202612' + day + '-' + String(hr % 24).padStart(2, '0') + '1500';
+      out.push(new File([b], 'Stacked_' + (60 + i * 37) + '_' + ids[i % ids.length] + '_10.0s_IRCUT_' + stamp + '.jpg', { type: 'image/jpeg' }));
+    }
+    return out;
+  }
+  function testPanel() {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:8px;top:110px;z-index:99;display:flex;flex-direction:column;gap:6px;font:12px system-ui;max-width:60vw';
+    const gl = (() => { try { const c = document.createElement('canvas'); return c.getContext('webgl2') ? 'webgl2' : c.getContext('webgl') ? 'webgl1' : 'none'; } catch (e) { return 'err'; } })();
+    d.innerHTML = '<button type="button" data-t="add">Add 14 test pictures</button><button type="button" data-t="one">Add 1 unknown picture</button><button type="button" data-t="far">Show far stats</button><div id="tinfo" style="background:#000c;color:#9f9;padding:4px;white-space:pre-wrap"></div>';
+    const info = () => { $('tinfo').textContent = 'gl ' + gl + ', lite ' + LITE + ', pics ' + PICS.length + ', targets ' + Object.keys(MINE).length + ', r ' + Math.round(cam.r) + (errs.length ? '\nerrors ' + errs.join(' | ') : ''); };
+    d.addEventListener('click', async e => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      if (b.dataset.t === 'add') await addFiles(await fakeFiles(14));
+      if (b.dataset.t === 'one') { const c = document.createElement('canvas'); c.width = 1600; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 1600, 1600); await addFiles([new File([await canvasBlob(c, 0.8)], 'IMG_test_unknown.jpg', { type: 'image/jpeg' })]); }
+      if (b.dataset.t === 'far') { const s = sums(); errs.push('far ' + (s.farT && s.farT.id) + ' near ' + s.near); }
+      info();
+    });
+    $('stage').appendChild(d); info(); setInterval(info, 1500);
+  }
+
   /* ---------- start ---------- */
   async function start() {
     bindUi();
@@ -997,6 +1033,7 @@
       else { cam.F.set(SUN_GC * 0.55, 0, 0); cam.r = 5e6; flyTo(new T.Vector3(SUN_GC * 0.55, 0, 0), 150000, 0.9, 1.0, 2600); }
       requestAnimationFrame(frame);
     }
+    if (TEST) testPanel();
     if (TEST) window.__mysky = { cam, R: () => R, MINE: () => MINE, CAT: () => CAT, BY: () => BY, sums, pathState, PATHS, addFiles, zoomTo, viewTarget, openTarget, openPaths, openBadges, parseDist, DB, sync, PICS: () => PICS };
   }
   start();
