@@ -738,9 +738,9 @@
     if (st.flash > 0.003) {
       /* the light between targets: a soft glow that opens from the middle, never a hard white flash */
       const f = st.flash, R0 = Math.hypot(W, H) * (0.25 + 0.6 * f), g2 = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R0);
-      g2.addColorStop(0, `rgba(255,246,232,${(0.95 * f).toFixed(3)})`); g2.addColorStop(0.45, `rgba(214,226,255,${(0.6 * f).toFixed(3)})`); g2.addColorStop(1, 'rgba(160,185,255,0)');
+      g2.addColorStop(0, `rgba(255,246,232,${(0.8 * f).toFixed(3)})`); g2.addColorStop(0.45, `rgba(214,226,255,${(0.45 * f).toFixed(3)})`); g2.addColorStop(1, 'rgba(160,185,255,0)');
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(236,240,250,${(0.62 * f * f).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(236,240,250,${(0.4 * f * f).toFixed(3)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
     }
     if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
   }

@@ -260,7 +260,8 @@
   function spaceAt(u, dtu, j0) { return { t: travel(u), t0: travel(u - dtu), a: 1 - smooth(j0 - 0.8, j0 + 0.1, u) }; }
   /* while the target is far off it glows as a soft round shape rather than a hard edged picture */
   function orb(ctx, W, H, cx, cy, w, h, m) {
-    m = Math.pow(Math.min(1, m * 4), 0.7); if (m <= 0.002) return;
+    /* stay soft until the picture covers the whole screen, so its straight edges never show */
+    m = Math.max(Math.pow(Math.min(1, m * 4), 0.7), 0.6 * clamp(1 - Math.min(w / W, h / H), 0, 1)); if (m <= 0.002) return;
     const lo = Math.min(w, h), hi = Math.hypot(w, h) * 0.5, r0 = lerp(hi * 1.2, lo * 0.12, m), r1 = lerp(hi * 1.6, lo * 0.5, m);
     const g = ctx.createRadialGradient(cx, cy, Math.max(1, r0), cx, cy, Math.max(2, r1));
     g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
