@@ -723,9 +723,16 @@
     const cv = $('shCv'), c = cv.getContext('2d'), k = Math.max(cv.width / ph.w, cv.height / ph.h); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(ph.cv, (cv.width - ph.w * k) / 2, (cv.height - ph.h * k) / 2, ph.w * k, ph.h * k);
     $('shWhen').textContent = `Taken at ${fmtTime(ph.t, P.spot.tz)}`;
     $('shQ').value = ''; fillPick();
-    $('sheet').hidden = false; document.body.style.overflow = 'hidden'; $('shList').scrollTop = 0;
+    /* the picker is part of the page, not a layer on top of it. iPad Safari can refuse the keyboard
+       for a text box inside a fixed layer in an embedded page, so nothing here is fixed or locked. */
+    SH.back = ['s1', 's2', 's3'].find(id => !$(id).hidden) || 's2'; SH.y = window.scrollY;
+    $(SH.back).hidden = true; $('sheet').hidden = false; window.scrollTo(0, 0);
   }
-  function closePick() { $('sheet').hidden = true; document.body.style.overflow = ''; SH = null; }
+  function closePick() {
+    $('sheet').hidden = true;
+    if (SH) { $(SH.back).hidden = false; const y = SH.y; requestAnimationFrame(() => window.scrollTo(0, y)); }
+    SH = null;
+  }
   function pickRow(tg) {
     const a = SH.alt(tg), b = document.createElement('button'); b.type = 'button'; b.className = 'tg';
     const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = picUrl(tg, 56); im.onerror = () => { im.style.visibility = 'hidden'; };
@@ -802,6 +809,10 @@
     $('files').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
     $('files2').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
     $('shX').onclick = closePick; $('shQ').oninput = () => { if (SH) fillPick(); };
+    /* focus the box inside the tap itself, so the keyboard is allowed to open. No preventDefault, the tap stays a normal tap. */
+    const sq = $('shQ'), wantKb = () => { if (document.activeElement !== sq) sq.focus(); };
+    sq.addEventListener('touchend', wantKb); sq.parentNode.addEventListener('click', e => { if (e.target !== sq) wantKb(); });
+    sq.addEventListener('keydown', e => { if (e.key === 'Enter') sq.blur(); });
     $('sheet').addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
     $('restart').onclick = () => { if (playing) play(); P.photos = []; P.dateTouched = false; go(1); changed(); };
     $('edit').onclick = () => { go(2); poster(); };
