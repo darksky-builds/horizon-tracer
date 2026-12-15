@@ -41,7 +41,7 @@ function typeFix(win) {
   const P = win.HTMLElement.prototype, nativeFocus = P.focus;
   P.focus = function () {
     if (isText(this) && !own(this) && d.activeElement !== this) {
-      const ev = win.event;
+      let ev = win.event; if (!ev || !TAP.test(ev.type)) { try { ev = T.event || ev; } catch (e) {} }
       if (!ev || !TAP.test(ev.type)) { /* show where to tap instead */
         const el = this; el.classList.add('tfnudge'); setTimeout(() => el.classList.remove('tfnudge'), 1600);
         try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
