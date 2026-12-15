@@ -739,7 +739,7 @@
   function bindInput() {
     const el = R.renderer.domElement;
     el.addEventListener('pointerdown', e => {
-      el.setPointerCapture && el.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
       drag.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.on = true; cam.idle = performance.now(); cam.fly = null; cam.vy = cam.vp = 0; cam.rT = cam.r; hideTip();
       if (drag.pts.size === 1) { drag.sx = e.clientX; drag.sy = e.clientY; drag.t0 = performance.now(); drag.moved = false; drag.hist = []; }
       if (drag.pts.size === 2) { const m = midOf(); drag.pinch = m.d; drag.mid = m; drag.moved = true; }
