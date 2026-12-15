@@ -203,7 +203,7 @@
     const lp = [];
     STARS.lines.forEach(l => { for (let i = 0; i + 3 < l.length; i += 2) { const a = S.vec(l[i], l[i + 1]), b = S.vec(l[i + 2], l[i + 3]); lp.push(a[0] * RS * 0.995, a[1] * RS * 0.995, a[2] * RS * 0.995, b[0] * RS * 0.995, b[1] * RS * 0.995, b[2] * RS * 0.995); } });
     const lg = new T3.BufferGeometry(); lg.setAttribute('position', new T3.BufferAttribute(new Float32Array(lp), 3));
-    const lineMat = new T3.LineBasicMaterial({ color: 0x7d93bd, transparent: true, opacity: 0.16, depthWrite: false });
+    const lineMat = new T3.LineBasicMaterial({ color: 0x7d93bd, transparent: true, opacity: 0.12, depthWrite: false });
     const lines = new T3.LineSegments(lg, lineMat); lines.frustumCulled = false; sky.add(lines);
     /* moon, lit from the sun's direction */
     const moonMat = new T3.ShaderMaterial({
@@ -333,7 +333,7 @@
     /* low angle behind the figure, looking up past him toward the target */
     const dh = horizDir(d), right = dh.clone().cross(UP).normalize(), alt = Math.asin(clamp(d.y, -1, 1)) * R2D;
     const port = asp < 1, vf = port ? 76 : 58, back = port ? 2.3 : 2.0;
-    const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? 0.35 : 0.9)).add(new T3.Vector3(0, 0.35, 0));
+    const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? -0.55 : -1.0)).add(new T3.Vector3(0, 0.45, 0));
     let aim = Math.max(16, alt - (vf / 2 - 13)); aim = Math.min(aim, port ? 52 : 60);
     const az = Math.atan2(dh.x, -dh.z), look = new T3.Vector3(Math.cos(aim * D2R) * Math.sin(az), Math.sin(aim * D2R), -Math.cos(aim * D2R) * Math.cos(az));
     return { pos, q: lookQ(pos, look, UP), fov: vf };
@@ -352,7 +352,7 @@
 
   /* state of the film at time t in seconds */
   function stateAt(t, asp) {
-    const st = { t, black: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.16, zoom: 1, arm: 0 };
+    const st = { t, black: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.12, zoom: 1, arm: 0 };
     const segs = TL.segs, k = TL.k;
     let ms, shot, aim;
     if (!segs.length) {
@@ -367,7 +367,7 @@
       const s0 = { pos: startPos, q: lookQ(startPos, new T3.Vector3(0, 0.6, 0).sub(startPos).normalize().add(new T3.Vector3(0, 0.55, 0)).normalize(), UP), fov: end.fov * 1.12 };
       shot = blend(s0, end, ease(u)); aim = { alt: lerp(20, altAzOf(d).alt, ease(u)), az: altAzOf(d).az };
       st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 0.7 * k, 0.8 * k, 0.8 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
-      st.lines = 0.16 * clamp(u * 2, 0, 1);
+      st.lines = 0.12 * clamp(u * 2, 0, 1);
     } else if (t < TL.dur - TL.outro) {
       const si = Math.min(segs.length - 1, Math.floor((t - TL.intro) / TL.seg)), sg = segs[si], x = sg.x, u = (t - sg.a) / k;
       const prev = si > 0 ? segs[si - 1].x : null, tPh = x.ph.t;
@@ -389,7 +389,7 @@
         if (u > 4.3) shot.fov *= 1 - 0.035 * clamp((u - 4.3) / 3.1, 0, 1);
         if (u > 7.4) { const o = ease((u - 7.4) / 0.6); shot.fov = Math.exp(lerp(Math.log(shot.fov), Math.log(shot.fov * 3.2), o)); }
         st.photoA[x.i] = win(u, 3.5, 7.75, 0.9, 0.35);
-        st.lines = 0.16 * (1 - clamp((u - 1.8) / 1.2, 0, 1)) + 0.16 * clamp((u - 7.4) / 0.6, 0, 1) * 0.5;
+        st.lines = 0.12 * (1 - clamp((u - 1.8) / 1.2, 0, 1)) + 0.06 * clamp((u - 7.4) / 0.6, 0, 1);
         st.card = { x, a: win(u, 4.4, 7.45, 0.45, 0.35), u };
         st.marks.push({ d, a: win(u, 1.8, 3.0, 0.05, 0.5), tg: x.tg, big: false });
       }
@@ -424,6 +424,7 @@
     const point = new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, -1, 0), dl);
     me.arms[1].quaternion.copy(rest).slerp(point, ease(st.arm));
     me.arms[0].quaternion.copy(restL);
+    R.scope.root.position.set(0.85, 0, -0.2).applyAxisAngle(UP, -faceAz * D2R);
     R.scope.az.rotation.y = -aim.az * D2R;
     R.scope.alt.rotation.x = clamp(aim.alt, 0, 88) * D2R;
     const hw = new T3.Vector3(); me.lampBox.getWorldPosition(hw); R.lamp.position.copy(hw);
