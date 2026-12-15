@@ -476,6 +476,15 @@ button.big{min-height:52px;font-size:18px}
 :root.nvlock .toast{bottom:calc(var(--tabH) + 68px + env(safe-area-inset-bottom))}
 :root.nvlock body{padding-bottom:calc(var(--tabH) + 60px + env(safe-area-inset-bottom))}
 .nvbar,.nvbar button{white-space:nowrap}
+.about{border-top:1px solid var(--line);margin:14px 0 4px;padding-top:12px}
+.about h3{font-size:15px;margin:10px 0 6px;letter-spacing:.01em}
+.about p{margin:.35em 0;line-height:1.5}
+.afacts{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0}
+.afacts dt{color:var(--dim);font-size:13.5px;font-weight:650;white-space:nowrap}
+.afacts dd{margin:0;line-height:1.45}
+.afacts small{display:block;color:var(--faint);font-size:12.5px;margin-top:2px}
+.afx{margin:0;padding-left:18px;line-height:1.5}.afx li{margin:.3em 0}
+.aflag{border-left:3px solid var(--maybe);padding:6px 10px;background:var(--panel);border-radius:0 6px 6px 0;font-size:14px}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1208,7 +1217,7 @@ function frameInfo(tg) {
   if (f.tier === 'unknown') return 'Its size isn\'t listed, so frame it by eye.';
   const sz = tg.maj >= 60 ? (tg.maj / 60).toFixed(1) + '°' : Math.round(tg.maj) + "'";
   if (f.tier === 'small') return 'About ' + sz + ' across, so it looks small in the ' + W + '° by ' + H + '° frame. Crop it afterwards.';
-  if (f.tier === 'fits') return 'About ' + sz + ' across. It fits the Seestar frame with room around it.';
+  if (f.tier === 'fits') return 'About ' + sz + ' across. It fits the S30 Pro frame with room around it.';
   if (f.tier === 'tight') return 'About ' + sz + ' across. It just fits the frame, with little room around it.';
   if (f.tier === 'long') return 'About ' + sz + ' long. It fits the frame only while its long side lies near level (estimate). A 2 panel mosaic covers it all night.';
   return 'About ' + sz + ' across, bigger than the frame. Shoot the best part, or a mosaic of about ' + f.tiles + ' panels (estimate).';
@@ -1375,7 +1384,7 @@ function detailHtml(r) {
   const ill = Math.round(nt.moonIllum * 100);
   if (r.main) f.push('<p>' + (r.msep < 180 ? 'Moon ' + ill + '% lit and ' + Math.round(r.msep) + '° away at its closest' + (r.msep < 30 && ill > 30 ? ', which will wash it out some' : '') + '.' : 'The moon is down while it\'s clear.') + '</p>');
   f.push('<p>' + frameInfo(tg) + '</p>');
-  f.push('<p>LP filter ' + (a.lp ? '<b>on</b>, it helps this kind of target.' : '<b>off</b>, the filter would cut most of its light.') + ' Plan ' + a.min + ' to ' + a.good + ' minutes of stacking (estimate).</p>');
+  f.push('<p>LP filter ' + (a.lp ? '<b>on</b>. The S30 Pro\'s built in filter passes the two colors this target glows in, hydrogen red (20 nm band) and oxygen teal (30 nm band), and blocks most city glow.' : '<b>off</b>. This target shines with starlight of every color, so the filter would cut most of it. Darker, moonless nights help more.') + ' Plan ' + a.min + ' to ' + a.good + ' minutes of stacking (estimate).</p>');
   const inPlan = planNow().some(p => p.id === tg.id);
   return '<div class="det" id="det"><svg class="chart" id="chart" role="img" aria-label="Height of ' + esc(tName(tg)) + ' through the night"></svg><div class="facts">' + f.join('') + '</div>' +
     '<div class="acts">' + (r.main ? '<button type="button" class="pri" data-add="' + esc(tg.id) + '"' + (inPlan ? ' disabled' : '') + '>' + (inPlan ? 'In your night' : 'Add to my night') + '</button>' : '') +
@@ -2936,9 +2945,35 @@ function picUrl(tg, px, fov, h) {
   if (fov == null) fov = clamp((tg.maj || 12) / 60 * 1.7, 0.25, 4.5);
   return HIPS + '&width=' + w + '&height=' + hh + '&fov=' + fov.toFixed(3) + '&projection=TAN&coordsys=icrs&ra=' + (+tg.ra).toFixed(4) + '&dec=' + (+tg.dec).toFixed(4) + '&format=jpg';
 }
-/* the Seestar S50 sees about 1.29° by 0.73° */
-const FRAME = { w: 1.29, h: 0.73, name: 'Seestar S50' };
-const framedUrl = tg => picUrl(tg, 800, FRAME.w, 452);
+/* the Seestar S30 Pro sees about 3.99° by 2.24° (IMX585, 160 mm, from ZWO's spec page) */
+const FRAME = { w: +C.SEESTAR.fovW.toFixed(2), h: +C.SEESTAR.fovH.toFixed(2), name: 'Seestar S30 Pro' };
+const framedUrl = tg => picUrl(tg, 800, FRAME.w, Math.round(800 * FRAME.h / FRAME.w));
+/* plain descriptions, loaded the first time a picture opens and kept for offline use */
+let ABOUT = null, ABOUT_P = null;
+function loadAbout() {
+  if (!ABOUT_P) ABOUT_P = getJ((typeof P === 'string' ? P : '') + 'about.json').then(j => (ABOUT = j)).catch(() => { ABOUT_P = null; return null; });
+  return ABOUT_P;
+}
+const capF = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+function aboutHtml(tg) {
+  if (!ABOUT) return '<div class="about" id="aboutBox"><p class="muted">Loading the description.</p></div>';
+  const a = ABOUT[tg.id]; if (!a) return '';
+  const k = ABOUT._ && ABOUT._.kinds && ABOUT._.kinds[tg.kind];
+  const row = (h, v, sm) => '<dt>' + h + '</dt><dd>' + esc(v) + (sm ? '<small>' + esc(sm) + '</small>' : '') + '</dd>';
+  return '<div class="about" id="aboutBox"><h3>What it is</h3><p>' + esc(a.l) + '</p>' + (k ? '<p class="muted">' + esc(k) + '</p>' : '') +
+    '<dl class="afacts">' + row('How far', capF(a.d), 'Source, ' + a.ds) + (a.s ? row('How big', capF(a.s), 'Estimate from its size in our sky') : '') +
+    (a.a ? row('How old', capF(a.a), 'Source, Cantat-Gaudin and others 2020, from Gaia') : '') + (a.m ? row('How heavy', capF(a.m), 'Source, Baumgardt and Vasiliev 2021') : '') +
+    row('Who found it', a.f, a.i) + '</dl><h3>Cool facts</h3><ul class="afx">' + a.x.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    (a.w ? '<p class="aflag">Heads up. ' + esc(a.w) + '</p>' : '') + '</div>';
+}
+function aboutFill(id) {
+  loadAbout().then(j => {
+    const box = $('#aboutBox'); if (!box || $('#pic').hidden || $('#picBody').dataset.id !== id) return;
+    const r = rowById(id); if (!r) return;
+    if (!j) { box.innerHTML = '<p class="muted">The description needs a signal the first time. After that it works offline.</p>'; return; }
+    box.outerHTML = aboutHtml(r.tg);
+  });
+}
 const PIC_CREDIT = 'Pictures from the Digitized Sky Survey (DSS2 colour, STScI, US Government grant NAG W 2166) via CDS Strasbourg. They need a signal to load, or save them first with the offline checklist.';
 let VIEW = store.get('view', 'list');
 const normQ = q => String(q || '').toLowerCase().replace(/messier\s*/g, 'm').replace(/caldwell\s*/g, 'c').replace(/[^a-z0-9]/g, '');
@@ -2974,8 +3009,8 @@ function openPic(id) {
   const r = rowById(id); if (!r) return; if (OPEN) { OPEN = null; renderList(); }
   closeSheets();
   const nm = esc(tName(r.tg));
-  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
-  $('#pic').hidden = false; drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
+  $('#picBody').innerHTML = '<button type="button" class="bigb" data-zoom="' + esc(id) + '" aria-label="Full screen picture of ' + nm + '"><img class="big" alt="' + nm + ' in the Digitized Sky Survey" src="' + picUrl(r.tg, 520) + '" onerror="this.parentNode.hidden=true"><span class="zhint">Tap for full screen</span></button><h2 id="picH">' + nm + '</h2><p class="muted">' + esc((r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + (KIND_LABEL[r.tg.kind] || '')) + '</p><p>' + whenText(r) + '</p><div class="row"><button type="button" class="pri" data-point="' + esc(id) + '">Point to find</button></div>' + aboutHtml(r.tg) + detailHtml(r) + '<p class="fine">' + PIC_CREDIT + '</p>';
+  $('#picBody').dataset.id = id; $('#pic').hidden = false; if (!ABOUT) aboutFill(id); drawChart(r); $('#picClose').focus({ preventScroll: true }); $('#pic .sheetin').scrollTop = 0;
 }
 /* full screen picture: pinch or double tap to zoom, drag to look around, and a switch to see it the way the Seestar frames it */
 const ZV = { id: null, mode: 'close', s: 1, x: 0, y: 0 };
@@ -2984,7 +3019,7 @@ function zvLoad() {
   const r = rowById(ZV.id); if (!r) return;
   const im = $('#zvImg'), lo = ZV.mode === 'close' ? picUrl(r.tg, 520) : framedUrl(r.tg), hi = ZV.mode === 'close' ? picUrl(r.tg, 1000) : lo;
   ZV.s = 1; ZV.x = 0; ZV.y = 0; zvApply();
-  im.src = lo; $('#zvMsg').textContent = ZV.mode === 'close' ? tName(r.tg) + ', close up. Pinch or double tap to zoom in.' : tName(r.tg) + ' in the ' + FRAME.name + ' frame, about ' + FRAME.w + '° by ' + FRAME.h + '°. This is about what one Seestar shot covers.';
+  im.src = lo; $('#zvMsg').textContent = ZV.mode === 'close' ? tName(r.tg) + ', close up. Pinch or double tap to zoom in.' : tName(r.tg) + ' in the ' + FRAME.name + ' frame, about ' + FRAME.w + '° by ' + FRAME.h + '°. This is about what one Seestar S30 Pro shot covers. Bigger targets need a mosaic.';
   if (hi !== lo) { const pre = new Image(); pre.onload = () => { if (ZV.id === r.tg.id && ZV.mode === 'close') im.src = hi; }; pre.src = hi; }
   $$('#zvMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === ZV.mode));
 }
