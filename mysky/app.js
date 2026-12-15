@@ -1476,13 +1476,18 @@
   function cleanPic(q) {
     if (!q || typeof q !== 'object' || typeof q.full !== 'string' || typeof q.thumb !== 'string') return null;
     let full, thumb; try { full = unb64(q.full); thumb = unb64(q.thumb); } catch (e) { return null; }
+    /* My Sky only ever saves JPEG pictures, so anything else in a backup is not one of yours */
+    const isJpg = b => { const a = new Uint8Array(b, 0, Math.min(3, b.byteLength)); return a.length === 3 && a[0] === 0xFF && a[1] === 0xD8 && a[2] === 0xFF; };
+    if (!isJpg(full) || !isJpg(thumb) || full.byteLength > 40e6) return null;
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : null, num = v => typeof v === 'number' && isFinite(v) ? v : 0;
     const nums = v => Array.isArray(v) ? v.filter(x => typeof x === 'number' && isFinite(x)) : null;
     const p = {};
-    ['fname', 'added', 'taken', 'tid', 'by', 'guess', 'sha', 'how', 'filter', 'like'].forEach(k => { const v = str(q[k], 200); if (v != null) p[k] = v; });
-    ['size', 'w', 'h', 'idv', 'nt'].forEach(k => { p[k] = num(q[k]); });
+    ['fname', 'added', 'taken', 'guess', 'sha', 'how', 'filter', 'like'].forEach(k => { const v = str(q[k], 200); if (v != null) p[k] = v; });
+    const known = v => typeof v === 'string' && BY[norm(v)] ? BY[norm(v)].id : null; /* only targets in the app's own catalog */
+    p.tid = known(q.tid); p.by = p.tid && ['you', 'mark', 'name', 'look'].includes(q.by) ? q.by : '';
+    ['size', 'w', 'h', 'idv'].forEach(k => { p[k] = num(q[k]); }); if (q.nt) p.nt = 1;
     ['frames', 'exp'].forEach(k => { p[k] = typeof q[k] === 'number' && isFinite(q[k]) ? q[k] : null; });
-    if (Array.isArray(q.hits)) p.hits = q.hits.filter(x => typeof x === 'string').map(x => x.slice(0, 40)).slice(0, 8);
+    if (Array.isArray(q.hits)) { p.hits = q.hits.map(known).filter(Boolean).slice(0, 8); if (!p.hits.length) delete p.hits; }
     if (Array.isArray(q.sig)) p.sig = nums(q.sig);
     if (Array.isArray(q.pts)) p.pts = q.pts.filter(a => Array.isArray(a)).map(nums);
     p.m3d = null; /* worked out again on the device the first time you open it in 3D */
@@ -1495,6 +1500,7 @@
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
+      if (f.size > 800e6) { toast('That file is too big to be a My Sky backup'); return; }
       busy('Reading the backup', 0.2);
       let d; try { d = JSON.parse(await f.text()); } catch (e) { busy(null); toast('That file is not a My Sky backup'); return; }
       if (!d || d.app !== 'mysky' || !Array.isArray(d.pics)) { busy(null); toast('That file is not a My Sky backup'); return; }
@@ -1502,7 +1508,7 @@
       /* a backup file can come from anywhere, so only plain, checked values go into your sky */
       for (const q of d.pics) {
         const p = cleanPic(q); if (!p || have.has(p.id)) continue;
-        have.add(p.id); await DB.put(p); PICS.push(p); n++;
+        have.add(p.id); await DB.put(p); PICS.push(p); n++; if (!p.tid && !p.nt && !pending.includes(p)) pending.push(p); /* unknown target: you pick it */
       }
       const got = store.get('badges', {}), known = new Set(BADGES.map(b => b.id)), bd = d.badges && typeof d.badges === 'object' ? d.badges : {};
       Object.keys(bd).forEach(k => { const v = bd[k]; if (known.has(k) && !got[k] && typeof v === 'string' && !isNaN(Date.parse(v))) got[k] = new Date(v).toISOString(); });
