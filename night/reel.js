@@ -215,7 +215,7 @@
     });
     const moon = new T3.Mesh(new T3.SphereGeometry(RS * Math.tan(0.26 * D2R), 32, 16), moonMat); scene.add(moon);
     /* ground */
-    const ground = new T3.Mesh(new T3.CircleGeometry(1400, 96), new T3.MeshLambertMaterial({ color: 0x1b2026 }));
+    const ground = new T3.Mesh(new T3.CircleGeometry(1400, 96), new T3.MeshLambertMaterial({ color: 0x121519 }));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
     const pad = new T3.Mesh(new T3.CircleGeometry(4, 48), new T3.MeshLambertMaterial({ color: 0x1a1e23, transparent: true, opacity: 0.55 }));
     pad.rotation.x = -Math.PI / 2; pad.position.y = 0.002; scene.add(pad);
@@ -333,7 +333,7 @@
     /* low angle behind the figure, looking up past him toward the target */
     const dh = horizDir(d), right = dh.clone().cross(UP).normalize(), alt = Math.asin(clamp(d.y, -1, 1)) * R2D;
     const port = asp < 1, vf = port ? 76 : 58, back = port ? 2.3 : 2.0;
-    const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? -0.55 : -1.0)).add(new T3.Vector3(0, 0.45, 0));
+    const pos = dh.clone().multiplyScalar(-back).add(right.clone().multiplyScalar(port ? -0.25 : -0.8)).add(new T3.Vector3(0, 0.45, 0));
     let aim = Math.max(16, alt - (vf / 2 - 13)); aim = Math.min(aim, port ? 52 : 60);
     const az = Math.atan2(dh.x, -dh.z), look = new T3.Vector3(Math.cos(aim * D2R) * Math.sin(az), Math.sin(aim * D2R), -Math.cos(aim * D2R) * Math.cos(az));
     return { pos, q: lookQ(pos, look, UP), fov: vf };
@@ -424,7 +424,7 @@
     const point = new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, -1, 0), dl);
     me.arms[1].quaternion.copy(rest).slerp(point, ease(st.arm));
     me.arms[0].quaternion.copy(restL);
-    R.scope.root.position.set(0.85, 0, -0.2).applyAxisAngle(UP, -faceAz * D2R);
+    R.scope.root.position.set(0.55, 0, -0.5).applyAxisAngle(UP, -faceAz * D2R);
     R.scope.az.rotation.y = -aim.az * D2R;
     R.scope.alt.rotation.x = clamp(aim.alt, 0, 88) * D2R;
     const hw = new T3.Vector3(); me.lampBox.getWorldPosition(hw); R.lamp.position.copy(hw);
