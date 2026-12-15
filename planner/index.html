@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-cYSz5rhzOeHDDM9yS8eZ1CnvWFA4Rslh9kmnZbm3OcE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lcb4SS2cUNsQUNWOGa7mvM+cnxPbHqM+zY/02qWIfZc=' 'sha256-QjRqodbUCFESC/HtSdbXXPE9HN8D8WQaI71m47cr6h0=' 'sha256-+9IKdvvx04sD8J6tM0TtupoMou1TN876aCsbY58qQiw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sky Planner</title>
@@ -633,6 +633,16 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .lookli button{width:100%;text-align:left}
 .lookli button.pri .t span{color:inherit;opacity:.85}
 .lookrm{margin-top:12px;min-height:44px}
+/* edit a spot */
+.seg{display:flex;gap:0;margin:8px 0}
+.seg button{flex:1;border-radius:0}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.edcv{display:block;width:100%;height:180px;border:1px solid var(--line);border-radius:8px;touch-action:none;margin:8px 0;cursor:crosshair}
+.field.edn{flex:1;min-width:0;margin:6px 0}
+.edpick .row{flex-wrap:wrap}
+#edPrev{margin:12px 0 4px;width:100%}
+.spots .btns{flex-wrap:wrap}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -737,7 +747,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
       <button id="zOut" type="button" aria-label="Zoom out">−</button>
     </div>
     <div id="lookInfo" class="look" aria-live="polite"></div>
-    <p id="glFail" class="glfail" hidden>This device can't draw the 3D view, so here's the flat 360° view instead.</p>
+    <p id="glFail" class="glfail" hidden>The 3D view isn't available right now, so here's the flat 360° view instead.</p>
     <canvas id="flat" class="flat" hidden aria-label="Flat 360 degree view of the skyline and the target path"></canvas>
   </div>
   <div class="scrub">
@@ -1047,6 +1057,49 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
     <svg id="g3Ring" class="g3ring" viewBox="-50 -50 100 100" aria-hidden="true"></svg>
     <p id="g3Msg" class="g3msg" role="status" aria-live="polite"></p>
     <div class="g3btns"><button id="g3Start" type="button" class="pri big">Start</button><button id="g3Done" type="button" hidden>Finish with these</button></div>
+  </div>
+</div>
+<div id="edS" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="edH">
+  <div class="sheetin tall">
+    <h2 id="edH">Edit spot</h2>
+    <p class="fine" id="edKeep">Your saved skyline stays as it is until you tap Save changes.</p>
+    <label class="field">Name<input id="edName" type="text" maxlength="40" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>
+
+    <div class="sect" id="edSea">
+      <span class="lbl">Seasons</span>
+      <p class="muted" id="edSeaTxt"></p>
+      <div class="seg" id="edSeaSeg" role="group" aria-label="Which skyline you are editing" hidden>
+        <button type="button" data-sea="summer">Leaves on</button><button type="button" data-sea="winter">Leaves off</button>
+      </div>
+      <label class="field" id="edModeL" hidden>The planner uses
+        <select id="edMode"><option value="auto">Leaves off from November to April</option><option value="summer">Leaves on all year</option><option value="winter">Leaves off all year</option></select></label>
+      <div class="row"><button id="edAddW" type="button">Add a leaves-off skyline</button><button id="edDelW" type="button" class="warn" hidden>Remove the leaves-off skyline</button></div>
+    </div>
+
+    <div class="sect">
+      <span class="lbl">Fix points by hand</span>
+      <p class="fine">Tap a dot to pick it, then drag it or use the buttons. Tap an empty place to add a point there.</p>
+      <canvas id="edCv" class="edcv" aria-label="Your skyline. Bearing runs left to right, height goes up."></canvas>
+      <div class="edpick" id="edPick" hidden>
+        <div class="row">
+          <label class="field edn">Bearing<input id="edAz" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+          <label class="field edn">Height<input id="edAlt" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+        </div>
+        <div class="row"><button id="edDown" type="button" aria-label="Lower the point 1 degree">Down 1°</button><button id="edUp" type="button" aria-label="Raise the point 1 degree">Up 1°</button><button id="edDel" type="button" class="warn">Delete point</button></div>
+      </div>
+      <p class="msg" id="edMsg" role="status"></p>
+      <div class="row"><button id="edUndo" type="button" disabled>Undo</button></div>
+    </div>
+
+    <div class="sect">
+      <span class="lbl">Trace again with the camera</span>
+      <p class="fine">Your other points stay. Only the stretch you pick is cleared for you to trace again, standing at eye level as before.</p>
+      <div class="row"><label class="field edn">From<select id="edFrom"></select></label><label class="field edn">To, turning right<select id="edTo"></select></label></div>
+      <div class="row"><button id="edPart" type="button">Trace this stretch again</button><button id="edAll" type="button">Trace all of it again</button></div>
+    </div>
+
+    <button id="edPrev" type="button" hidden>Go back to the version before your last change</button>
+    <div class="wnav"><button id="edCancel" type="button">Cancel</button><button id="edSave" type="button" class="pri">Save changes</button></div>
   </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -1500,6 +1553,8 @@ function getNight() {
 const tOfK = k => { const nt = getNight(); return nt.t0 + k * nt.dt; };
 const kOfT = t => { const nt = getNight(); return clamp(Math.round((t - nt.t0) / nt.dt), 0, nt.n - 1); };
 const fT = t => fmtT(t, S.spot.tz), fH = t => fmtH(t, S.spot.tz);
+/* the spot's own whole hours between a and b, so zones on a half or quarter hour (India, Nepal, Newfoundland) still label right */
+function localHours(a, b) { const out = []; let t = Math.ceil(a / 900000) * 900000; for (let i = 0; i < 4 && t <= b && +hm24(t, S.spot.tz).slice(3); i++) t += 900000; for (; t <= b; t += 3600000) out.push(t); return out; }
 function rowById(id) { return getNight().rows.find(r => r.tg.id === id); }
 function defaultK() { const nt = getNight(), k = Math.round((Date.now() - nt.t0) / nt.dt); if (k >= 0 && k < nt.n) return k; return nt.darkR ? Math.min(nt.n - 1, nt.darkR[0] + 12) : 72; }
 
@@ -1526,7 +1581,7 @@ function bgSegs(w) {
 function ticks(w, el) {
   const nt = getNight(), narrow = (el && el.clientWidth || 600) < 520, out = [];
   const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
-  for (let t = first; t <= tOfK(w[1]); t += 3600000) {
+  for (const t of localHours(tOfK(w[0]), tOfK(w[1]))) {
     const hh = +hm24(t, S.spot.tz).slice(0, 2); if (narrow && hh % 2) continue;
     const p = ((t - nt.t0) / nt.dt - w[0]) / (w[1] - w[0]) * 100; if (p < 2 || p > 98) continue;
     out.push('<span class="tick" style="left:' + p + '%">' + fH(t) + '</span>');
@@ -1560,7 +1615,7 @@ function whenText(r) {
 function renderHero() {
   const nt = getNight(), s = S.spot, ill = Math.round(nt.moonIllum * 100);
   const tonight = S.date === nightDateIn(s.tz) ? 'Tonight' : fmtDate(S.date);
-  $('#sumTitle').textContent = nt.darkStart && nt.darkEnd ? 'Dark from ' + fT(nt.darkStart) + ' to ' + fT(nt.darkEnd) : nt.dark.length ? 'Dark all night' : 'No full darkness ' + nightWord();
+  $('#sumTitle').textContent = nt.darkStart && nt.darkEnd ? 'Dark from ' + fT(nt.darkStart) + ' to ' + fT(nt.darkEnd) : nt.darkStart ? 'Dark from ' + fT(nt.darkStart) + ' until morning' : nt.darkEnd ? 'Dark until ' + fT(nt.darkEnd) : nt.dark.length ? 'Dark all night' : 'No full darkness ' + nightWord();
   const mr = nt.moonRise.filter(t => t > nt.t0), ms = nt.moonSet.filter(t => t > nt.t0);
   let moon = 'Moon ' + ill + '% lit';
   const upAtDark = nt.darkStart ? nt.moon[kOfT(nt.darkStart)].alt > 0 : nt.moon[96].alt > 0;
@@ -1573,6 +1628,7 @@ function renderHero() {
 function filtered() { const q = S.q.trim(); return matchRows(q).filter(r => (S.kind === 'all' || kgroup(r.tg.kind) === S.kind) && (q || r.hrs > 0)); }
 function renderList() {
   if (VIEW === 'pics') { renderGallery(); return; }
+  if (!S.spot) return;
   const w = win(), rows = filtered(), list = $('#list'), pl = planNow();
   $('#tlAxis').innerHTML = ticks(w, $('#tlAxis'));
   const n = rows.filter(r => r.hrs > 0).length;
@@ -1584,7 +1640,7 @@ function renderList() {
       '<span class="nm">' + esc(tName(r.tg)) + '<small>' + esc(r.tg.id !== tName(r.tg) ? r.tg.id + ' · ' : '') + esc(KIND_LABEL[r.tg.kind] || '') + '</small>' + (inPlan ? '<span class="planned">Planned</span>' : '') + '</span>' +
       '<span class="hr">' + (r.hrs ? r.hrs.toFixed(1) + ' h' : '') + '</span>' +
       '<span class="when">' + whenText(r) + '</span>' +
-      '<span class="tl">' + bgSegs(w) + rowSegs(r, w) + nowMark(w) + '</span></button>' + (op ? detailHtml(r).replace('<div class="det" id="det">', '<div class="det" id="det"><button type="button" class="dpic" data-pic="' + esc(id) + '" aria-label="Bigger picture of ' + esc(tName(r.tg)) + '"><img alt="" src="' + picUrl(r.tg, 240) + '" onerror="this.parentNode.hidden=true"></button>') : '') + '</li>';
+      '<span class="tl">' + bgSegs(w) + rowSegs(r, w) + nowMark(w) + '</span></button>' + (op ? detailHtml(r).replace('<div class="det" id="det">', '<div class="det" id="det"><button type="button" class="dpic" data-pic="' + esc(id) + '" aria-label="Bigger picture of ' + esc(tName(r.tg)) + '"><img alt="" src="' + picUrl(r.tg, 240) + '" data-err="p"></button>') : '') + '</li>';
   }).join('') || '<li class="muted" style="padding:12px 0">Nothing matches. Try another name or kind.</li>';
   $('#moreBtn').hidden = rows.length <= SHOW;
   if (OPEN) drawChart(rowById(OPEN));
@@ -1631,7 +1687,7 @@ function drawChart(r) {
   if (mp && nt.moonIllum > 0.03) h += '<path d="' + mp + '" fill="none" stroke="' + col('moon') + '" stroke-dasharray="4 4" stroke-width="1.5" opacity=".8"/>';
   if (r.peakK >= 0 && r.peakK >= w[0] && r.peakK <= w[1]) h += '<circle cx="' + x(r.peakK) + '" cy="' + y(r.peak) + '" r="4" fill="' + col('clear') + '"/><text x="' + clamp(x(r.peakK), L + 30, W - 50) + '" y="' + Math.max(T + 10, y(r.peak) - 8) + '" text-anchor="middle" style="fill:' + col('text') + '">' + Math.round(r.peak) + '° ' + fT(tOfK(r.peakK)) + '</text>';
   const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000, every = W < 520 ? 2 : 1;
-  for (let t = first; t <= tOfK(w[1]); t += 3600000) { const hh = +hm24(t, S.spot.tz).slice(0, 2); if (hh % every) continue; const kk = (t - nt.t0) / nt.dt; h += '<text x="' + x(kk) + '" y="' + (H - 6) + '" text-anchor="middle">' + fH(t) + '</text>'; }
+  for (const t of localHours(tOfK(w[0]), tOfK(w[1]))) { const hh = +hm24(t, S.spot.tz).slice(0, 2); if (hh % every) continue; const kk = (t - nt.t0) / nt.dt; h += '<text x="' + x(kk) + '" y="' + (H - 6) + '" text-anchor="middle">' + fH(t) + '</text>'; }
   const nk = (Date.now() - nt.t0) / nt.dt; if (nk >= w[0] && nk <= w[1]) h += '<line x1="' + x(nk) + '" x2="' + x(nk) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="' + col('text') + '" stroke-width="1.5"/>';
   svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = h;
 }
@@ -1666,6 +1722,7 @@ function blockFlags(x, r) {
 }
 let EDIT = null;
 function planText() {
+  if (!S.spot) return '';
   const p = planNow(), s = S.spot;
   return 'Sky plan for ' + s.name + ', night of ' + fmtDate(S.date) + ' (' + tzAbbr(getNight().t0 + 6 * 3600000, s.tz) + ')\n' +
     p.map(x => { const r = rowById(x.id), k = kOfT(x.a); return fT(x.a) + ' to ' + fT(x.b) + '  ' + tName(r.tg) + (r.tg.id !== tName(r.tg) ? ' (' + r.tg.id + ')' : '') + ', ' + Math.round(r.alt[k]) + '° ' + dirName(r.az[k]) + ', LP filter ' + (advise(r.tg).lp ? 'on' : 'off'); }).join('\n');
@@ -2065,6 +2122,7 @@ const IDB = {
   open() { if (this.db) return Promise.resolve(this.db); return new Promise((ok, no) => { let r; try { r = indexedDB.open('smp3', 1); } catch (e) { no(e); return; } r.onupgradeneeded = () => r.result.createObjectStore('spots', { keyPath: 'id' }); r.onsuccess = () => { this.db = r.result; ok(this.db); }; r.onerror = () => no(r.error); }); },
   async all() { const db = await this.open(); return new Promise((ok, no) => { const q = db.transaction('spots').objectStore('spots').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => no(q.error); }); },
   async put(v) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('spots', 'readwrite'); t.objectStore('spots').put(v); t.oncomplete = ok; t.onerror = () => no(t.error); }); },
+  async get(id) { const db = await this.open(); return new Promise((ok, no) => { const q = db.transaction('spots').objectStore('spots').get(id); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }); },
   async del(id) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('spots', 'readwrite'); t.objectStore('spots').delete(id); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
 };
 async function saveSpot() {
@@ -2126,7 +2184,7 @@ const isRed = () => document.documentElement.classList.contains('red');
 /* ground texture: the scan photo below the skyline, see-through above it; a plain silhouette where nothing was scanned */
 const GROUND = {};
 async function groundCanvas(spot) {
-  const gk = spot.id + ':' + (spot.made || 0) + ':' + MODEL.look();
+  const gk = spot.id + ':' + (spot.made || 0) + ':' + (spot.sea || '') + ':' + MODEL.look();
   if (GROUND[gk]) return GROUND[gk];
   for (const k in GROUND) delete GROUND[k]; /* keep only the current ground picture, older ones are big */
   const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d', { willReadFrequently: true });
@@ -2158,12 +2216,14 @@ async function groundCanvas(spot) {
 /* the 3D engine is big, so it loads the first time the Sky tab opens, not at start */
 function loadThree() {
   if (window.THREE) return Promise.resolve();
-  return loadThree.p || (loadThree.p = new Promise(ok => { const sc = document.createElement('script'); if (window.THREE_SRI) { sc.integrity = THREE_SRI; sc.crossOrigin = 'anonymous'; } sc.src = THREE_SRC; sc.onload = sc.onerror = () => ok(); document.head.appendChild(sc); }));
+  return loadThree.p || (loadThree.p = new Promise(ok => { const sc = document.createElement('script'); if (window.THREE_SRI) { sc.integrity = THREE_SRI; sc.crossOrigin = 'anonymous'; } sc.src = THREE_SRC; sc.onload = () => ok(); sc.onerror = () => { sc.remove(); loadThree.p = null; ok(); }; document.head.appendChild(sc); }));
 }
 function initSky() {
-  if (SKY.tried) return SKY.ok; SKY.tried = true;
+  /* a 3D engine that didn't download (no signal) is tried again next time; a device that can't draw 3D is not */
+  if (SKY.tried && (SKY.ok || !SKY.noThree || !window.THREE)) return SKY.ok; SKY.tried = true;
   try {
-    if (!window.THREE) throw new Error('no three');
+    SKY.noThree = !window.THREE; if (SKY.noThree) throw new Error('no three');
+    $('#glFail').hidden = true; $('#gl').hidden = false; $('#flat').hidden = true; $('.zoom').hidden = false; $('#cross').hidden = false;
     /* older iPads and phones (2 GB or less, small screens) get no smoothing and a lighter pixel count, which keeps it fluid */
     const lowEnd = (navigator.deviceMemory || 2) <= 2 && /iPad|iPhone|Android/.test(navigator.userAgent) || Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) <= 2048 && /iPad|iPhone/.test(navigator.userAgent);
     const cv = $('#gl'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: !lowEnd, alpha: false, powerPreference: 'high-performance' });
@@ -2217,7 +2277,7 @@ function buildStatic() {
 /* everything that depends on the spot or the night */
 async function skySpot() {
   const s = S.spot; if (!s) return;
-  const key = s.id + ':' + (s.made || 0) + ':' + MODEL.look();
+  const key = s.id + ':' + (s.made || 0) + ':' + (s.sea || '') + ':' + MODEL.look();
   if (SKY.groundKey !== key) {
     SKY.groundKey = key; const gc = await groundCanvas(s); if (SKY.groundKey !== key) return;
     SKY.flatImg = gc;
@@ -2272,7 +2332,7 @@ function skyLabels() {
   const r = S.sel && rowById(S.sel);
   if (r) {
     const w = win(), first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
-    for (let t = first; t <= tOfK(w[1]); t += 3600000) { const q = kOfT(t); if (r.alt[q] > 0) L.push({ p: dirV(r.alt[q] + 2.2, r.az[q], 92), t: fH(t), c: 'hr' }); }
+    for (const t of localHours(tOfK(w[0]), tOfK(w[1]))) { const q = kOfT(t); if (r.alt[q] > 0) L.push({ p: dirV(r.alt[q] + 2.2, r.az[q], 92), t: fH(t), c: 'hr' }); }
     if (r.alt[k] > -1) L.push({ p: dirV(r.alt[k] - 3.4, r.az[k], 91), t: tName(r.tg), c: 'tg' });
   }
   const m = nt.moon[k]; if (m.alt > -1) L.push({ p: dirV(m.alt - 3, m.az, 95), t: 'Moon ' + Math.round(m.illum * 100) + '%', c: 'mo' });
@@ -2342,7 +2402,7 @@ function drawFlat() {
     const w = win(); g.lineWidth = 3;
     for (let q = w[0]; q < w[1]; q++) { if (r.alt[q] < bot || Math.abs(r.az[q + 1] - r.az[q]) > 180) continue; g.strokeStyle = r.st[q] === 2 ? v('--path') : v('--blk'); g.beginPath(); g.moveTo(X(r.az[q]), Y(r.alt[q])); g.lineTo(X(r.az[q + 1]), Y(r.alt[q + 1])); g.stroke(); }
     g.fillStyle = v('--path'); const first = Math.ceil(tOfK(w[0]) / 3600000) * 3600000;
-    for (let t = first; t <= tOfK(w[1]); t += 3600000) { const q = kOfT(t); if (r.alt[q] > 0) g.fillText(fH(t), X(r.az[q]), Y(r.alt[q]) - 7); }
+    for (const t of localHours(tOfK(w[0]), tOfK(w[1]))) { const q = kOfT(t); if (r.alt[q] > 0) g.fillText(fH(t), X(r.az[q]), Y(r.alt[q]) - 7); }
     if (r.alt[k] > bot) { g.beginPath(); g.arc(X(r.az[k]), Y(r.alt[k]), 7, 0, 7); g.strokeStyle = v('--path'); g.stroke(); }
   }
   const m = nt.moon[k]; if (m.alt > bot) { g.fillStyle = v('--moon'); g.beginPath(); g.arc(X(m.az), Y(m.alt), 6, 0, 7); g.fill(); g.fillText('Moon', X(m.az), Y(m.alt) - 10); }
@@ -2408,6 +2468,7 @@ async function refreshSpots() {
   /* a spot without a full skyline or a real place is skipped, so one bad entry can never stop the app from opening */
   const okSpot = s => s && s.id != null && s.mask && s.mask.length === MN && isFinite(s.lat) && isFinite(s.lon);
   SPOTS = mine.filter(okSpot).map(s => Object.assign({ mine: true }, s)).concat(BUILTIN.filter(okSpot));
+  SPOTS.forEach(s => applySeason(s, S.date || (s.tz ? nightDateIn(s.tz) : '')));
   renderSpots();
 }
 const THUMBS = new WeakMap(); /* one drawing per skyline and light mode, so lists open fast */
@@ -2429,10 +2490,10 @@ function drawThumb(s) { /* a small drawing of the skyline */
 }
 function spotRow(s, inPicker) {
   const on = S.spot && S.spot.id === s.id, open = Math.round(C.openFraction({ N: MN, step: MSTEP, lo: s.mask, hi: new Float32Array(MN).fill(90) }, S.minAlt, 90) * 100);
-  const sub = (s.mine ? (s.how === 'trace' ? 'Traced' : 'Scanned') + (s.made ? ' ' + fmtDate(ymdIn(s.tz || 'UTC', s.made)).split(', ').pop() : '') : 'Example') + ' · ' + open + '% open above ' + S.minAlt + '°';
+  const sub = (s.mine ? (s.how === 'trace' ? 'Traced' : 'Scanned') + (s.made ? ' ' + fmtDate(ymdIn(s.tz || 'UTC', s.made)).split(', ').pop() : '') : 'Example') + (s.winter ? ', ' + (s.sea === 'winter' ? 'leaves off' : 'leaves on') + ' now' : '') + ' · ' + open + '% open above ' + S.minAlt + '°';
   return '<li class="' + (on ? 'on' : '') + '" data-spot="' + esc(s.id) + '"><img class="sk" alt="" src="' + spotThumb(s) + '"><div class="info"><b>' + esc(s.name) + '</b><span>' + esc(sub) + '</span></div><div class="btns">' +
     (on ? '<button type="button" disabled>In use</button>' : '<button type="button" class="pri" data-use="' + esc(s.id) + '">Use</button>') +
-    (!inPicker && s.mine ? '<button type="button" data-del="' + esc(s.id) + '">Delete</button>' : '') + '</div></li>';
+    (!inPicker && s.mine ? '<button type="button" data-edit="' + esc(s.id) + '">Edit</button><button type="button" data-del="' + esc(s.id) + '">Delete</button>' : '') + '</div></li>';
 }
 function renderSpots() {
   const mine = SPOTS.filter(s => s.mine), ex = SPOTS.filter(s => !s.mine);
@@ -2442,11 +2503,12 @@ function renderSpots() {
 function useSpot(id) {
   const s = SPOTS.find(x => x.id === id) || SPOTS[0]; if (!s) return;
   const tzChanged = !S.spot || S.spot.tz !== s.tz;
-  S.spot = s; store.set('spot', s.id); S.night = null; S.eff = effMask(s.mask);
+  S.spot = s; store.set('spot', s.id); S.night = null;
   if (!S.date || tzChanged) S.date = nightDateIn(s.tz);
+  applySeason(s, S.date); S.eff = effMask(s.mask);
   S.k = -1; renderAll(); renderSpots();
 }
-function setDate(ymd) { if (!S.spot) return; S.date = ymd; S.night = null; S.k = -1; renderAll(); }
+function setDate(ymd) { if (!S.spot) return; S.date = ymd; S.night = null; S.k = -1; if (applySeason(S.spot, ymd)) { S.eff = effMask(S.spot.mask); SKY.dirty = true; toast('This night uses the ' + (S.spot.sea === 'winter' ? 'leaves-off' : 'leaves-on') + ' skyline.'); } renderAll(); }
 function renderDate() {
   const tn = nightDateIn(S.spot.tz);
   $('#dLbl').textContent = S.date === tn ? 'Tonight' : S.date === addDays(tn, 1) ? 'Tomorrow' : fmtDate(S.date);
@@ -2465,12 +2527,15 @@ function openPick(on) { $('#pick').hidden = !on; if (on) { renderSpots(); $('#pi
 const TR = { pts: null, meta: null, mask: null };
 function parseTraceCSV(text) { /* key,value rows for details, then bearing,altitude rows (true bearing, degrees) */
   const meta = {}, pts = [], num = /^[-+]?(\d+\.?\d*|\.\d+)$/;
-  String(text || '').replace(/^﻿/, '').split(/\r?\n/).forEach(raw => {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  /* one separator for the whole file, read from its number rows; semicolon or tab files can use a comma as the decimal mark */
+  const d = lines.some(l => /^\s*[-+]?[\d.,]+\s*;\s*[-+]?[\d.,]/.test(l)) ? ';' : lines.some(l => /^\s*[-+]?[\d.,]+\t/.test(l)) ? '\t' : ',';
+  const split = line => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"' && !cur.trim()) { q = true; cur = ''; } else if (ch === d) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+  lines.forEach(raw => {
     const line = raw.trim(); if (!line || line[0] === '#') return;
-    const d = line.includes(';') ? ';' : line.includes('\t') ? '\t' : ','; /* semicolon or tab files can use a comma as the decimal mark */
-    const c = line.split(d).map(x => { x = x.trim().replace(/^"(.*)"$/, '$1'); return d === ',' ? x : x.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'); });
+    const c = split(line).map(x => { x = x.trim(); return d === ',' ? x : x.replace(/^([-+]?\d+),(\d+)$/, '$1.$2'); });
     if (c.length >= 2 && num.test(c[0]) && num.test(c[1])) { const az = +c[0], alt = +c[1]; if (az >= -360 && az <= 720 && alt >= -10 && alt <= 90) pts.push({ az: wrap360(az), alt }); return; }
-    const k = c[0].toLowerCase(); if (c.length >= 2 && /^[a-z][a-z_ ]*$/.test(k)) meta[k] = c.slice(1).join(',').trim();
+    const k = c[0].toLowerCase(); if (c.length >= 2 && /^[a-z][a-z_ ]*$/.test(k)) meta[k] = c.slice(1).join(d === ',' ? ', ' : ' ').trim();
   });
   return { meta, pts };
 }
@@ -2610,9 +2675,10 @@ function bindMain() {
   $('#pickNew').onclick = () => { openPick(false); setTab('spot'); newWizard(); showWizard(true); };
   const spotClick = e => {
     const u = e.target.closest('[data-use]'); if (u) { useSpot(u.dataset.use); if (!$('#pick').hidden) openPick(false); toast(S.spot.name + ' in use'); return; }
+    const ed = e.target.closest('[data-edit]'); if (ed) { EDT.open(ed.dataset.edit); return; }
     const d = e.target.closest('[data-del]'); if (!d) return;
     if (!d.dataset.sure) { d.dataset.sure = '1'; d.textContent = 'Tap again to delete'; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = 'Delete'; } }, 4000); return; }
-    const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; store.set('spot', null); $('#sumTitle').textContent = 'Trace or scan your first spot to start'; setTab('spot'); } } toast('Spot deleted'); });
+    const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; S.night = null; S.sel = null; store.set('spot', null); ['#list', '#planList', '#tlNight', '#tlAxis'].forEach(q => { const el = $(q); if (el) el.innerHTML = ''; }); $('#spotName').textContent = 'No spot yet'; $('#sumTitle').textContent = 'Trace or scan your first spot to start'; setTab('spot'); } } toast('Spot deleted'); }).catch(() => { delete d.dataset.sure; d.textContent = 'Delete'; toast('That spot couldn\'t be deleted. Try again.'); });
   };
   $('#spots').addEventListener('click', spotClick); $('#pickList').addEventListener('click', spotClick);
   let lastW = innerWidth; /* Safari fires resize when its bars slide while scrolling; only a real width change redraws */
@@ -2624,7 +2690,7 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite(); G360.bind(); EMB.bind(); typeFix(window);
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite(); G360.bind(); EMB.bind(); EDT.bind(); typeFix(window);
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
@@ -2718,6 +2784,189 @@ const ASK = (() => {
     yes: (title, o) => open(Object.assign({ title }, o || {})),
     close: () => close(null)
   };
+})();
+/* ---------- editing a saved spot: fix points by hand, trace a stretch again, a leaves-on and a leaves-off skyline ----------
+   Nothing is written until Save changes. The version before the last change is kept, so it can be brought back. */
+
+/* which skyline a night uses. Leaves off is November to April north of the equator, May to October south of it */
+function seasonOf(s, ymd) {
+  if (!s || !s.winter || !s.winter.mask) return '';
+  const m = s.seasonMode || 'auto'; if (m === 'summer' || m === 'winter') return m;
+  const mo = +String(ymd || '').slice(5, 7) || (new Date().getMonth() + 1), off = s.lat >= 0 ? (mo >= 11 || mo <= 4) : (mo >= 5 && mo <= 10);
+  return off ? 'winter' : 'summer';
+}
+/* swaps the skyline the rest of the app reads (s.mask) for the season of that night; the saved record is untouched */
+function applySeason(s, ymd) {
+  if (!s) return false;
+  if (!s._sum) s._sum = { mask: s.mask, points: s.points };
+  const sea = seasonOf(s, ymd), want = sea === 'winter' ? s.winter.mask : s._sum.mask;
+  const changed = s.mask !== want || (s.sea || '') !== sea;
+  s.mask = want; s.points = sea === 'winter' ? s.winter.points : s._sum.points; s.sea = sea;
+  return changed;
+}
+const baseOf = s => s._sum || { mask: s.mask, points: s.points };
+
+const EDT = (() => {
+  const E = { s: null, sea: 'summer', pts: { summer: [], winter: null }, mode: 'auto', sel: -1, undo: [], dirty: false };
+  const fmt = v => (Math.round(v * 10) / 10).toFixed(1);
+  const num = v => { const x = parseFloat(String(v == null ? '' : v).trim().replace(/^−/, '-').replace(',', '.')); return isFinite(x) ? x : NaN; };
+  /* a scanned skyline has no taps, so it becomes one point every 5° the first time it is edited */
+  function ptsOf(mask, points) {
+    if (Array.isArray(points) && points.length >= 3) return points.map(p => Array.isArray(p) ? { az: wrap360(+p[0]), alt: +p[1] } : { az: wrap360(+p.az), alt: +p.alt }).filter(p => isFinite(p.az) && isFinite(p.alt));
+    const o = []; if (!mask) return o; for (let a = 0; a < 360; a += 5) o.push({ az: a, alt: Math.round(Math.max(0, mask[Math.round(a / MSTEP) % MN]) * 10) / 10 }); return o;
+  }
+  const cur = () => E.pts[E.sea];
+  const sorted = () => cur().map((p, i) => ({ az: p.az, alt: p.alt, i })).sort((a, b) => a.az - b.az);
+  function snap() { E.undo.push(JSON.stringify({ pts: E.pts, sea: E.sea })); if (E.undo.length > 40) E.undo.shift(); E.dirty = true; $('#edUndo').disabled = false; }
+  function undo() { const u = E.undo.pop(); if (!u) return; const o = JSON.parse(u); E.pts = o.pts; E.sea = o.sea; E.sel = -1; $('#edUndo').disabled = !E.undo.length; render(); }
+  function msg(m, bad) { const e = $('#edMsg'); e.textContent = m || ''; e.className = 'msg ' + (bad ? 'bad' : 'ok'); }
+
+  function open(id) {
+    const s = SPOTS.find(x => x.id === id && x.mine); if (!s) { toast('Only your own spots can be edited.'); return; }
+    const b = baseOf(s);
+    E.s = s; E.sel = -1; E.undo = []; E.dirty = false; E.mode = s.seasonMode || 'auto';
+    E.pts = { summer: ptsOf(b.mask, b.points), winter: s.winter && s.winter.mask ? ptsOf(s.winter.mask, s.winter.points) : null };
+    E.sea = s.sea === 'winter' && E.pts.winter ? 'winter' : 'summer';
+    $('#edH').textContent = 'Edit ' + s.name; $('#edName').value = s.name; $('#edMode').value = E.mode;
+    $('#edUndo').disabled = true; msg(b.points && b.points.length >= 3 ? '' : 'This skyline came from a scan, so it shows as a point every 5°. Saving keeps your changes as points.');
+    $('#edPrev').hidden = !s.prev;
+    const dirs = DIRS.map((d, i) => '<option value="' + (i * 22.5) + '">' + d + ', ' + (i * 22.5) + '°</option>').join('');
+    $('#edFrom').innerHTML = dirs; $('#edTo').innerHTML = dirs;
+    const g = sorted().length > 1 ? widestGap(sorted()) : null; /* start on the widest gap, the likeliest stretch to redo */
+    $('#edFrom').value = String(g ? Math.floor(wrap360(g.from) / 22.5) * 22.5 : 0); $('#edTo').value = String(g ? (Math.ceil(wrap360(g.to) / 22.5) % 16) * 22.5 : 90);
+    $('#edS').hidden = false; render();
+    $('#edS .sheetin').scrollTop = 0; $('#edCancel').focus({ preventScroll: true });
+  }
+  async function close(force) {
+    if (!force && E.dirty && !await ASK.yes('Leave without saving?', { note: 'Your changes to ' + E.s.name + ' will be lost. The saved spot stays as it was.', yes: 'Leave', danger: true })) return;
+    $('#edS').hidden = true; E.s = null;
+  }
+  function render() {
+    const hasW = !!E.pts.winter;
+    $('#edSeaSeg').hidden = !hasW; $('#edModeL').hidden = !hasW; $('#edAddW').hidden = hasW; $('#edDelW').hidden = !hasW;
+    $$('#edSeaSeg button').forEach(b => { const on = b.dataset.sea === E.sea; b.classList.toggle('pri', on); b.setAttribute('aria-pressed', on); });
+    $('#edSeaTxt').textContent = hasW ? 'You are editing the ' + (E.sea === 'winter' ? 'leaves-off (winter)' : 'leaves-on (summer)') + ' skyline.' : 'One skyline all year. Add a leaves-off one if bare trees open more sky in winter.';
+    const p = E.sel >= 0 ? cur()[E.sel] : null;
+    $('#edPick').hidden = !p;
+    if (p) { if (document.activeElement !== $('#edAz')) $('#edAz').value = fmt(p.az); if (document.activeElement !== $('#edAlt')) $('#edAlt').value = fmt(p.alt); }
+    draw();
+  }
+  /* the chart: bearing 0 to 360 across, 0° to 60° up */
+  const TOP = 60;
+  function geom() { const c = $('#edCv'), W = c.clientWidth || 320, H = c.clientHeight || 170; return { c, W, H, X: az => az / 360 * W, Y: a => H - 16 - clamp(a, -2, TOP) / TOP * (H - 24), AZ: x => wrap360(x / W * 360), ALT: y => clamp((H - 16 - y) / (H - 24) * TOP, 0, 89) }; }
+  function draw() {
+    const { c, W, H, X, Y } = geom(); if (!c.clientWidth) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue(k).trim();
+    g.fillStyle = col('--sky') || '#0b1020'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = col('--line'); g.lineWidth = 1; g.fillStyle = col('--dim'); g.font = '10px ' + (col('--mono') || 'monospace');
+    [0, 90, 180, 270].forEach((a, i) => { g.beginPath(); g.moveTo(X(a), 0); g.lineTo(X(a), H - 14); g.stroke(); g.fillText('NESW'[i], X(a) + 3, H - 3); });
+    [15, 30, 45].forEach(a => { g.beginPath(); g.moveTo(0, Y(a)); g.lineTo(W, Y(a)); g.stroke(); g.fillText(a + '°', 2, Y(a) - 2); });
+    const q = sorted();
+    if (E.pts.winter) { /* the other season, faint, for comparison */
+      const o = E.pts[E.sea === 'winter' ? 'summer' : 'winter']; if (o.length >= 3) { const m = maskFromPoints(o.slice().sort((a, b) => a.az - b.az)); g.strokeStyle = col('--dim'); g.setLineDash([4, 4]); g.beginPath(); for (let b = 0; b <= MN; b += 2) { const y = Y(m[b % MN]); b ? g.lineTo(X(b * MSTEP), y) : g.moveTo(0, y); } g.stroke(); g.setLineDash([]); }
+    }
+    if (q.length >= 3) {
+      const m = maskFromPoints(q);
+      g.globalAlpha = .3; g.fillStyle = col('--acc'); g.beginPath(); g.moveTo(0, H - 14);
+      for (let b = 0; b <= MN; b += 2) g.lineTo(X(b * MSTEP), Y(m[b % MN]));
+      g.lineTo(W, H - 14); g.closePath(); g.fill(); g.globalAlpha = 1;
+      g.strokeStyle = col('--acc'); g.lineWidth = 1.5; g.beginPath(); for (let b = 0; b <= MN; b += 2) { const y = Y(m[b % MN]); b ? g.lineTo(X(b * MSTEP), y) : g.moveTo(0, y); } g.stroke();
+    }
+    q.forEach(v => { const on = v.i === E.sel; g.fillStyle = on ? col('--warn') || '#f80' : col('--text'); g.beginPath(); g.arc(X(v.az), Y(v.alt), on ? 6 : 3.5, 0, 7); g.fill(); if (on) { g.strokeStyle = col('--text'); g.lineWidth = 1.5; g.stroke(); } });
+  }
+  /* tap a dot to pick it, drag to move it, tap empty sky or ground to add one */
+  let drag = null;
+  function hit(e) {
+    const { c, X, Y } = geom(), r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = -1, bd = 26 * 26; cur().forEach((p, i) => { const dx = X(p.az) - x, dy = Y(p.alt) - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
+    return { best, x, y };
+  }
+  function down(e) {
+    if (e.button > 0) return;
+    const { best, x, y } = hit(e), G = geom();
+    if (best < 0) { snap(); cur().push({ az: Math.round(G.AZ(x) * 10) / 10, alt: Math.round(G.ALT(y) * 10) / 10 }); E.sel = cur().length - 1; msg('Point added. Drag it or type its numbers.'); render(); return; }
+    E.sel = best; drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: Object.assign({}, cur()[best]), moved: false };
+    try { G.c.setPointerCapture(e.pointerId); } catch (er) {}
+    render();
+  }
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const G = geom(), dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+    if (!drag.moved) { snap(); drag.moved = true; }
+    e.preventDefault();
+    const p = cur()[E.sel]; p.az = Math.round(wrap360(drag.p0.az + dx / G.W * 360) * 10) / 10; p.alt = Math.round(clamp(drag.p0.alt - dy / (G.H - 24) * TOP, 0, 89) * 10) / 10;
+    render();
+  }
+  function up(e) { if (drag && e.pointerId === drag.id) drag = null; }
+  function nudge(d) { const p = cur()[E.sel]; if (!p) return; snap(); p.alt = Math.round(clamp(p.alt + d, 0, 89) * 10) / 10; render(); }
+  function typed() {
+    const p = cur()[E.sel]; if (!p) return;
+    const az = num($('#edAz').value), alt = num($('#edAlt').value);
+    if (!isFinite(az) || !isFinite(alt) || alt < 0 || alt > 89) { msg('Bearing is 0 to 360, height is 0 to 89 degrees.', true); return; }
+    if (Math.abs(wrap360(az) - p.az) < 0.05 && Math.abs(alt - p.alt) < 0.05) return;
+    snap(); p.az = Math.round(wrap360(az) * 10) / 10; p.alt = Math.round(alt * 10) / 10; msg(''); render();
+  }
+  function del() { if (E.sel < 0) return; if (cur().length <= 3) { msg('A skyline needs at least 3 points.', true); return; } snap(); cur().splice(E.sel, 1); E.sel = -1; msg('Point deleted. Undo brings it back.'); render(); }
+
+  async function save() {
+    const s = E.s; if (!s) return;
+    const name = String($('#edName').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) { msg('Give the spot a name.', true); $('#edName').focus(); return; }
+    if (SPOTS.some(x => x.id !== s.id && x.mine && x.name.toLowerCase() === name.toLowerCase())) { msg('You already have a spot called ' + name + '. Pick another name.', true); return; }
+    for (const k of ['summer', 'winter']) if (E.pts[k] && E.pts[k].length < 3) { msg('Each skyline needs at least 3 points.', true); return; }
+    const pack = a => { const t = tidyPoints(a); return { mask: maskFromPoints(t), points: t.map(v => [Math.round(v.az * 100) / 100, Math.round(v.alt * 100) / 100]) }; };
+    let old; try { old = await IDB.get(s.id); } catch (e) { old = null; }
+    if (!old) { msg('That spot isn\'t on this device anymore.', true); return; }
+    const sum = pack(E.pts.summer), w = E.pts.winter ? pack(E.pts.winter) : null;
+    const rec = Object.assign({}, old, { name, mask: sum.mask, points: sum.points, made: Date.now(), edited: Date.now(), how: old.how || 'trace' });
+    if (w) { rec.winter = { mask: w.mask, points: w.points, made: Date.now() }; rec.seasonMode = E.mode; } else { delete rec.winter; delete rec.seasonMode; }
+    rec.prev = { name: old.name, mask: old.mask, points: old.points || null, winter: old.winter || null, seasonMode: old.seasonMode || null, made: old.made || 0 };
+    $('#edSave').disabled = true;
+    try { await IDB.put(rec); delete GROUND[s.id]; await refreshSpots(); if (S.spot && S.spot.id === s.id) useSpot(s.id); else renderSpots(); E.dirty = false; close(true); toast(name + ' updated. The version before is kept if you want it back.'); }
+    catch (e) { msg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + ').', true); }
+    $('#edSave').disabled = false;
+  }
+  async function restorePrev() {
+    const s = E.s; let old; try { old = await IDB.get(s.id); } catch (e) { old = null; }
+    if (!old || !old.prev) return;
+    if (!await ASK.yes('Go back to the earlier version of ' + old.name + '?', { note: 'The skyline you have now becomes the earlier version, so you can switch back again.', yes: 'Go back' })) return;
+    const p = old.prev, rec = Object.assign({}, old, { name: p.name || old.name, mask: p.mask, points: p.points, made: Date.now() });
+    if (p.winter) { rec.winter = p.winter; rec.seasonMode = p.seasonMode || 'auto'; } else { delete rec.winter; delete rec.seasonMode; }
+    rec.prev = { name: old.name, mask: old.mask, points: old.points || null, winter: old.winter || null, seasonMode: old.seasonMode || null, made: old.made || 0 };
+    try { await IDB.put(rec); delete GROUND[s.id]; await refreshSpots(); if (S.spot && S.spot.id === s.id) useSpot(s.id); else renderSpots(); E.dirty = false; close(true); toast(rec.name + ' is back to the earlier version.'); }
+    catch (e) { msg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + ').', true); }
+  }
+  async function retrace(all) {
+    if (E.dirty && !await ASK.yes('Save your hand changes first?', { note: 'Tracing again starts from the saved skyline.', yes: 'Save them', no: 'Drop them' })) E.dirty = false;
+    else if (E.dirty) { await save(); if (E.dirty) return; }
+    const s = SPOTS.find(x => x.id === (E.s && E.s.id)) || E.s; if (!s) return;
+    const sea = E.pts.winter ? E.sea : '', from = all ? 0 : +$('#edFrom').value, to = all ? 360 : +$('#edTo').value;
+    if (!all && from === to) { msg('Pick two different directions.', true); return; }
+    $('#edS').hidden = true; E.s = null;
+    TRC.retrace(s, { season: sea, all, from, to });
+  }
+  function bind() {
+    $('#edCancel').onclick = () => close(false);
+    $('#edS').addEventListener('click', e => { if (e.target.id === 'edS') close(false); });
+    $('#edS').addEventListener('keydown', e => { if (e.key === 'Escape') close(false); });
+    $('#edSave').onclick = save;
+    $('#edUndo').onclick = undo;
+    $('#edUp').onclick = () => nudge(1); $('#edDown').onclick = () => nudge(-1); $('#edDel').onclick = del;
+    ['#edAz', '#edAlt'].forEach(q => { $(q).addEventListener('change', typed); $(q).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); typed(); e.target.blur(); } }); });
+    $('#edName').addEventListener('input', () => { E.dirty = true; });
+    $$('#edSeaSeg button').forEach(b => { b.onclick = () => { E.sea = b.dataset.sea; E.sel = -1; render(); }; });
+    $('#edMode').onchange = e => { snap(); E.mode = e.target.value; render(); };
+    $('#edAddW').onclick = () => { snap(); E.pts.winter = JSON.parse(JSON.stringify(E.pts.summer)); E.sea = 'winter'; E.sel = -1; msg('The leaves-off skyline starts as a copy. Lower the points where bare trees let you see more, or trace it again in winter.'); render(); };
+    $('#edDelW').onclick = async () => { if (!await ASK.yes('Remove the leaves-off skyline?', { note: 'The planner then uses the leaves-on skyline all year. Undo brings it back before you save.', yes: 'Remove', danger: true })) return; snap(); E.pts.winter = null; E.sea = 'summer'; E.sel = -1; render(); };
+    $('#edPrev').onclick = restorePrev;
+    $('#edPart').onclick = () => retrace(false); $('#edAll').onclick = () => retrace(true);
+    const c = $('#edCv'); c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    window.addEventListener('resize', () => { if (!$('#edS').hidden) draw(); });
+  }
+  return { bind, open };
 })();
 /* ---------- look up any target the app doesn't list ----------
    Names go to SIMBAD, the database professional astronomers use (its Harvard copy, with Strasbourg as the backup).
@@ -2892,6 +3141,7 @@ const TRC = (() => {
   const eyeM = () => me().hIn * 0.0254 * 0.936; /* eye height is about 93.6% of standing height */
   const scopeM = () => me().scopeIn * 0.0254;
   function corr(p, l) {
+    if (p.fixed) return p.alt; /* a point kept from the saved skyline is already true */
     l = l || L(); if (l.held === 'kneel') return p.alt;
     const d = p.d || DIST[l.dist] || 25;
     return Math.atan(Math.tan(p.alt * R) + (eyeM() - scopeM()) / d) / R;
@@ -2924,11 +3174,11 @@ const TRC = (() => {
     } catch (e) {}
     return { cur: 'Backyard', locs: { 'Backyard': mkLoc() } };
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('This device blocked saving. Private browsing can do that.'); } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(D, (k, v) => k === 'undo' && Array.isArray(v) ? v.slice(-5) : v)); } catch (e) { toast('This device blocked saving. Private browsing can do that.'); } }
   const L = () => D.locs[D.cur];
   function snap() { const u = L().undo; u.push(JSON.stringify(L().points)); if (u.length > 30) u.shift(); }
   function changed() { L().dirty = true; save(); render(); }
-  const trueAz = p => wrap360(p.mag + L().decl + L().off);
+  const trueAz = p => p.fixed ? wrap360(p.az) : wrap360(p.mag + L().decl + L().off);
 
   /* sensors. On an iPhone the compass is solid near level but can jump once the camera tilts up,
      so the compass anchors the gyro heading while the phone is within 15° of level and the gyro carries it at any tilt. */
@@ -2968,13 +3218,17 @@ const TRC = (() => {
         if (r !== 'granted') { m.textContent = 'Motion access was turned down. In Settings, open Safari, turn on Motion and Orientation Access, then reopen the app and try again.'; go.disabled = false; return; }
       }
     } catch (e) { m.textContent = 'Motion access didn\'t start (' + (e && e.name || 'error') + '). Reopen the app and tap Start again.'; go.disabled = false; return; }
-    if (!S.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); }
+    listen(true);
     $('#hStart').hidden = true; go.disabled = false; /* hide the cover first, so a slow camera can't leave it over the cross */
     S.started = true; S.on = true; L().footD = null; footNote(); if (S.cam !== 'on') ensureCam(); lock(); cover();
     setTimeout(() => { if (S.on && !S.live) $('#hHintT').textContent = 'No compass reading yet. Move the phone in a figure eight. If nothing changes, check Motion and Orientation Access for Safari.'; }, 3000);
     loop();
   }
-  async function lock() { try { if (navigator.wakeLock) S.lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  async function lock() { /* one screen lock at a time, and none once you've left the trace step */
+    if (!navigator.wakeLock || (S.lock && !S.lock.released) || S.locking) return; S.locking = true;
+    try { const l = await navigator.wakeLock.request('screen'); if (S.tab3 && !document.hidden) S.lock = l; else l.release().catch(() => {}); } catch (e) {} finally { S.locking = false; }
+  }
+  function listen(on) { const f = on ? 'addEventListener' : 'removeEventListener'; window[f]('deviceorientation', onOrient, true); window[f]('deviceorientationabsolute', onOrient, true); }
   /* the camera. Older iPad Safari is picky, so it gets its own tap, asks with simpler settings if the first ask fails,
      checks that a picture really arrives, and says in plain words what to do when it doesn't */
   function camSay(m) {
@@ -3011,6 +3265,7 @@ const TRC = (() => {
     v.srcObject = stream;
     try { await v.play(); } catch (e) {} /* muted inline video can play without a tap, a tap on the view retries */
     const ok = await new Promise(res => { if (v.videoWidth) return res(true); const t0 = Date.now(), iv = setInterval(() => { if (v.videoWidth || Date.now() - t0 > 4000) { clearInterval(iv); res(!!v.videoWidth); } }, 150); });
+    if (!S.tab3 || v.srcObject !== stream) { stream.getTracks().forEach(t => t.stop()); return false; } /* you left while it warmed up, so no false error */
     if (!ok) { S.cam = 'err'; const m = 'The camera opened but no picture came through. Tap Try the camera again, or close and reopen the app.'; msg.textContent = m; camSay(m); cover(); return false; }
     S.cam = 'on'; msg.textContent = ''; camSay(''); cover(); return true;
   }
@@ -3031,19 +3286,21 @@ const TRC = (() => {
   function wake() { /* the trace step is on screen */
     S.tab3 = true; cover();
     if (!S.started) { if (S.cam === 'off' && S.camAsked) ensureCam(); return; }
-    S.on = true; S.k = null; S.hist = []; ensureCam(); lock(); loop();
+    S.on = true; S.k = null; S.hist = []; listen(true); ensureCam(); lock(); loop();
   }
   function sleep() { /* camera and sensors off to save battery whenever the trace step isn't showing */
-    S.tab3 = false; S.on = false; stopCam(); if (S.lock) { S.lock.release().catch(() => {}); S.lock = null; }
+    S.tab3 = false; S.on = false; listen(false); stopCam(); if (S.lock) { S.lock.release().catch(() => {}); S.lock = null; }
   }
   function show() { /* the tab opened */
     render(); go(step, true);
   }
   function hide() { sleep(); }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !S.tab3) return;
+    if (!S.tab3) return;
+    if (document.visibilityState !== 'visible') { stopCam(); return; } /* no camera running behind another app */
     S.k = null; S.hist = []; /* the gyro can restart from a new zero after the phone sleeps */
-    if (S.started || S.cam !== 'err') ensureCam(); lock();
+    if (S.started || S.camAsked) ensureCam(); else cover();
+    lock();
   });
 
   /* ---------- one step at a time: Spot, Setup, Trace, Save ---------- */
@@ -3055,7 +3312,8 @@ const TRC = (() => {
     $('#hBack').hidden = n === 1; $('#hNext').hidden = n === 2 || n === 4;
     $('#hNext').textContent = n === 3 ? 'Done tracing' : 'Next';
     $('#hStepTxt').textContent = 'Step ' + n + ' of 4';
-    if (n === 3) wake(); else if (S.tab3 !== false || was === 3) sleep();
+    if (n === 3) { if (!S.tab3) wake(); } else if (S.tab3 !== false || was === 3) sleep();
+    if (n !== 3) { $('#hStarGo').disabled = L().lat == null || !$('#hStarSel').value; $('#hStarUse').disabled = false; }
     if (n === 3 || n === 4) draw();
     if (n === 4) saveSum();
     if (n === 2) setLine();
@@ -3168,6 +3426,7 @@ const TRC = (() => {
     const g = n < 2 ? 360 : widestGap(q).size;
     let sum = n ? n + ' point' + (n === 1 ? '' : 's') + '. Widest gap ' + Math.round(g) + '°' + (g > 30 ? ', so add a few more there.' : '.') : 'No points yet. Start the camera, aim at a treetop and tap.';
     if (n && g > BIG_GAP) sum += ' Gaps over ' + BIG_GAP + '° count as blocked until you fill them.';
+    if (l.redo) sum = 'Tracing again from ' + l.redo.from + ' to ' + l.redo.to + (l.season ? ', ' + (l.season === 'winter' ? 'leaves-off' : 'leaves-on') + ' skyline' : '') + '. ' + sum;
     $('#hSum').textContent = sum;
     const linked = l.spotId && SPOTS.find(s => s.id === l.spotId);
     $('#hDirty').textContent = !n ? '' : l.dirty ? (linked ? 'Changes not saved to ' + linked.name : 'Not saved as a spot yet') : linked ? 'Saved as ' + linked.name : '';
@@ -3274,15 +3533,21 @@ const TRC = (() => {
       if (same && !await ASK.yes('Replace your spot ' + same.name + ' with this trace?', { note: 'You already have a spot with this name.', yes: 'Replace' })) { msg('Rename this trace to keep both.', true); return; }
       id = same ? same.id : 't' + Date.now().toString(36);
     }
-    const old = SPOTS.find(s => s.id === id);
+    const old = SPOTS.find(s => s.id === id), ob = old ? baseOf(old) : null;
     const pts = tidyPoints(q.map(v => ({ az: v.az, alt: v.alt })));
-    const rec = { id, name: D.cur, lat: l.lat, lon: l.lon, tz: old && old.tz ? old.tz : guessTz(l.lon, l.lat), mask: maskFromPoints(pts), scanned: new Array(MN).fill(1), cov: null, strip: null, line: null, unscan: 0,
+    const rec = { id, name: old && l.spotId === id ? old.name : D.cur, lat: l.lat, lon: l.lon, tz: old && old.tz ? old.tz : guessTz(l.lon, l.lat), mask: maskFromPoints(pts), scanned: new Array(MN).fill(1), cov: null, strip: null, line: null, unscan: 0,
       made: Date.now(), how: 'trace', points: pts.map(v => [Math.round(v.az * 100) / 100, Math.round(v.alt * 100) / 100]),
       trace: { held: l.held === 'kneel' ? 'kneeling at the scope' : 'standing, lifted to the scope lens', declination: l.decl, offset: l.off, north_check: l.cals.map(c => c.name).join(' '), phone: S.src === 'ios' ? 'iPhone compass and gyro' : S.src === 'abs' ? 'absolute orientation' : '', made: new Date().toISOString() } };
+    if (old) { /* the other season stays, and the version before this save is kept so it can be brought back */
+      const nu = { mask: rec.mask, points: rec.points, made: Date.now() };
+      if (l.season === 'winter') { rec.mask = ob.mask; rec.points = ob.points; rec.winter = nu; } else if (old.winter) rec.winter = old.winter;
+      if (rec.winter) rec.seasonMode = old.seasonMode || 'auto';
+      rec.prev = { name: old.name, mask: ob.mask, points: ob.points || null, winter: old.winter || null, seasonMode: old.seasonMode || null, made: old.made || 0 };
+    }
     $('#hSave').disabled = true;
     try {
       await IDB.put(rec); delete GROUND[id];
-      l.spotId = id; l.dirty = false; save();
+      l.spotId = id; l.dirty = false; delete l.redo; save();
       await refreshSpots(); useSpot(id); render(); msg('');
       setTab('plan'); toast(rec.name + (old ? ' updated' : ' saved') + '. Here\'s what clears your skyline.');
     } catch (e) { msg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + '). Private browsing can block saving.', true); }
@@ -3296,7 +3561,7 @@ const TRC = (() => {
   function bind() {
     $('#hGo').onclick = start;
     $('#hCamGo').onclick = () => { S.camAsked = true; ensureCam(); };
-    $('#hVid').addEventListener('click', () => { const v = $('#hVid'); if (v.srcObject && v.paused) v.play().catch(() => {}); });
+    $('#hVid').addEventListener('click', () => { const v = $('#hVid'); if (v.srcObject && v.paused) { S.resumed = Date.now(); v.play().catch(() => {}); } });
     $('#hBack').onclick = () => go(step - 1);
     $('#hNext').onclick = next;
     $('#hSetOk').onclick = () => go(3);
@@ -3304,7 +3569,7 @@ const TRC = (() => {
     $('#hTap').addEventListener('pointerdown', grab);
     $('#hTap').onclick = onTap;
     $('#hCam').addEventListener('pointerdown', () => { if ($('#hStart').hidden) grab(); });
-    $('#hCam').addEventListener('click', () => { if ($('#hStart').hidden && !$('#hTap').disabled) onTap(); });
+    $('#hCam').addEventListener('click', e => { if (e.target.closest('#hCamErr') || Date.now() - (S.resumed || 0) < 400) return; if ($('#hStart').hidden && !$('#hTap').disabled) onTap(); });
     $('#hUndo').onclick = undo;
     $('#hClear').onclick = clearAll;
     $('#hArmCancel').onclick = disarm;
@@ -3340,10 +3605,27 @@ const TRC = (() => {
     if (!Object.values(D.locs).some(l => l.points.length)) $('#hHow').open = true;
     S.cam = 'off'; cover();
   }
-  return { bind, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
+  /* from Edit spot: the saved skyline comes in as fixed points, minus the stretch to trace again */
+  function retrace(sp, o) {
+    const b = o.season === 'winter' && sp.winter ? sp.winter : baseOf(sp);
+    const inArc = az => { const a = wrap360(az - o.from), span = wrap360(o.to - o.from) || 360; return a <= span; };
+    const src = Array.isArray(b.points) && b.points.length >= 3 ? b.points.map(p => ({ az: +p[0], alt: +p[1] })) : Array.from({ length: 72 }, (_, i) => ({ az: i * 5, alt: Math.max(0, b.mask[Math.round(i * 5 / MSTEP) % MN]) }));
+    const keep = o.all ? [] : src.filter(p => !inArc(p.az));
+    const key = cleanName(sp.name + (o.season === 'winter' ? ' leaves off' : ''));
+    if (has(D.locs, key) && D.locs[key].points.length && D.locs[key].spotId !== sp.id) D.locs[key + ' 2'] = D.locs[key]; /* an unrelated trace with that name is kept under another name */
+    const l = has(D.locs, key) && D.locs[key].spotId === sp.id ? D.locs[key] : (D.locs[key] = mkLoc());
+    D.cur = key; if (l.points.length) snap(); /* Undo on the trace step brings back what was here */
+    l.spotId = sp.id; l.season = o.season || ''; l.lat = sp.lat; l.lon = sp.lon; fixDecl(l);
+    l.points = keep.map(p => ({ fixed: true, az: Math.round(wrap360(p.az) * 100) / 100, alt: Math.round(p.alt * 100) / 100 }));
+    l.redo = o.all ? { from: 'north', to: 'north, all the way around' } : { from: dirName(o.from), to: dirName(o.to) };
+    l.dirty = true; disarm(); save();
+    setTab('trace'); go(3);
+    toast(o.all ? 'Trace the whole skyline again. Your saved spot stays as it is until you tap Update at the end.' : 'Trace from ' + dirName(o.from) + ' to ' + dirName(o.to) + '. The rest of your skyline is kept, and the saved spot stays as it is until you tap Update.');
+  }
+  return { bind, retrace, show() { useSpotLoc(); show(); }, hide, render, draw: () => draw(), data: () => D, merge(d) { /* from a backup: new traces are added, a trace with the same name keeps the one with more points */
     if (!d || !d.locs) return 0; let n = 0;
     Object.keys(d.locs).forEach(k => { const l = d.locs[k]; if (!l || !Array.isArray(l.points)) return; const mine = D.locs[k];
-      if (!mine || (mine.points || []).length < l.points.length) { D.locs[k] = Object.assign(mkLoc(), l, { undo: [] }); fixDecl(D.locs[k]); n++; } });
+      if (!mine || (mine.points || []).length < l.points.length) { const m = Object.assign(mkLoc(), l, { undo: [] }); m.cals = Array.isArray(m.cals) ? m.cals : []; if (l.dirty == null) m.dirty = !!m.points.length; if (!l.held) m.held = m.points.length ? 'kneel' : 'stand'; if (!l.dist) m.dist = 'mid'; D.locs[k] = m; fixDecl(m); n++; } });
     save(); render(); return n; } };
 })();
 /* ---------- your night: build, random, swap one, undo, and a zoomable timeline you can drag ---------- */
@@ -3415,16 +3697,18 @@ function swapOne(i) { /* another target that stays clear of your skyline for the
 function tlTicks(w, inner) {
   const nt = getNight(), W = inner.clientWidth || 600, pxH = W / ((w[1] - w[0]) * nt.dt / 3600000), out = [];
   const step = pxH > 260 ? 900000 : pxH > 130 ? 1800000 : pxH > 46 ? 3600000 : 7200000;
-  const first = Math.ceil(tOfK(w[0]) / step) * step;
-  for (let t = first; t <= tOfK(w[1]); t += step) {
+  /* walk in 15 minute steps and keep the ones on the spot's own clock, so zones like EST, India or Nepal still get labels */
+  const Q = 900000, first = Math.ceil(tOfK(w[0]) / Q) * Q, sm = step / 60000;
+  for (let t = first; t <= tOfK(w[1]); t += Q) {
     const p = ((t - nt.t0) / nt.dt - w[0]) / (w[1] - w[0]) * 100; if (p < 1 || p > 99) continue;
-    const hr = +hm24(t, S.spot.tz).slice(3) === 0;
-    if (step === 7200000 && +hm24(t, S.spot.tz).slice(0, 2) % 2) continue;
+    const hm = hm24(t, S.spot.tz), lh = +hm.slice(0, 2), lm = +hm.slice(3), hr = lm === 0;
+    if ((lh * 60 + lm) % sm) continue;
     out.push('<span class="tick' + (hr ? '' : ' sub') + '" style="left:' + p + '%">' + (hr ? fH(t) : fT(t).replace(/\s?[ap]m$/i, '')) + '</span>');
   }
   return out.join('');
 }
 function renderPlan() {
+  if (!S.spot) return;
   const p = planNow(), w = win(), tl = $('#tlNight'), nt = getNight();
   if (EDIT != null && !p[EDIT]) EDIT = null;
   tl.style.width = (TLZ * 100) + '%';
@@ -3526,6 +3810,8 @@ function bindTimeline() {
   };
   tl.addEventListener('pointerup', end);
   tl.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (drag && e.pointerId === drag.pid) cancel(); });
+  /* a press that ends outside the timeline (mouse or trackpad) must still be forgotten, or later taps look like a pinch */
+  window.addEventListener("pointerup", e => pts.delete(e.pointerId)); window.addEventListener("pointercancel", e => pts.delete(e.pointerId));
 }
 
 /* ---------- target pictures: Digitized Sky Survey colour cutouts from CDS Strasbourg, made on request ----------
@@ -3730,10 +4016,11 @@ function bindPics() {
    Open-Meteo forecast (clouds by layer, wind, dew, jet stream) and air quality (haze, as aerosol optical depth).
    Free, no key. The spot is rounded to 2 decimals (about 1 km) before it is sent. Saved on the device for use without signal. */
 const WX = (() => {
-  const FRESH = 30 * 60000, inflight = {};
+  const FRESH = 30 * 60000, RETRY = 5 * 60000, inflight = {}, MEM = {};
   const keyOf = s => s.lat.toFixed(2) + ',' + s.lon.toFixed(2);
-  const get = k => { try { return JSON.parse(localStorage.getItem('smp3:wx:' + k)); } catch (e) { return null; } };
+  const get = k => { let v = null; try { v = JSON.parse(localStorage.getItem('smp3:wx:' + k)); } catch (e) {} return MEM[k] && (!v || MEM[k].t > v.t) ? MEM[k] : v; };
   function put(k, v) {
+    MEM[k] = v; /* kept in memory too, so a full storage can't cause a fetch loop */
     try { localStorage.setItem('smp3:wx:' + k, JSON.stringify(v)); }
     catch (e) { prune(true); try { localStorage.setItem('smp3:wx:' + k, JSON.stringify(v)); } catch (e2) {} }
   }
@@ -3746,7 +4033,7 @@ const WX = (() => {
     const la = s.lat.toFixed(2), lo = s.lon.toFixed(2);
     const fu = 'https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,temperature_2m,dew_point_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_speed_250hPa,precipitation_probability&timezone=GMT&forecast_days=7&wind_speed_unit=mph&temperature_unit=fahrenheit&timeformat=unixtime';
     const au = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + la + '&longitude=' + lo + '&hourly=aerosol_optical_depth&timezone=GMT&forecast_days=7&timeformat=unixtime';
-    const j = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    const j = u => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), 20000); return fetch(u, { cache: 'no-store', signal: ac ? ac.signal : undefined }).finally(() => clearTimeout(tm)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); };
     const [f, a] = await Promise.allSettled([j(fu), j(au)]);
     if (f.status !== 'fulfilled' || !f.value.hourly || !f.value.hourly.time) throw new Error('forecast');
     return { t: Date.now(), f: f.value.hourly, a: a.status === 'fulfilled' && a.value.hourly ? a.value.hourly : null };
@@ -3786,15 +4073,16 @@ const WX = (() => {
     const hours = []; for (let t = first; t <= last; t += 3600000) hours.push(t);
     let d = get(k);
     const stale = !d || Date.now() - d.t > FRESH;
-    if (stale && navigator.onLine !== false && !inflight[k]) {
-      inflight[k] = fetchFor(s).then(v => { put(k, v); prune(false); }).catch(() => { inflight[k + ':err'] = Date.now(); }).then(() => { delete inflight[k]; if (S.spot && keyOf(S.spot) === k) render(); });
+    const errAt = inflight[k + ':err'] || 0, cooling = Date.now() - errAt < RETRY;
+    if (stale && navigator.onLine !== false && !inflight[k] && !cooling) {
+      inflight[k] = fetchFor(s).then(v => { put(k, v); prune(false); delete inflight[k + ':err']; }).catch(() => { inflight[k + ':err'] = Date.now(); }).then(() => { delete inflight[k]; if (S.spot && keyOf(S.spot) === k) render(); });
     }
     const msg = $('#wxMsg'), box = $('#wx');
     const tooFar = hours[0] > Date.now() + 7 * 86400000, past = hours[hours.length - 1] < Date.now() - 3600000;
     const showMsg = m => { box.hidden = true; msg.hidden = false; msg.textContent = m; verdict(null); };
     if (past) return showMsg('This night has passed, so there is no forecast to show.');
     if (tooFar) return showMsg('Forecasts reach 7 days ahead, so this night has none yet.');
-    if (!d) return showMsg(inflight[k] ? 'Getting the forecast…' : 'No forecast saved yet. It loads when you have a signal, then stays on this device for the field.');
+    if (!d) return showMsg(inflight[k] ? 'Getting the forecast…' : cooling && navigator.onLine !== false ? 'The forecast didn\'t load. It tries again by itself in a few minutes.' : 'No forecast saved yet. It loads when you have a signal, then stays on this device for the field.');
     d.ix = new Map(d.f.time.map((x, i) => [x, i])); d.aix = d.a && d.a.time ? new Map(d.a.time.map((x, i) => [x, i])) : null;
     const H = hours.map(t => ({ t, h: hour(d, t), sun: nt.sun[kOfT(t)], moon: nt.moon[kOfT(t)] }));
     if (!H.some(x => x.h)) return showMsg('The saved forecast doesn\'t cover this night yet. It updates when you have a signal.');
@@ -3803,7 +4091,7 @@ const WX = (() => {
     const row = (label, f) => '<span class="rl">' + label + '</span>' + H.map((x, i) => f(x, i)).join('');
     const cell = (x, i, bg, txt, any) => '<span class="c' + (!x.h && !any ? ' nd' : '') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + (txt != null ? ' num' : '') + '" data-t="' + x.t + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (txt != null ? txt : '') + '</span>';
     const lvlBg = l => l == null ? '' : cellBg((l - 1) / 3);
-    let g = row('', x => '<span class="hh">' + fH(x.t) + '</span>');
+    let g = row('', x => '<span class="hh">' + (+hm24(x.t, S.spot.tz).slice(3) ? hm24(x.t, S.spot.tz).replace(/^0/, '') : fH(x.t)) + '</span>');
     g += row('Shoot', (x, i) => '<span class="c v ' + (x.h ? x.h.v : 'nd') + (x.sun > -12 ? ' tw' : '') + (SEL === x.t ? ' sel' : '') + '" data-t="' + x.t + '"></span>');
     g += row('Clouds', (x, i) => cell(x, i, x.h ? cellBg(x.h.cover) : ''));
     g += row('Low', (x, i) => cell(x, i, x.h ? cellBg(x.h.lo / 100) : ''));
@@ -3874,7 +4162,7 @@ function setTab(t) {
   const prev = S.tab; S.tab = t; store.set('tab', t);
   [['plan', 'tPlan', 'pPlan'], ['sky', 'tSky', 'pSky'], ['trace', 'tTrace', 'pTrace'], ['spot', 'tSpot', 'pSpot'], ['learn', 'tLearn', 'pLearn'], ['night', 'tNight', 'pNight'], ['mysky', 'tMySky', 'pMySky']].forEach(([n, b, p]) => { $('#' + b).setAttribute('aria-selected', n === t); $('#' + b).tabIndex = n === t ? 0 : -1; $('#' + p).hidden = n !== t; });
   if (prev === 'trace' && t !== 'trace') TRC.hide();
-  if (t === 'trace') TRC.show();
+  if (t === 'trace' && prev !== 'trace') TRC.show();
   if (t === 'sky' && S.spot) renderSky();
   if (t === 'spot' && $('#wiz').hidden) renderSpots();
   window.scrollTo(0, 0);
@@ -3918,7 +4206,15 @@ async function unpackSpot(o) {
   }
   return s;
 }
+let BK_READY = null; /* a packed backup waiting for a second tap, because iOS only shares right after a tap */
+async function shareReady() {
+  const r = BK_READY; BK_READY = null; $('#bkSave').textContent = 'Back up all spots';
+  try { await navigator.share({ files: [r.f], title: 'Sky Planner backup' }); store.set('bkAt', Date.now()); bkMsg('Backed up ' + r.what + '. On your other device, open Spots and tap Restore a backup.'); }
+  catch (e) { bkMsg(e && e.name === 'AbortError' ? 'Backup cancelled.' : 'The share sheet didn\'t open. Tap Back up all spots to try again.', e && e.name !== 'AbortError'); }
+}
 async function backupSave() {
+  if (BK_READY && Date.now() - BK_READY.at < 120000) return shareReady();
+  BK_READY = null;
   bkMsg('Packing…');
   let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
   const file = { app: 'sky-planner', v: 1, made: new Date().toISOString(), spots: await Promise.all(mine.map(packSpot)), traces: TRC.data(), plans: store.get('plans', []) };
@@ -3928,11 +4224,16 @@ async function backupSave() {
   try { /* the share sheet works best on iPhone and iPad, including from the home screen */
     const f = new File([json], fn, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sky Planner backup' }); store.set('bkAt', Date.now()); bkMsg('Backed up ' + what + '. On your other device, open Spots and tap Restore a backup.'); return; }
-  } catch (e) { if (e && e.name === 'AbortError') { bkMsg('Backup cancelled.'); return; } }
+  } catch (e) {
+    if (e && e.name === 'AbortError') { bkMsg('Backup cancelled.'); return; }
+    if (e && e.name === 'NotAllowedError') { BK_READY = { f: new File([json], fn, { type: 'application/json' }), what, at: Date.now() }; $('#bkSave').textContent = 'Share the backup'; bkMsg('Your backup of ' + what + ' is packed. Tap Share the backup to save it.'); return; }
+  }
   try {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = fn;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    store.set('bkAt', Date.now()); bkMsg('Saved ' + what + ' to your downloads as ' + fn + '.');
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) bkMsg('Your backup ' + fn + ' should open now. If it does, tap its share button and Save to Files. If nothing opened, tap Back up all spots again.');
+    else { store.set('bkAt', Date.now()); bkMsg('Saved ' + what + ' to your downloads as ' + fn + '.'); }
   } catch (e) { bkMsg('This browser can\'t save files here.', true); }
 }
 async function backupLoad(f) {
@@ -3955,7 +4256,7 @@ async function backupLoad(f) {
   }
   const nt = d.traces ? TRC.merge(d.traces) : 0;
   if (Array.isArray(d.plans)) { const have = store.get('plans', []), ids = new Set(have.map(p => p.pid)); store.set('plans', have.concat(d.plans.filter(p => p && p.pid && !ids.has(p.pid) && Array.isArray(p.items))).slice(-40)); }
-  await refreshSpots(); if (!S.spot && SPOTS.length) useSpot(SPOTS[0].id); else renderSpots();
+  await refreshSpots(); if (!S.spot && SPOTS.length) useSpot(SPOTS[0].id); else if (S.spot && SPOTS.some(x => x.id === S.spot.id)) { useSpot(S.spot.id); renderSpots(); } else renderSpots();
   bkMsg('Restored ' + added + (added === 1 ? ' spot' : ' spots') + (kept ? ', kept ' + kept + ' you already had' : '') + (nt ? ', and ' + nt + (nt === 1 ? ' trace' : ' traces') : '') + '.');
 }
 function bindExtra() {
@@ -4049,8 +4350,8 @@ const STEPS = [
     fine: 'An iPad without a SIM has no GPS, so type the coordinates or an MGRS grid when you trace or import a spot.',
     ok: () => !!S.spot, act: [['Change spot', () => goStep(() => openPick(true))]] },
   { k: 'night', t: 'Check the night',
-    say: () => 'Planning for ' + (S.date === nightDateIn(S.spot.tz) ? 'tonight, ' : '') + fmtDate(S.date) + ', dark ' + (getNight().darkStart ? 'from ' + fT(getNight().darkStart) + ' to ' + fT(getNight().darkEnd) : 'not at all') + '.',
-    ok: () => S.date >= nightDateIn(S.spot.tz), act: [['Night before', () => { setDate(addDays(S.date, -1)); renderOff(); }], ['Night after', () => { setDate(addDays(S.date, 1)); renderOff(); }]] },
+    say: () => { if (!S.spot) return 'Pick a spot first.'; const n = getNight(); return 'Planning for ' + (S.date === nightDateIn(S.spot.tz) ? 'tonight, ' : '') + fmtDate(S.date) + ', dark ' + (n.darkStart ? 'from ' + fT(n.darkStart) + (n.darkEnd ? ' to ' + fT(n.darkEnd) : ' until morning') : n.darkEnd ? 'until ' + fT(n.darkEnd) : 'not at all') + '.'; },
+    ok: () => !!S.spot && S.date >= nightDateIn(S.spot.tz), act: [['Night before', () => { setDate(addDays(S.date, -1)); renderOff(); }], ['Night after', () => { setDate(addDays(S.date, 1)); renderOff(); }]] },
   { k: 'wx', t: 'Save the forecast',
     say: () => { const d = wxSaved(); return OFF.wxMsg || (d ? 'Saved ' + (Date.now() - d.t < 3600000 ? Math.max(1, Math.round((Date.now() - d.t) / 60000)) + ' min ago' : Math.round((Date.now() - d.t) / 3600000) + ' h ago') + '.' + (WX.H && WX.H.key === WX.key() ? '' : ' It doesn\'t cover this night yet.') : 'Not saved yet.'); },
     fine: 'Forecasts reach 7 days out. Get it as close to leaving as you can.',
@@ -4067,7 +4368,7 @@ const STEPS = [
       return (sw ? 'The app is saved for use without signal.' : 'Not saved yet. Open the app once more with a signal, then check again.') + (home ? ' You\'re in the home screen app, good.' : ' You\'re in the browser. On iPhone and iPad the home screen icon keeps its own copy, plan and pictures, so run this checklist from the icon you\'ll use in the field.'); },
     ok: () => !!(navigator.serviceWorker && navigator.serviceWorker.controller), act: [['Check again', () => renderOff()]] },
   { k: 'backup', t: 'Back up your spots',
-    say: () => { const at = store.get('bkAt', 0); return !SPOTS.some(s => s.mine) ? 'No spots of your own yet, nothing to back up.' : at >= latestSpot() ? 'Backed up ' + fmtDate(ymdIn(S.spot.tz, at)) + '.' : 'Not backed up since your last change.'; },
+    say: () => { const at = store.get('bkAt', 0); return !SPOTS.some(s => s.mine) ? 'No spots of your own yet, nothing to back up.' : at >= latestSpot() ? 'Backed up ' + fmtDate(ymdIn(S.spot ? S.spot.tz : Intl.DateTimeFormat().resolvedOptions().timeZone, at)) + '.' : 'Not backed up since your last change.'; },
     fine: 'A phone that gets reset loses its spots. The backup file brings them back.',
     ok: () => !SPOTS.some(s => s.mine) || store.get('bkAt', 0) >= latestSpot(), act: [['Back up now', () => goStep(() => { setTab('spot'); backupSave(); })]] },
   { k: 'test', t: 'Test it with no signal',
@@ -4092,19 +4393,24 @@ async function openOff(at) {
   closeSheets(); $('#offResume').hidden = true; $('#off').hidden = false;
   if (at == null) { const st = offStatus(); OFF.i = Math.max(0, st.indexOf(false)); } else OFF.i = at;
   renderOff(); $('#off .sheetin').scrollTop = 0;
-  const p = await picsSaved(); OFF.pics = p.need > 0 && p.have >= p.need; if (!OFF.busy) OFF.picMsg = p.no ? 'This browser can\'t save pictures.' : p.have >= p.need ? 'All ' + p.need + ' pictures saved.' : p.have ? p.have + ' of ' + p.need + ' saved.' : ''; renderOff();
+  let p = { need: 0, have: 0, no: true }; try { p = await picsSaved(); } catch (e) {} OFF.pics = p.need > 0 && p.have >= p.need; if (!OFF.busy) OFF.picMsg = p.no ? 'This browser can\'t save pictures.' : p.have >= p.need ? 'All ' + p.need + ' pictures saved.' : p.have ? p.have + ' of ' + p.need + ' saved.' : ''; renderOff();
 }
 function goStep(fn) { $('#off').hidden = true; fn(); $('#offResume').hidden = false; }
 async function savePics() {
   if (OFF.busy) return; if (!('caches' in window)) { OFF.picMsg = 'This browser can\'t save pictures.'; renderOff(); return; }
   if (navigator.onLine === false) { OFF.picMsg = 'No signal right now. Try again on Wi-Fi.'; renderOff(); return; }
-  OFF.busy = true; const u = picUrls(), c = await caches.open(PICS); let done = 0, bad = 0, i = 0;
+  OFF.busy = true;
+  try { await savePicsRun(); } catch (e) { OFF.picMsg = 'Pictures couldn\'t be saved on this device (' + (e && e.name || 'storage blocked') + ').'; }
+  finally { OFF.busy = false; renderOff(); }
+}
+async function savePicsRun() {
+  const u = picUrls(), c = await caches.open(PICS); let done = 0, bad = 0, i = 0;
   const keep = new Set(u), old = await c.keys(); if (old.length > 400) for (const r of old.slice(0, old.length - 300)) if (!keep.has(r.url)) await c.delete(r);
   const one = async () => { while (i < u.length) { const x = u[i++];
     try { if (!(await c.match(x))) { const r = await fetch(x, { mode: 'cors' }); if (!r.ok) throw 0; await c.put(x, r); } done++; } catch (e) { bad++; }
     OFF.picMsg = 'Saving ' + (done + bad) + ' of ' + u.length + '…'; renderOff(); } };
   await Promise.all([one(), one(), one(), one()]);
-  OFF.busy = false; OFF.pics = !bad;
+  OFF.pics = !bad;
   OFF.picMsg = bad ? 'Saved ' + done + ' of ' + u.length + '. ' + bad + ' didn\'t load, tap Save pictures to try those again.' : 'All ' + u.length + ' pictures saved.';
   renderOff();
 }
@@ -4231,17 +4537,19 @@ const PF = (() => {
         if (r !== 'granted') { say('Motion access was turned down. Close the app fully and open it again to be asked again.', true); return; }
       }
     } catch (e) { say('Your browser blocked motion access. Open the app from its home screen icon or in Safari and try again.', true); return; }
-    if (!P.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); P.started = true; }
+    P.started = true;
     $('#pfStart').hidden = true; go();
     setTimeout(() => { if (P.on && !F.f) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
   }
   async function go() {
     P.on = true; P.k = null; P.hit = false; P.vo = null; P.t0 = performance.now(); F.f = null; F.n = -1; RAW.n = 0; E.rr = 0;
-    try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); /* only while it's open */
+    try { if (navigator.wakeLock && !(P.lock && !P.lock.released)) { const l = await navigator.wakeLock.request('screen'); if (P.on) P.lock = l; else l.release().catch(() => {}); } } catch (e) {}
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
   function close() {
     if (P.locked) unlock(); P.on = false; $('#pf').hidden = true; if (P.raf) cancelAnimationFrame(P.raf); P.raf = 0;
+    window.removeEventListener('deviceorientation', onOrient, true); window.removeEventListener('deviceorientationabsolute', onOrient, true);
     try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null;
   }
   function say(m, bad) { const e = E.msg || $('#pfMsg'), c = 'pfmsg' + (bad ? ' bad' : ''); if (e.textContent !== m) e.textContent = m; if (e.className !== c) e.className = c; }
@@ -4685,18 +4993,28 @@ const G360 = (() => {
     say('Stand where the scope sits. Tap Start, then allow the camera and motion if asked.'); ring(); $('#g3Start').focus({ preventScroll: true });
   }
   async function start() {
+    if (G.on || G.starting) return; G.starting = true; const run = G.run = (G.run || 0) + 1, b = $('#g3Start'); b.disabled = true;
+    try { await start2(run); } finally { G.starting = false; b.disabled = false; }
+  }
+  /* closed while still opening: let go of whatever was already taken */
+  const gone = run => run !== G.run || $('#g360').hidden;
+  async function start2(run) {
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { say('Motion access was turned down. Close the app fully and open it again to be asked again.', true); return; }
       }
     } catch (e) { say('Motion access was blocked. Open the app from its home screen icon or in Safari and try again.', true); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser can\'t open the camera. Use Panorama or Several photos instead.', true); return; }
-    try { G.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); }
+    if (gone(run)) return;
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); }
     catch (e) { say(e && e.name === 'NotAllowedError' ? 'Camera access was turned down. Allow it in Settings for Safari, then try again.' : 'No camera found here. Use Panorama or Several photos instead.', true); return; }
+    if (gone(run)) { st.getTracks().forEach(t => t.stop()); return; }
+    if (G.stream) G.stream.getTracks().forEach(t => t.stop()); G.stream = st;
     const v = $('#g3V'); v.srcObject = G.stream; try { await v.play(); } catch (e) {}
+    if (gone(run)) { stop(); return; }
     window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true);
     G.on = true; $('#g3Start').hidden = true;
-    try { if (navigator.wakeLock) G.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    await relock(); if (gone(run)) { stop(); return; }
     say('Hold the phone upright at eye level, horizon across the middle.');
     setTimeout(() => { if (G.on && G.mag == null) say('No compass found. Guided 360 needs a phone or tablet with a compass.', true); }, 3000);
     if (!G.raf) G.raf = requestAnimationFrame(tick);
@@ -4707,7 +5025,10 @@ const G360 = (() => {
     if (G.stream) G.stream.getTracks().forEach(t => t.stop()); G.stream = null; $('#g3V').srcObject = null;
     try { if (G.lock) G.lock.release(); } catch (e) {} G.lock = null;
   }
-  function close() { stop(); $('#g360').hidden = true; }
+  function close() { G.run = (G.run || 0) + 1; stop(); $('#g360').hidden = true; }
+  async function relock() { try { if (navigator.wakeLock && G.on && !(G.lock && !G.lock.released)) { const l = await navigator.wakeLock.request('screen'); if (G.on) G.lock = l; else l.release(); } } catch (e) {} }
+  /* coming back from a notification or another app: the screen lock is lost, so ask again */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && G.on) relock(); });
 
   const slotAz = i => wrap360(G.first + i * STEP), doneSet = () => new Set(G.shots.map(s => s.slot));
   function nextSlot() { const d = doneSet(); for (let i = 1; i < N; i++) if (!d.has(i)) return i; return null; }
@@ -4752,8 +5073,10 @@ const G360 = (() => {
     G.raf = requestAnimationFrame(tick);
   }
   function shoot(slot) {
+    const tr = G.stream && G.stream.getVideoTracks()[0], v = $('#g3V');
+    if (!tr || tr.readyState !== 'live' || tr.muted || !v.videoWidth || document.hidden) return; /* a paused or interrupted camera would save a black frame */
     G.busy = true; G.okSince = 0;
-    const v = $('#g3V'), k = Math.min(1, LONG / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    const k = Math.min(1, LONG / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
     c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, c.width, c.height);
     if (G.first == null) { G.first = G.mag; slot = 0; G.t0 = Date.now(); }
@@ -4821,8 +5144,8 @@ function typeFix(win) {
   const own = el => !!(el.closest && (el.closest('[data-own-keys]') || (el.id === 'shQ' && d.getElementById('padBtn'))));
   const vv = () => { try { return T.visualViewport || win.visualViewport; } catch (e) { return win.visualViewport; } };
   const vh = () => { const v = vv(); return v ? v.height : (T.innerHeight || win.innerHeight); };
-  let calm = vh(); /* the screen height with no keyboard up */
-  const watch = () => { if (!isText(d.activeElement)) calm = Math.max(calm, vh()); };
+  let calm = vh(), calmW = T.innerWidth || win.innerWidth; /* the screen height with no keyboard up, for this width */
+  const watch = () => { const w = T.innerWidth || win.innerWidth; if (w !== calmW && !isText(d.activeElement)) { calmW = w; calm = vh(); return; } /* turned the device: start over */ if (!isText(d.activeElement)) calm = Math.max(calm, vh()); };
   try { (vv() || win).addEventListener('resize', watch); } catch (e) {}
   const kbUp = () => vh() < calm - 120;
 
@@ -5002,7 +5325,8 @@ const EMB = (() => {
     try { const u = new URL(href, w.location.href); const base = new URL(P || './', location.href); return u.origin === location.origin && (u.pathname === base.pathname || u.pathname === base.pathname + 'index.html' || /\/planner\/(index\.html)?$/.test(u.pathname)); } catch (e) { return false; }
   }
   function wire(t) {
-    const f = fr(t), w = f.contentWindow, d = f.contentDocument; if (!d || !d.documentElement) return;
+    const f = fr(t), w = f.contentWindow; let d = null; try { d = f.contentDocument; } catch (e) {}
+    if (!d || !d.documentElement) { f.src = P + PAGES[t].path; return; } /* it went to another site, so load its own page again */
     const here = w.location.pathname;
     if (here.indexOf('/' + PAGES[t].path) < 0) { /* it wandered off its own page, bring it back */
       f.src = P + PAGES[t].path; setTab('plan'); return;
@@ -5039,7 +5363,7 @@ const EMB = (() => {
     H.flush = () => { const q = [...H.q.values()]; H.q.clear(); q.forEach(cb => rRaf(cb)); };
     try {
       const mp = w.HTMLMediaElement.prototype, play = mp.play;
-      mp.play = function () { H.media.add(this); if (H.on) { return Promise.resolve(); } return play.apply(this, arguments); };
+      mp.play = function () { H.media.add(this); if (H.on) { if (H.was.indexOf(this) < 0) H.was.push(this); return Promise.resolve(); } return play.apply(this, arguments); };
     } catch (e) {}
     try {
       const AN = w.AudioNode && w.AudioNode.prototype, con = AN && AN.connect;

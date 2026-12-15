@@ -18,8 +18,8 @@ function typeFix(win) {
   const own = el => !!(el.closest && (el.closest('[data-own-keys]') || (el.id === 'shQ' && d.getElementById('padBtn'))));
   const vv = () => { try { return T.visualViewport || win.visualViewport; } catch (e) { return win.visualViewport; } };
   const vh = () => { const v = vv(); return v ? v.height : (T.innerHeight || win.innerHeight); };
-  let calm = vh(); /* the screen height with no keyboard up */
-  const watch = () => { if (!isText(d.activeElement)) calm = Math.max(calm, vh()); };
+  let calm = vh(), calmW = T.innerWidth || win.innerWidth; /* the screen height with no keyboard up, for this width */
+  const watch = () => { const w = T.innerWidth || win.innerWidth; if (w !== calmW && !isText(d.activeElement)) { calmW = w; calm = vh(); return; } /* turned the device: start over */ if (!isText(d.activeElement)) calm = Math.max(calm, vh()); };
   try { (vv() || win).addEventListener('resize', watch); } catch (e) {}
   const kbUp = () => vh() < calm - 120;
 

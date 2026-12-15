@@ -1,5 +1,5 @@
 /* Sky Planner offline copy. Pages and data are fetched fresh when there's a signal and saved for when there isn't. */
-const V = 'sky-8440aef305', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
+const V = 'sky-c1e7d6aea9', CORE = ['./', 'planner/', 'catalog.json', 'about.json', 'stars.json', 'spots/index.json', 'vendor/three.min.js', 'typefix.js', 'manifest.webmanifest', 'planner/manifest.webmanifest', 'icons/planner-180.png', 'icons/planner-192.png'];
 /* Learn and Night Video are tabs of the same app. Their own owners can rename files, so read each page and save what it loads, without failing the rest. */
 const SUB = ['learn/', 'night/', 'mysky/'];
 const subFiles = async c => {
@@ -13,7 +13,8 @@ const subFiles = async c => {
     } catch (e) {}
   }
 };
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE).then(() => subFiles(c))).then(() => self.skipWaiting())); });
+/* the app page itself must save; every other file is saved on its own, so one dropped file on a weak signal doesn't cost the whole offline copy */
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.add('./').then(() => Promise.all(CORE.slice(1).map(f => c.add(f).catch(() => {})))).then(() => subFiles(c))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('sky-') === 0 && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
