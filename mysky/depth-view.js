@@ -112,6 +112,7 @@
     const front = Math.max(0.3, Math.log10(ref) - minL), S = Math.min(PW * 0.55, (E * 0.7) / front);
     const zOf = ly => -S * (Math.log10(ly) - Math.log10(ref));
     V.zOf = zOf; V.S = S; V.ref = ref;
+    V.zMin = Math.min(0, zOf(Math.pow(10, maxL))); V.zMax = Math.max(0, zOf(Math.pow(10, minL)));
     /* a point at depth z lines up with picture pixel (x, y) when seen from the eye */
     const place = (x, y, z) => { const k = (E - z) / E; return new T.Vector3((x / w - 0.5) * PW * k, (0.5 - y / h) * PH * k, z); };
 
@@ -194,7 +195,7 @@
     V.labs.forEach(L => { const d = document.createElement('div'); d.className = L.ruler ? 'd3ruler' : 'd3lab'; d.textContent = L.text; if (L.strong) d.style.color = 'var(--acc)'; host.appendChild(d); L.el = d; });
 
     /* camera: orbit around the middle of the picture */
-    V.orb = { yaw: 0, pitch: 0, dist: E, tYaw: 0, tPitch: 0, tDist: E };
+    V.orb = { yaw: 0, pitch: 0, dist: E, tYaw: 0, tPitch: 0, tDist: E, cz: 0, tCz: 0 };
     const fit = () => {
       const W = host.clientWidth, H = host.clientHeight; r.setSize(W, H, false); cam.aspect = W / Math.max(1, H);
       /* the picture just fills the screen from the eye, so it starts out looking exactly like your picture */
@@ -211,9 +212,9 @@
     const loop = now => {
       if (!V || !V.alive) return; V.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000); last = now; const k = 1 - Math.exp(-dt * 5);
-      const O = V.orb; O.yaw += (O.tYaw - O.yaw) * k; O.pitch += (O.tPitch - O.pitch) * k; O.dist += (O.tDist - O.dist) * k;
-      cam.position.set(Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist);
-      cam.lookAt(0, 0, 0);
+      const O = V.orb; O.yaw += (O.tYaw - O.yaw) * k; O.pitch += (O.tPitch - O.pitch) * k; O.dist += (O.tDist - O.dist) * k; O.cz += (O.tCz - O.cz) * k;
+      cam.position.set(Math.sin(O.yaw) * Math.cos(O.pitch) * O.dist, Math.sin(O.pitch) * O.dist, O.cz + Math.cos(O.yaw) * Math.cos(O.pitch) * O.dist);
+      cam.lookAt(0, 0, O.cz);
       const side = Math.min(1, Math.hypot(O.yaw, O.pitch) / 0.35);
       plane.material.opacity = V.picOn ? 1 - 0.25 * side : 0.12;
       V.pick.forEach(sp => { if (sp.userData.line) sp.userData.line.material.opacity = 0.22 * side; });
@@ -221,8 +222,11 @@
       V.labs.forEach(L => {
         const q = L.p.clone().project(cam), on = q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05;
         L.el.style.display = on && (L.ruler ? side > 0.3 : true) ? '' : 'none';
-        if (on) { L.el.style.left = ((q.x + 1) / 2 * V.W) + 'px'; L.el.style.top = ((1 - q.y) / 2 * V.H) + 'px'; }
+        L.sx = (q.x + 1) / 2 * V.W; L.sy = (1 - q.y) / 2 * V.H; L.on = on;
+        if (on) { L.el.style.left = L.sx + 'px'; L.el.style.top = L.sy + 'px'; }
       });
+      const tgt = V.labs.find(L => L.strong);
+      if (tgt && tgt.on) V.labs.forEach(L => { if (L.ruler && !L.strong && L.on && Math.abs(L.sy - tgt.sy) < 16 && Math.abs(L.sx - tgt.sx) < 90) L.el.style.display = 'none'; });
     };
     V.picOn = true;
     V.raf = requestAnimationFrame(loop);
@@ -270,7 +274,7 @@
   function controls() {
     const cv = V.r.domElement, O = V.orb, pts = new Map();
     let pinch0 = 0, dist0 = 0, moved = false, lastTap = 0;
-    cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) { } pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); moved = false; V.touched = true; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = O.tDist; } });
+    cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) { } pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); moved = false; if (!V.touched) card(''); V.touched = true; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = O.tDist; } });
     cv.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
@@ -287,9 +291,16 @@
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
     cv.addEventListener('wheel', e => { e.preventDefault(); O.tDist = clamp(O.tDist * Math.exp(e.deltaY * 0.0015), 40, 1400); }, { passive: false });
-    const home = () => { O.tYaw = 0; O.tPitch = 0; O.tDist = V.E; };
+    const home = () => { O.tYaw = 0; O.tPitch = 0; O.tDist = V.E; O.tCz = 0; };
+    /* from the side, frame the whole depth from the nearest star to the farthest */
+    const sideFit = () => {
+      const cam = V.cam, vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect;
+      const span = (V.zMax - V.zMin) + 20, tall = V.PH * (V.E - V.zMin) / V.E + 20;
+      O.tCz = (V.zMax + V.zMin) / 2;
+      O.tDist = clamp(Math.max(span / 2 / ht, tall / 2 / vt) * 1.12 + V.PW * (V.E - V.zMin) / V.E / 2, V.E * 0.6, 1400);
+    };
     $('d3home').onclick = home;
-    $('d3turn').onclick = () => { V.touched = true; O.tYaw = O.tYaw > 0.8 ? 0 : 1.35; O.tPitch = 0.12; O.tDist = V.E * 1.15; };
+    $('d3turn').onclick = () => { V.touched = true; if (O.tYaw > 0.8) home(); else { O.tYaw = 1.35; O.tPitch = 0.12; sideFit(); } card(''); };
     $('d3pic').onclick = e => { V.picOn = !V.picOn; e.currentTarget.setAttribute('aria-pressed', V.picOn); };
     const all = $('d3all');
     if (!V.rest) all.hidden = true;
