@@ -579,7 +579,8 @@
     if (changed) D.tail = 2; else if (D.tail > 0) D.tail--; else if (now - (D.drawn || 0) < 1000) return;
     D.sig = sig; D.drawn = now;
     C.renderer.clear(); C.renderer.render(G.scene, cam);
-    if (now - lastLab > 33 || !changed) { lastLab = now; drawLabels(); }
+    /* while the device steers the view, move the names every frame so they stay pinned to their stars */
+    if (PH.on || D.hand || now - lastLab > 33 || !changed) { lastLab = now; drawLabels(); }
     if (D.fdirty && now - (D.tt || 0) > 30000) { D.tt = now; D.fdirty = false; }
   }
 
