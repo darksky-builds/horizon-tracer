@@ -2405,7 +2405,9 @@ async function getBlob(u) { const r = await fetch(u); if (!r.ok) throw new Error
 async function refreshSpots() {
   let mine = []; try { mine = await IDB.all(); } catch (e) { mine = []; }
   mine.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  SPOTS = mine.map(s => Object.assign({ mine: true }, s)).concat(BUILTIN);
+  /* a spot without a full skyline or a real place is skipped, so one bad entry can never stop the app from opening */
+  const okSpot = s => s && s.id != null && s.mask && s.mask.length === MN && isFinite(s.lat) && isFinite(s.lon);
+  SPOTS = mine.filter(okSpot).map(s => Object.assign({ mine: true }, s)).concat(BUILTIN.filter(okSpot));
   renderSpots();
 }
 const THUMBS = new WeakMap(); /* one drawing per skyline and light mode, so lists open fast */
