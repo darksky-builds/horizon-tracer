@@ -2718,8 +2718,9 @@ const LOOK = (() => {
       finally { clearTimeout(to); ctl.abort(); }
     };
     const slow = { err: 'The star database is slow right now and didn\'t answer in time. Try again in a minute, it often answers faster the second time.' };
-    let a = await get(URL0, 25000), res = a.res;
-    if (!res) { const b = await get(URL1, 20000); res = b.res; if (!res && (a.fail || b.fail)) return slow; }
+    let a = await get(URL0, 20000), res = a.res;
+    if (a.fail) return slow; /* SIMBAD didn't answer; asking slower databases would only add waiting */
+    if (!res) { const b = await get(URL1, 15000); res = b.res; if (!res && b.fail) return slow; }
     if (!res) return { err: 'The star database doesn\'t know "' + tidy(q) + '". Try its catalog number, like NGC 281, IC 1396 or Sh2-240. Nicknames often aren\'t listed.' };
     const g = t => { const e = res.getElementsByTagName(t)[0]; return e ? e.textContent.trim() : ''; };
     const ra = parseFloat(g('jradeg')), dec = parseFloat(g('jdedeg')); if (!isFinite(ra) || !isFinite(dec)) return { err: 'The star database found it but gave no position.' };
