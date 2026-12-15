@@ -435,14 +435,22 @@ button.danger{border-color:var(--no,#d8402e);color:var(--no,#d8402e)}
 .pfhead h2{margin:0}
 #pfSel{width:100%}
 .pfstage{flex:1;display:flex;align-items:center;justify-content:center;min-height:240px}
-.pfring{position:relative;width:min(72vw,300px);height:min(72vw,300px);border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;transition:border-color .2s,box-shadow .2s}
-.pfring.hit{border-color:var(--go);box-shadow:0 0 0 6px rgba(95,207,134,.18)}
+.pfring{position:relative;width:min(72vw,300px);height:min(72vw,300px);border-radius:50%;border:2px solid var(--line2);transition:border-color .25s,box-shadow .25s}
+.pfring.hit{border-color:var(--go);box-shadow:0 0 0 6px rgba(95,207,134,.16)}
+:root.red .pfring.hit{box-shadow:0 0 0 6px rgba(255,90,64,.16)}
 .pfring .pfx,.pfring .pfy{position:absolute;background:var(--line)}
 .pfring .pfx{left:0;right:0;top:50%;height:1px}.pfring .pfy{top:0;bottom:0;left:50%;width:1px}
-.pfring::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;border:2px solid var(--dim)}
-.pfdot{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
-.pfring.hit .pfdot{background:var(--go);box-shadow:0 0 14px var(--go)}
-.pfarr{width:110px;height:110px;fill:var(--acc);transition:transform .08s linear}
+.pfaim{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--text);opacity:.75;transition:background .25s,border-color .25s}
+.pfring.hit .pfaim{border-color:var(--go);border-width:4px;opacity:1}
+.pfdot{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);will-change:transform}
+.pfdot i{position:absolute;inset:-14px;display:none}
+.pfdot i::before{content:"";position:absolute;left:50%;top:0;margin-left:-7px;border:7px solid transparent;border-bottom:9px solid var(--acc);border-top:0}
+.pfdot.edge i{display:block}
+.pfring.hit .pfdot{background:var(--go);box-shadow:0 0 12px var(--go)}
+.pfcue{display:flex;justify-content:center;gap:10px;margin:0}
+.pfcue span{font:700 17px var(--mono);padding:6px 12px;border-radius:8px;background:var(--panel2);color:var(--acc);min-width:7.5em;text-align:center}
+.pfcue span.ok{color:var(--go);font-size:13px;font-family:inherit;display:flex;align-items:center;justify-content:center}
+.pfcue span:empty{display:none}
 .pfmsg{font-size:20px;font-weight:650;text-align:center;min-height:2.6em;margin:0}
 .pfmsg.bad{color:var(--warn)}
 button.big{min-height:52px;font-size:18px}
@@ -854,12 +862,13 @@ button.big{min-height:52px;font-size:18px}
   <div class="pfhead"><h2 id="pfH">Point to find</h2><button id="pfClose" type="button">Close</button></div>
   <select id="pfSel" aria-label="Target to find"></select>
   <div class="pfstage">
-    <div id="pfRing" class="pfring"><i class="pfx"></i><i class="pfy"></i><b id="pfDot" class="pfdot" hidden></b><svg id="pfArr" class="pfarr" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L33 24 L23 21 L23 37 L17 37 L17 21 L7 24 Z"/></svg></div>
+    <div id="pfRing" class="pfring"><i class="pfx"></i><i class="pfy"></i><span class="pfaim" aria-hidden="true"></span><b id="pfDot" class="pfdot" hidden><i></i></b></div>
   </div>
+  <div class="pfcue" aria-hidden="true"><span id="pfLR"></span><span id="pfUD"></span></div>
   <p id="pfMsg" class="pfmsg" role="status" aria-live="polite"></p>
   <button id="pfStart" type="button" class="pri big" hidden>Start</button>
   <dl class="pfnums"><div><dt>Target</dt><dd id="pfTgt">…</dd></div><div><dt>Phone points</dt><dd id="pfMe">…</dd></div></dl>
-  <p class="fine">Hold the phone upright like you're taking a photo of the target. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
+  <p class="fine">Hold the phone upright like you're taking a photo of the target. The dot is the target, the small ring is where your phone points. Move the phone until the dot sits in the ring. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
 </div>
 <div id="nvDim" class="nvdim" hidden></div>
 <div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button></div>
@@ -3624,7 +3633,7 @@ const PF = (() => {
     setTimeout(() => { if (P.on && P.mag == null) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
   }
   async function go() {
-    P.on = true; P.k = null; P.hist = []; P.hit = false;
+    P.on = true; P.k = null; P.hist = []; P.hit = false; P.vx = P.vy = null;
     try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
@@ -3642,12 +3651,20 @@ const PF = (() => {
       const dAz = w180(t.az - az), dAl = t.alt - al, cosA = Math.cos(clamp((t.alt + al) / 2, -80, 80) * R), off = Math.hypot(dAz * cosA, dAl);
       $('#pfTgt').textContent = Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up';
       $('#pfMe').textContent = Math.round(az) + '° ' + dirName(az) + ', ' + Math.round(al) + '° up';
-      const hit = off < 3, near = off < 30, px = 4.2;
-      const dot = $('#pfDot'), arr = $('#pfArr'), ring = $('#pfRing');
-      dot.hidden = !near; arr.hidden = near;
-      if (near) dot.style.transform = 'translate(' + (dAz * cosA * px).toFixed(1) + 'px,' + (-dAl * px).toFixed(1) + 'px)';
-      else arr.style.transform = 'rotate(' + (Math.atan2(dAz * cosA, dAl) / R).toFixed(1) + 'deg)';
+      /* one idea on screen: the dot is the target, the small ring in the middle is where the phone points.
+         Inside 20 degrees the dot sits where the target is. Farther out it waits on the edge of the circle, its notch pointing the way. */
+      const hit = P.hit ? off < 4 : off < 2.5; /* a little slack so it doesn't flicker at the edge */
+      const ring = $('#pfRing'), dot = $('#pfDot'), Rr = Math.max(60, ring.clientWidth / 2 - 16);
+      const x = dAz * cosA, y = dAl, k = Math.min(1, off / 20) * Rr / Math.max(off, 1e-6);
+      const tx = x * k, ty = -y * k;
+      if (P.vx == null) { P.vx = tx; P.vy = ty; }
+      P.vx += (tx - P.vx) * 0.22; P.vy += (ty - P.vy) * 0.22; /* calm, no jitter */
+      dot.hidden = false; dot.classList.toggle('edge', off >= 20);
+      dot.style.transform = 'translate(' + P.vx.toFixed(1) + 'px,' + P.vy.toFixed(1) + 'px)';
+      dot.firstChild.style.transform = 'rotate(' + (Math.atan2(x, y) / R).toFixed(1) + 'deg)';
       ring.classList.toggle('hit', hit);
+      const cue = (el, n, word, a, b) => { const v = Math.round(Math.abs(n)); el.textContent = v < 2 ? word + ' ✓' : (n > 0 ? b : a) + ' ' + word + ' ' + v + '°'; el.className = v < 2 ? 'ok' : ''; };
+      cue($('#pfLR'), dAz, 'Turn', '←', '→'); cue($('#pfUD'), dAl, 'Tilt', '↓', '↑');
       if (hit && !P.hit && navigator.vibrate) navigator.vibrate(60);
       P.hit = hit;
       let m;
