@@ -103,6 +103,7 @@ def asu(params, timeout=60):
                 txt = r.read().decode('utf-8', 'replace')
             lines = [l for l in txt.splitlines() if l.strip() and not l.startswith('#')]
             if not lines:
+                print('  ', host, 'sent no rows:', ' | '.join(l for l in txt.splitlines() if '***' in l or 'rror' in l)[:300], flush=True)
                 return []
             head = [h.strip() for h in lines[0].split('\t')]
             body, started = [], False
@@ -214,8 +215,11 @@ MEM = 'Hunt and Reffert 2023 (VizieR J/A+A/673/A114), probability 0.7 or more'
 def add_members(stars, ra, dec, src):
     """star cluster members among the stars kept, one cone search per field"""
     try:
+        # the mirror stops at 50 rows unless told otherwise, so ask for a large number and only stars as bright as ours
+        gmax = max([s['g'] for s in stars if s.get('g') is not None], default=GLIM)
         rows = asu({'-source': 'J/A+A/673/A114/members', '-c': '%.5f %+.5f' % (ra, dec), '-c.rd': RADIUS,
-                    '-out': 'GaiaDR3,Name,Prob', '-out.max': 'unlimited'})
+                    '-out': 'GaiaDR3,Name,Prob,Gmag', '-out.max': 999999, 'Gmag': '<%.2f' % (gmax + 0.05), '-sort': 'Gmag'})
+        print('  member rows', len(rows), flush=True)
         members = {}
         for r in rows:
             p = num(r.get('Prob'))
@@ -228,6 +232,7 @@ def add_members(stars, ra, dec, src):
                 s['m'], s['mp'] = m
                 n += 1
         src['members'] = MEM
+        src['mv'] = 2
         return n
     except Exception as e:
         print('  members skipped', e, flush=True)
@@ -237,7 +242,7 @@ def add_members(stars, ra, dec, src):
 def upgrade(fn):
     """add cluster members to a field built while VizieR was out of reach"""
     f = json.load(open(fn))
-    if f['src'].get('members'):
+    if f['src'].get('mv') == 2:
         return False
     c = f['cols']
     stars = [dict(zip(c, r)) for r in f['s']]
