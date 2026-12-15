@@ -191,6 +191,12 @@ ul.x li{margin:.25em 0}
 .mrow div{margin-right:auto}
 .mrow b{display:block;font-size:14px;word-break:break-all}
 .mrow span{font-size:13px;color:var(--warn)}
+.mrow button{flex:none}
+.mgrp{padding:12px 0;border-bottom:1px solid var(--line)}
+.mgrp p{margin:6px 0;font-size:14px}
+.mthumbs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mthumbs .thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#000}
+.mthumbs .more{font-size:13px;color:var(--mut,#9aa)}
 
 /* toast, viewer, celebration, dialog */
 .toast{position:absolute;left:50%;top:calc(110px);transform:translate(-50%,-20px);opacity:0;z-index:25;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;max-width:88vw;text-align:center;transition:all .3s;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -287,6 +293,11 @@ ul.x li{margin:.25em 0}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="app.js?v=10"></script>
+<script src="../typefix.js"></script>
+<script src="model3d.js?v=1"></script>
+<script src="sort.js?v=1"></script>
+<script src="depth-view.js?v=1"></script>
+<script src="app.js?v=11"></script>
+<script>try{typeFix(window)}catch(e){}</script>
 </body>
 </html>

@@ -1,0 +1,106 @@
+/* My Sky, sorting many pictures at once.
+   Everything here runs on this device. Pictures are never sent anywhere.
+   sig()      a tiny fingerprint of how a picture looks, kept with the picture
+   alike()    how alike two fingerprints are, 0 to 1, trying turns and flips so other edits of the same shot still match
+   sha()      an exact fingerprint of the file, to spot true repeats
+   readMark() reads the words the Seestar app prints on a picture, using Tesseract (Apache 2.0) from ./ocr
+   targetsIn() finds catalog names and numbers in a piece of text */
+(function () {
+  'use strict';
+  const N = 16;
+  const BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '');
+
+  /* the square middle of the picture, without the bottom strip where the app prints its words, as 16 by 16 grey levels.
+     Each level is turned into its rank, so a darker or brighter edit of the same shot gives the same fingerprint. */
+  function sig(src, w, h) {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const g = c.getContext('2d');
+    const H = h * 0.88, s = Math.min(w, H), x0 = (w - s) / 2, y0 = (H - s) / 2;
+    g.drawImage(src, x0, y0, s, s, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data; c.width = 0;
+    const v = new Float32Array(N * N);
+    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
+      const i = (y * 48 + x) * 4; v[((y / 3) | 0) * N + ((x / 3) | 0)] += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    }
+    const idx = Array.from(v.keys()).sort((a, b) => v[a] - v[b]), out = new Uint8Array(N * N);
+    idx.forEach((k, r) => { out[k] = Math.round(r / (N * N - 1) * 255); });
+    return Array.from(out);
+  }
+  function orient(a, k) { /* k 0..7, four turns, then the same mirrored */
+    const o = new Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let X = x, Y = y;
+      if (k & 4) X = N - 1 - X;
+      for (let r = 0; r < (k & 3); r++) { const t = X; X = N - 1 - Y; Y = t; }
+      o[Y * N + X] = a[y * N + x];
+    }
+    return o;
+  }
+  function corr(a, b) {
+    let sa = 0, sb = 0, n = a.length; for (let i = 0; i < n; i++) { sa += a[i]; sb += b[i]; }
+    sa /= n; sb /= n; let num = 0, da = 0, db = 0;
+    for (let i = 0; i < n; i++) { const x = a[i] - sa, y = b[i] - sb; num += x * y; da += x * x; db += y * y; }
+    return da && db ? num / Math.sqrt(da * db) : 0;
+  }
+  function alike(a, b) {
+    if (!a || !b) return 0; let best = 0;
+    for (let k = 0; k < 8; k++) best = Math.max(best, corr(a, orient(b, k)));
+    return best;
+  }
+  async function sha(buf) {
+    try { const h = await crypto.subtle.digest('SHA-256', buf); return Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+  }
+
+  /* ---------- reading the printed words ---------- */
+  let worker = null, loading = null, broken = false;
+  function loadScript(u) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  async function ready() {
+    if (broken) return null; if (worker) return worker;
+    if (!loading) loading = (async () => {
+      if (!window.Tesseract) await loadScript(BASE + 'ocr/tesseract.min.js');
+      return Tesseract.createWorker('eng', 1, {
+        workerPath: BASE + 'ocr/worker.min.js', corePath: BASE + 'ocr/tesseract-core-lstm.wasm.js',
+        langPath: BASE + 'ocr', gzip: true, workerBlobURL: false
+      });
+    })().then(w => (worker = w)).catch(() => { broken = true; return null; });
+    return loading;
+  }
+  /* strips along the bottom and top, made dark text on white, larger, so the small print reads well */
+  function strip(src, w, h, top) {
+    const sh = Math.round(h * (top ? 0.10 : 0.16)), y0 = top ? 0 : h - sh, sc = Math.min(3, Math.max(1, 90 / sh));
+    const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(sh * sc);
+    const g = c.getContext('2d'); g.drawImage(src, 0, y0, w, sh, 0, 0, c.width, c.height);
+    const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const v = 255 - Math.max(d[i], d[i + 1], d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v > 150 ? 255 : v < 90 ? 0 : v; }
+    g.putImageData(im, 0, 0); return c;
+  }
+  async function readMark(src, w, h) {
+    const wk = await ready(); if (!wk) return null;
+    let text = '';
+    for (const top of [false, true]) {
+      const c = strip(src, w, h, top);
+      try { const r = await wk.recognize(c); text += ' ' + (r && r.data && r.data.text || ''); } catch (e) {}
+      c.width = 0;
+    }
+    return text.replace(/\s+/g, ' ').trim();
+  }
+  async function done() { if (worker) { try { await worker.terminate(); } catch (e) {} } worker = null; loading = null; }
+
+  /* catalog numbers first, then common names, longest name first */
+  function targetsIn(text, find, cat) {
+    const out = [], seen = new Set(), add = t => { if (t && !seen.has(t.id)) { seen.add(t.id); out.push(t); } };
+    const s = ' ' + String(text || '').replace(/[|_]/g, ' ') + ' ';
+    const re = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|Sh ?2|C)[ .\-]?(\d{1,4})(?![0-9])/gi; let m;
+    while ((m = re.exec(s))) add(find(m[1].replace(/\s/g, '') + ' ' + m[2]));
+    const low = s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ');
+    (cat || []).filter(t => t.name && t.name.length >= 6).sort((a, b) => b.name.length - a.name.length)
+      .forEach(t => { const n = ' ' + t.name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' '; if (low.indexOf(n) >= 0) add(t); });
+    return out;
+  }
+  function dateIn(text) {
+    const m = /(20\d\d)[.\-/](\d\d)[.\-/](\d\d)(?:[ T]+(\d\d):(\d\d))?/.exec(text || '');
+    return m ? m[1] + '-' + m[2] + '-' + m[3] + (m[4] ? 'T' + m[4] + ':' + m[5] : 'T21:00') : null;
+  }
+
+  window.MySkySort = { sig, alike, sha, readMark, done, targetsIn, dateIn };
+})();

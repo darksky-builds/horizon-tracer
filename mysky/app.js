@@ -167,8 +167,10 @@
   }
   function canvasBlob(c, q) { return new Promise(ok => { if (c.toBlob) c.toBlob(b => ok(b), 'image/jpeg', q); else { const d = c.toDataURL('image/jpeg', q); fetch(d).then(r => r.blob()).then(ok); } }); }
   function loadImg(src) { return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
-  async function readFile(file) {
-    const buf = await file.arrayBuffer().catch(() => null);
+  /* opts.buf the file's bytes, opts.read true to read the words the Seestar app prints when the name doesn't say */
+  async function readFile(file, opts) {
+    opts = opts || {};
+    const buf = opts.buf || await file.arrayBuffer().catch(() => null);
     const u = URL.createObjectURL(file), img = await loadImg(u); URL.revokeObjectURL(u);
     if (!img || !img.naturalWidth) return null;
     const W = img.naturalWidth, H = img.naturalHeight, sc = Math.min(1, 2048 / Math.max(W, H));
@@ -177,16 +179,27 @@
     const full = await canvasBlob(c, 0.9);
     const s = Math.min(W, H), t = document.createElement('canvas'); t.width = t.height = 256;
     t.getContext('2d').drawImage(img, (W - s) / 2, (H - s) / 2, s, s, 0, 0, 256, 256);
-    const thumb = await canvasBlob(t, 0.85);
+    const thumb = await canvasBlob(t, 0.85); t.width = 0;
     const ex = buf ? readExif(buf) : {}, nm = parseName(file.name);
     let taken = nm.taken || null, how = taken ? 'name' : '';
     const em = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(ex.dt || ex.dt0 || '');
     if (!taken && em) { taken = em[1] + '-' + em[2] + '-' + em[3] + 'T' + em[4] + ':' + em[5]; how = 'photo'; }
-    const tg = findTarget(nm.guess) || findTarget(nm.target);
+    let tg = findTarget(nm.guess) || findTarget(nm.target), by = tg ? 'name' : '', mark = '';
+    const S = window.MySkySort;
+    const sg = S ? S.sig(c, c.width, c.height) : null;
+    if (!tg && opts.read && S) {
+      try { mark = await S.readMark(c, c.width, c.height) || ''; } catch (e) { mark = ''; }
+      const hit = S.targetsIn(mark, findTarget, CAT);
+      if (hit.length === 1) { tg = hit[0]; by = 'mark'; }
+      if (!taken) { const d = S.dateIn(mark); if (d) { taken = d; how = 'mark'; } }
+      opts.hits = hit;
+    }
+    c.width = 0;
     return {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), fname: file.name, size: file.size,
-      tid: tg ? tg.id : null, guess: nm.guess || '', taken, how, frames: nm.frames || null, exp: nm.exp || null, filter: nm.filter || '',
-      w: c.width, h: c.height, rot: 0, added: new Date().toISOString(),
+      tid: tg ? tg.id : null, by, guess: nm.guess || (opts.hits && opts.hits.length ? opts.hits.map(x => x.id).join(' or ') : ''), taken, how,
+      frames: nm.frames || null, exp: nm.exp || null, filter: nm.filter || '',
+      w: Math.round(W * sc), h: Math.round(H * sc), rot: 0, added: new Date().toISOString(), sig: sg, sha: opts.sha || null,
       full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer()
     };
   }
@@ -897,7 +910,7 @@
     if (KINDTXT[t.kind]) h += `<p class="txt" style="color:var(--dim)">${esc(KINDTXT[t.kind])}</p>`;
     if (a.f) h += `<span class="lbl">Found by</span><p class="txt">${esc(a.f)}</p>`;
     if (a.x && a.x.length) h += '<span class="lbl">Worth knowing</span><ul class="x">' + a.x.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-    h += `<div class="acts"><button type="button" class="pri" data-act="fly">Fly to it</button><button type="button" data-act="rot">Turn picture</button><button type="button" data-act="retarget">Wrong target?</button><button type="button" class="dang" data-act="del">Remove this shot</button></div>`;
+    h += `<div class="acts"><button type="button" class="pri" data-act="d3">See it in 3D</button><button type="button" data-act="fly">Fly to it</button><button type="button" data-act="rot">Turn picture</button><button type="button" data-act="retarget">Wrong target?</button><button type="button" class="dang" data-act="del">Remove this shot</button></div>`;
     h += `<p class="note">Placed at its measured distance and true direction. Your picture is drawn at its real size out there, as a Seestar S30 Pro frame of ${f.aw.toFixed(2)} by ${f.ah.toFixed(2)} degrees. If you cropped it, the size will be off. Seestar pictures aren't always north up, so use Turn picture if it looks rotated.</p>`;
     openSheet(label(t), h, 'target');
     $('shBody').dataset.pid = p.id; $('shBody').dataset.tid = t.id;
@@ -952,7 +965,8 @@
     h += '<p class="txt">Each target sits in its true direction from the Sun, at its measured distance in light years. Distances come from the Sky Planner target notes. Where sources disagree, the target sits at the middle of the range and the range is shown.</p>';
     h += '<p class="txt">The map uses one true scale throughout. Zooming out from the Sun to the farthest galaxy covers a range of almost a million times, so labels and round thumbnails stay readable at any zoom, and your real picture takes over as you get close.</p>';
     h += '<p class="txt">The Milky Way is a sketch built from its known shape: a central bar, four spiral arms and the Sun about 26,700 light years from the center (GRAVITY Collaboration 2019). It isn\'t a map of real stars. The background stars near home are real, from the Hipparcos catalog to magnitude 5.6.</p>';
-    h += '<p class="fine">3D drawing by three.js (MIT license). Star data from d3-celestial, copyright 2015 Olaf Frohn (BSD 3-clause).</p>';
+    h += '<p class="txt">See it in 3D, on any one picture, finds the real stars in your picture and lifts each one out to its measured distance. Star positions, brightness and colour come from Gaia DR3 (ESA). Distances come from Bailer-Jones and others, 2021. Star names come from SIMBAD (CDS, Strasbourg). Cluster members come from Hunt and Reffert, 2023. Glowing gas and galaxies stay a flat layer at their measured distance, because their true 3D shape is not known.</p>';
+    h += '<p class="fine">3D drawing by three.js (MIT license). Background star data from d3-celestial, copyright 2015 Olaf Frohn (BSD 3-clause). Reading the words printed on pictures uses Tesseract.js (Apache 2.0), on this device only.</p>';
     h += '<span class="lbl">Start over</span><div class="acts"><button type="button" class="dang" data-act="erase">Erase My Sky</button></div>';
     openSheet('More', h, 'more');
   }
@@ -978,14 +992,62 @@
     $('pq').addEventListener('input', e => draw(e.target.value)); draw('');
   }
 
-  /* pictures that need a target */
+  /* pictures that need a target. Look-alikes are asked about together, with the closest sorted targets as quick picks.
+     Pictures matched only by how they look are listed for a quick check. */
   let pending = [];
+  function groupsOf(list) {
+    const S = window.MySkySort, gs = [];
+    list.forEach(p => {
+      const g = S && p.sig ? gs.find(g => g.some(o => o.sig && S.alike(p.sig, o.sig) >= MAYBE + 0.08)) : null;
+      if (g) g.push(p); else gs.push([p]);
+    });
+    return gs;
+  }
+  function guessesFor(g) {
+    const S = window.MySkySort, sc = {};
+    if (S) g.forEach(p => PICS.forEach(o => { if (o.tid && o.sig && p.sig) { const v = S.alike(p.sig, o.sig); if (v >= MAYBE && v > (sc[o.tid] || 0)) sc[o.tid] = v; } }));
+    g.forEach(p => String(p.guess || '').split(' or ').forEach(x => { const t = findTarget(x); if (t && !sc[t.id]) sc[t.id] = 0.69; }));
+    return Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 3).map(id => BY[norm(id)]).filter(Boolean);
+  }
+  let groups = [];
   function openMatch() {
-    if (!pending.length) { closeSheet(); return; }
-    let h = '<p class="muted">These pictures didn\'t say which target they are. Pick one for each and it lights up in your sky.</p>';
-    pending.forEach(p => { h += `<div class="mrow"><img class="thumb" src="${urlOf(p, 'thumb')}" alt=""><div><b>${esc(p.fname)}</b><span>Which target?</span></div><button type="button" class="pri" data-match="${p.id}">Pick</button></div>`; });
-    h += '<div class="acts"><button type="button" data-act="skipmatch">Skip these for now</button></div>';
-    openSheet('Match ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's'), h, 'match');
+    pending = pending.filter(p => !p.tid);
+    const look = lastSort ? lastSort.look.filter(p => p.by === 'look' && PICS.includes(p)) : [];
+    if (!pending.length && !look.length) { closeSheet(); lastSort = null; return; }
+    let h = '';
+    if (lastSort) {
+      const bits = [];
+      if (lastSort.name) bits.push(lastSort.name + ' by the file name');
+      if (lastSort.mark) bits.push(lastSort.mark + ' by the words printed on the picture');
+      if (lastSort.look.length) bits.push(lastSort.look.length + ' by looking like one already sorted');
+      if (bits.length) h += '<p class="muted">Sorted ' + bits.join(', ') + (lastSort.skipped ? '. Skipped ' + lastSort.skipped + ' exact repeats.' : '.') + '</p>';
+    }
+    groups = groupsOf(pending);
+    if (groups.length) {
+      h += '<span class="lbl">Which target is this?</span>';
+      groups.forEach((g, gi) => {
+        const gu = guessesFor(g);
+        h += `<div class="mgrp"><div class="mthumbs">${g.slice(0, 6).map(p => `<img class="thumb" src="${urlOf(p, 'thumb')}" alt="">`).join('')}${g.length > 6 ? `<span class="more">+${g.length - 6}</span>` : ''}</div>`;
+        h += `<p>${g.length > 1 ? g.length + ' pictures that look alike' : esc(g[0].fname)}</p><div class="acts">`;
+        gu.forEach(t => { h += `<button type="button" data-gpick="${gi}" data-tid="${esc(t.id)}">${esc(label(t))}</button>`; });
+        h += `<button type="button" class="pri" data-gsearch="${gi}">${gu.length ? 'Something else' : 'Pick'}</button></div></div>`;
+      });
+    }
+    if (look.length) {
+      h += '<span class="lbl">Matched by how they look, please check</span>';
+      look.forEach(p => {
+        const o = PICS.find(x => x.id === p.like), t = BY[norm(p.tid)];
+        h += `<div class="mrow"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${p.id}">Right</button><button type="button" data-match="${p.id}">Change</button></div>`;
+      });
+    }
+    h += '<div class="acts"><button type="button" data-act="skipmatch">Done for now</button></div>';
+    openSheet(pending.length ? 'Sort ' + pending.length + ' picture' + (pending.length === 1 ? '' : 's') : 'Check the matches', h, 'match');
+  }
+  async function setGroup(g, id) {
+    for (const p of g) { p.tid = id; p.by = 'you'; p.m3d = null; await DB.put(p); }
+    pending = pending.filter(p => !g.includes(p));
+    await sync(true); toast(g.length + ' picture' + (g.length === 1 ? '' : 's') + ' in ' + label(BY[norm(id)]));
+    openMatch();
   }
 
   /* when the 3D view can't start, your sky still shows as a list, nearest first */
@@ -1063,32 +1125,54 @@
     dirty = true;
   }
 
+  /* many pictures at once. Order of clues: the file name, the words the Seestar app prints on the picture,
+     then how much it looks like a picture already sorted. Anything still unclear is asked about, alike ones together. */
+  const LIKE = 0.86, MAYBE = 0.7;
   async function addFiles(files) {
     files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|tiff?|heic|webp)$/i.test(f.name));
     if (!files.length) return;
-    const known = new Set(PICS.map(p => p.fname + '|' + p.size)), had = new Set(Object.keys(MINE));
+    const S = window.MySkySort;
+    const known = new Set(PICS.map(p => p.fname + '|' + p.size)), shas = new Set(PICS.map(p => p.sha).filter(Boolean)), had = new Set(Object.keys(MINE));
     let i = 0, skipped = 0, bad = 0; const added = [];
     for (const f of files) {
       busy('Reading ' + (i + 1) + ' of ' + files.length, i / files.length); i++;
       if (known.has(f.name + '|' + f.size)) { skipped++; continue; }
-      let p = null; try { p = await readFile(f); } catch (e) { p = null; }
+      const buf = await f.arrayBuffer().catch(() => null), h = buf && S ? await S.sha(buf) : null;
+      if (h && shas.has(h)) { skipped++; continue; }
+      if (i > 1 && !parseName(f.name).guess) busy('Reading the printed words on ' + i + ' of ' + files.length, (i - 1) / files.length);
+      let p = null; try { p = await readFile(f, { buf, sha: h, read: true }); } catch (e) { p = null; }
       if (!p) { bad++; continue; }
-      try { await DB.put(p); } catch (e) { busy(null); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
-      PICS.push(p); added.push(p); known.add(f.name + '|' + f.size);
+      try { await DB.put(p); } catch (e) { busy(null); if (S) S.done(); toast('This browser would not save the picture. Storage may be full.', 5000); return; }
+      PICS.push(p); added.push(p); known.add(f.name + '|' + f.size); if (h) shas.add(h);
+    }
+    if (S) S.done();
+    /* look-alikes of sorted pictures take the same target, round after round, so a chain of edits all lands together */
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const p of added) {
+        if (p.tid || !p.sig) continue;
+        let best = null, sc = 0;
+        PICS.forEach(o => { if (o.tid && o.sig && o !== p) { const v = S.alike(p.sig, o.sig); if (v > sc) { sc = v; best = o; } } });
+        if (best && sc >= LIKE) { p.tid = best.tid; p.by = 'look'; p.like = best.id; p.score = +sc.toFixed(2); await DB.put(p); moved = true; }
+      }
     }
     busy(null);
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
     await sync(true);
     const newT = Object.keys(MINE).filter(id => !had.has(id));
+    const cnt = k => added.filter(p => p.by === k).length;
     let msg = added.length + ' picture' + (added.length === 1 ? '' : 's') + ' added';
     if (newT.length) msg += ', ' + newT.length + ' new in your sky';
     if (skipped) msg += '. ' + skipped + ' already here';
     if (bad) msg += '. ' + bad + ' could not be read';
     toast(msg, 4000);
     pending = added.filter(p => !p.tid);
-    if (pending.length) openMatch();
+    lastSort = { n: added.length, name: cnt('name'), mark: cnt('mark'), look: added.filter(p => p.by === 'look'), skipped };
+    if (pending.length || lastSort.look.length) openMatch();
     else if (newT.length) { const t = BY[norm(newT[newT.length - 1])]; if (t.pos && R) { peek(t); viewTarget(t); } else if (t.pos) openTarget(t.id); }
   }
+  let lastSort = null;
 
   /* backup: one file with your pictures and badges, to move to another device or keep safe */
   const b64 = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
@@ -1141,22 +1225,32 @@
       if ((b = q('[data-shot]'))) { openTarget(body.dataset.tid, b.dataset.shot); return; }
       if (q('#hero')) { viewer(body.dataset.pid); return; }
       if ((b = q('[data-pick]'))) { const cb = pickCb; pickCb = null; cb && cb(b.dataset.pick); return; }
-      if ((b = q('[data-match]'))) { const p = PICS.find(x => x.id === b.dataset.match); openPicker('Which target is this?', p.guess, async id => { p.tid = id; await DB.put(p); pending = pending.filter(x => x !== p); await sync(true); toast(label(BY[norm(id)]) + ' is in your sky'); openMatch(); }); return; }
+      if ((b = q('[data-match]'))) { const p = PICS.find(x => x.id === b.dataset.match); openPicker('Which target is this?', p.guess, async id => { p.tid = id; p.by = 'you'; p.m3d = null; await DB.put(p); pending = pending.filter(x => x !== p); await sync(true); toast(label(BY[norm(id)]) + ' is in your sky'); openMatch(); }); return; }
+      if ((b = q('[data-gpick]'))) { const g = groups[+b.dataset.gpick]; if (g) await setGroup(g, b.dataset.tid); return; }
+      if ((b = q('[data-gsearch]'))) { const g = groups[+b.dataset.gsearch]; if (g) openPicker('Which target is this?', g[0].guess, id => setGroup(g, id)); return; }
+      if ((b = q('[data-lookok]'))) { const p = PICS.find(x => x.id === b.dataset.lookok); if (p) { p.by = 'you'; await DB.put(p); } openMatch(); return; }
       if ((b = q('[data-follow]'))) { sel.path = sel.path === b.dataset.follow ? null : b.dataset.follow; store.set('path', sel.path); setGhosts(); openPaths(); if (sel.path) { closeSheet(); zoomTo('mine'); toast('Dashed rings are the targets this path still needs'); } return; }
       if ((b = q('[data-open]'))) { const el = b.closest('.path'); el.classList.toggle('open'); b.textContent = el.classList.contains('open') ? 'Hide steps' : 'Steps'; return; }
       if ((b = q('[data-step]'))) { const id = b.dataset.step; if (!id) return; const t = BY[norm(id)]; if (b.dataset.done === '1') { closeSheet(); peek(t); viewTarget(t); } else openGhost(t); return; }
       if ((b = q('[data-badge]'))) { const bd = BADGES.find(x => x.id === b.dataset.badge), got = store.get('badges', {}); toast(got[bd.id] ? bd.name + ', earned' : 'To earn it: ' + bd.how.charAt(0).toLowerCase() + bd.how.slice(1), 3500); return; }
       if (!(b = q('[data-act]'))) return;
       const act = b.dataset.act, p = PICS.find(x => x.id === body.dataset.pid);
+      if (act === 'd3') {
+        const t = BY[norm(body.dataset.tid)];
+        if (!window.MySkyDepth || !window.Model3D) { toast('The 3D picture view did not load. Check your connection and reopen My Sky.'); return; }
+        MySkyDepth.open({ url: urlOf(p, 'full'), target: t, label: label(t), saved: p.m3d || null, taken: p.taken ? Date.parse(p.taken) || null : null,
+          save: async sv => { p.m3d = sv; try { await DB.put(p); } catch (e) { } } });
+        return;
+      }
       if (act === 'fly') { const t = BY[norm(body.dataset.tid)]; if (!R) { toast('This device could not start the 3D view'); return; } if (!t || !t.pos) { toast('No measured distance for this one, so it has no place in space yet'); return; } peek(t); closeSheet(); viewTarget(t); } /* the side panel covers the middle on an iPad, so it closes too */
       else if (act === 'rot') { p.rot = ((p.rot || 0) + 90) % 360; await DB.put(p); await sync(false); openTarget(p.tid, p.id); }
-      else if (act === 'retarget') { openPicker('Which target is this?', p.guess, async id => { p.tid = id; await DB.put(p); await sync(true); const t = BY[norm(id)]; toast('Moved to ' + label(t)); if (t.pos) { viewTarget(t); openTarget(t.id, p.id); } else closeSheet(); }); }
+      else if (act === 'retarget') { openPicker('Which target is this?', p.guess, async id => { p.tid = id; p.m3d = null; await DB.put(p); await sync(true); const t = BY[norm(id)]; toast('Moved to ' + label(t)); if (t.pos) { viewTarget(t); openTarget(t.id, p.id); } else closeSheet(); }); }
       else if (act === 'del') { if (!(await ask('Remove this shot?', 'It is deleted from this device. Badges you already earned stay.', 'Remove'))) return; await DB.del(p.id); dropUrls(p); PICS = PICS.filter(x => x !== p); await sync(false); closeSheet(); toast('Removed'); }
       else if (act === 'backup') backup();
       else if (act === 'restore') restore();
       else if (act === 'lite') { LITE = !LITE; store.set('lite', LITE); toast('Reloading with the new setting'); setTimeout(() => location.reload(), 700); }
       else if (act === 'erase') { if (!(await ask('Erase My Sky?', 'This deletes every picture and badge in My Sky on this device. Save a backup first if you might want them back.', 'Erase'))) return; await DB.clear(); PICS.forEach(dropUrls); PICS = []; ['badges', 'rank', 'seen', 'path'].forEach(k => localStorage.removeItem('mysky:' + k)); sel.path = null; await sync(false); closeSheet(); zoomTo('galaxy'); toast('My Sky is empty'); }
-      else if (act === 'skipmatch') { pending = []; closeSheet(); toast('They stay saved. Match them any time from More.', 4000); }
+      else if (act === 'skipmatch') { const left = pending.length; pending = []; lastSort = null; closeSheet(); if (!left) return; toast('They stay saved. Match them any time from More.', 4000); }
       else if (act === 'match') { pending = PICS.filter(x => !x.tid); openMatch(); }
     });
     const rb = $('redBtn');
