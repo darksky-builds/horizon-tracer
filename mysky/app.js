@@ -92,10 +92,19 @@
   }
   const ALSO = { NGC6960: ["Witch's Broom"], NGC6992: ['Network Nebula'], M45: ['Seven Sisters'], M17: ['Swan Nebula'], M16: ['Pillars of Creation'], M42: ['Great Orion Nebula'], M44: ['Praesepe'], M27: ['Apple Core Nebula'] };
   const label = t => t.name && norm(t.name) !== t.key ? t.name : t.id;
+  /* the Caldwell list (Patrick Moore, Sky and Telescope, 1995), number by number, for Seestar names like "C 34".
+     Only the first object is kept where Caldwell lists a pair. "-" means no catalog number. */
+  const CALDWELL = ('NGC 188,NGC 40,NGC 4236,NGC 7023,IC 342,NGC 6543,NGC 2403,NGC 559,Sh2 155,NGC 663,NGC 7635,NGC 6946,NGC 457,NGC 869,NGC 6826,NGC 7243,NGC 147,NGC 185,IC 5146,NGC 7000,' +
+    'NGC 4449,NGC 7662,NGC 891,NGC 1275,NGC 2419,NGC 4244,NGC 6888,NGC 752,NGC 5005,NGC 7331,IC 405,NGC 4631,NGC 6992,NGC 6960,NGC 4889,NGC 4559,NGC 6885,NGC 4565,NGC 2392,NGC 3626,' +
+    'Mel 25,NGC 7006,NGC 7814,NGC 7479,NGC 5248,NGC 2261,NGC 6934,NGC 2775,NGC 2237,NGC 2244,IC 1613,NGC 4697,NGC 3115,NGC 2506,NGC 7009,NGC 246,NGC 6822,NGC 2360,NGC 3242,NGC 4038,' +
+    'NGC 4039,NGC 247,NGC 7293,NGC 2362,NGC 253,NGC 5694,NGC 1097,NGC 6729,NGC 6302,NGC 300,NGC 2477,NGC 55,NGC 1851,NGC 3132,NGC 6124,NGC 6231,NGC 5128,NGC 6541,NGC 3201,NGC 5139,' +
+    'NGC 6352,NGC 6193,NGC 4945,NGC 5286,IC 2391,NGC 6397,NGC 1261,NGC 5823,NGC 6087,NGC 2867,NGC 3532,NGC 3372,NGC 6752,NGC 4755,NGC 6025,NGC 2516,NGC 3766,NGC 4609,-,IC 2944,' +
+    'NGC 6744,IC 2602,NGC 2070,NGC 362,NGC 4833,NGC 104,NGC 6101,NGC 4372,NGC 3195').split(',');
   function findTarget(s) {
     if (!s) return null;
     const k = norm(s); if (BY[k]) return BY[k];
-    const m = /^(M|NGC|IC|CR|SH2)0*(\d+)/.exec(k); if (m && BY[m[1] + m[2]]) return BY[m[1] + m[2]];
+    const m = /^(M|NGC|IC|CR|SH2|MEL)0*(\d+)$/.exec(k); if (m && BY[m[1] + m[2]]) return BY[m[1] + m[2]];
+    const c = /^(?:C|CALDWELL)0*(\d{1,3})$/.exec(k); if (c && +c[1] >= 1 && +c[1] <= 109 && CALDWELL[+c[1] - 1] !== '-') return findTarget(CALDWELL[+c[1] - 1]);
     return null;
   }
 
@@ -161,7 +170,7 @@
       o.frames = +(m[1] || m[2]) || null; o.target = m[3]; o.exp = +m[4]; o.filter = m[5];
       o.taken = m[6] + '-' + m[7] + '-' + m[8] + 'T' + m[9] + ':' + m[10];
     }
-    const t = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|Sh2)[ _-]?(\d{1,4})(?![0-9])/i.exec(o.target || b);
+    const t = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|CR|Sh2|SH2|Mel|C)[ _-]?(\d{1,4})(?![0-9])/.exec(o.target || b);
     if (t) o.guess = t[1] + ' ' + t[2];
     else if (o.target) o.guess = o.target;
     return o;
@@ -558,7 +567,7 @@
     /* the picture plane faces home, north up, west to the right, as the Seestar saw it */
     const f = fieldOf(p), d = t.dist.mid, wly = 2 * d * Math.tan(f.aw * D2R / 2), hly = 2 * d * Math.tan(f.ah * D2R / 2);
     if (!o.plane) {
-      o.plane = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: { map: { value: null }, op: { value: 0 }, rot: { value: 0 } }, vertexShader: PLANE_V, fragmentShader: PLANE_F, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+      o.plane = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: { map: { value: null }, op: { value: 0 }, rot: { value: 0 } }, vertexShader: PLANE_V, fragmentShader: PLANE_F, transparent: true, depthTest: false, depthWrite: false, blending: T.NormalBlending, side: T.DoubleSide }));
       const u = t.dir, N = t.north.clone(), W = new T.Vector3().crossVectors(u, N).normalize(), Z = u.clone().negate();
       o.plane.matrixAutoUpdate = false; o.basis = new T.Matrix4().makeBasis(W, N, Z); o.plane.visible = false; o.plane.renderOrder = 4; o.plane.frustumCulled = false; R.scene.add(o.plane);
     }
@@ -690,9 +699,15 @@
     c.near = Math.max(cam.r * 0.002, 0.01); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
     R.bgCam.quaternion.copy(c.quaternion);
     const camD = c.position.length();
-    if (R.stars) R.stars.material.uniforms.uA.value = 1 - smooth(3000, 40000, camD);
-    R.galaxy.material.uniforms.uA.value = 1 - smooth(4e6, 6e7, camD) * 0.85;
-    R.core.material.opacity = 0.55 * smooth(20000, 90000, camD);
+    /* how much one of your pictures fills the view. As it grows, the Milky Way sketch, the motion specks and the
+       far stars fade back, so nothing streaks across your picture */
+    c.getWorldDirection(V); let fk = 0;
+    Object.values(R.objs).forEach(o => { if (!o.hpx || o.hpx < 30) return; PJ.copy(o.t.pos).sub(c.position); if (PJ.dot(V) <= 0) return; fk = Math.max(fk, smooth(40, 200, o.hpx)); });
+    R.fk = lerp(R.fk || 0, fk, 1 - Math.exp(-dt * 4));
+    const calm = 1 - R.fk * 0.94;
+    if (R.stars) R.stars.material.uniforms.uA.value = (1 - smooth(3000, 40000, camD)) * (1 - R.fk * 0.55);
+    R.galaxy.material.uniforms.uA.value = (1 - smooth(4e6, 6e7, camD) * 0.85) * calm;
+    R.core.material.opacity = 0.55 * smooth(20000, 90000, camD) * calm;
     const pxScale = 2 * Math.tan(c.fov * D2R / 2) / R.h; /* sprite scale for one screen pixel */
     R.home.scale.setScalar((LITE ? 16 : 22) * pxScale);
     R.rings.forEach(g => { const vis = g.rad / Math.max(cam.r, camD * 0.5); g.l.material.opacity = 0.32 * smooth(0.05, 0.25, vis) * (1 - smooth(2.5, 6, vis)); g.l.visible = g.l.material.opacity > 0.01; });
@@ -702,7 +717,7 @@
       const big = smooth(70, 150, hpx), tA = 1 - smooth(110, 190, hpx);
       o.thumb.material.opacity = tA; o.thumb.visible = tA > 0.01;
       const ts = (isSel ? 54 : 44) * (LITE ? 0.9 : 1); o.thumb.scale.setScalar(ts * pxScale);
-      o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = 0.55 * tA + 0.1;
+      o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big);
       o.plane.visible = big > 0.01 && !!o.big; o.plane.material.uniforms.op.value = big;
       if (hpx > 45 && !o.big && (!want || hpx > want.h)) want = { o, h: hpx };
       if (o.big) R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id));
@@ -710,12 +725,13 @@
     });
     if (want && !R.loading) loadBig(want.o);
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
-    if (sel.id && R.objs[sel.id]) { const t = R.objs[sel.id].t; R.thread.geometry.setFromPoints([new T.Vector3(), t.pos]); R.thread.visible = true; } else R.thread.visible = false;
+    /* the thin orange line from the Sun (you) to the picture you picked shows its distance from far out. It fades as you arrive */
+    if (sel.id && R.objs[sel.id]) { const so2 = R.objs[sel.id], ta = 0.5 * (1 - smooth(30, 110, so2.hpx)); R.thread.geometry.setFromPoints([new T.Vector3(), so2.t.pos]); R.thread.material.opacity = ta; R.thread.visible = ta > 0.01; } else R.thread.visible = false;
     for (const o of Object.values(R.objs)) { /* the haze shows as you come in and thins once you're inside it */
       const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.085 : 0.05);
       o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
     }
-    if (R.dust) stepDust(c, dt);
+    if (R.dust) { stepDust(c, dt); if (R.fk > 0.001) R.dust.uni.uW.value = R.dust.uni.uW.value.map(w => w * calm); }
     R.renderer.clear(); R.renderer.render(R.bg, R.bgCam); if (R.dust) R.renderer.render(R.dust.sc, R.dust.cam); R.renderer.render(R.scene, c);
     if (now - (R.lastLab || 0) > (LITE ? 60 : 30) || dirty) { R.lastLab = now; dirty = false; drawLabels(camD); }
   }
@@ -1208,6 +1224,39 @@
   }
   let starGroups = [];
   let lastSort = null;
+  /* names are read more carefully now: Caldwell numbers like C 34 count, and only capital catalog letters do.
+     Pictures sorted under the older rules are read again once. Anything you picked yourself stays as you set it. */
+  const NAMES_V = 2;
+  async function recheckNames() {
+    const old = PICS.filter(p => (p.idv || 0) < NAMES_V);
+    if (!old.length) return;
+    const moved = [], unsure = [];
+    for (const p of old) {
+      if (p.by === 'you' || !p.tid) { p.idv = NAMES_V; continue; }
+      const nm = parseName(p.fname); let t = findTarget(nm.guess) || findTarget(nm.target), by = 'name';
+      if (!t && p.by === 'mark') {
+        let hit = []; try { hit = await readWords(p); } catch (e) { hit = null; }
+        if (hit === null) continue; /* the reader didn't start; try again next time */
+        if (hit.length === 1) { t = hit[0]; by = 'mark'; }
+        else { p.guess = hit.map(x => x.id).join(' or '); unsure.push(p); }
+      }
+      if (t && t.id !== p.tid) { moved.push([p, p.tid]); p.tid = t.id; p.by = by; p.m3d = null; }
+      if (unsure.includes(p)) { p.tid = null; p.by = ''; p.m3d = null; }
+      p.idv = NAMES_V;
+    }
+    /* pictures matched by their stars to one that moved follow it */
+    PICS.forEach(p => { if (p.by === 'look' && p.like) { const o = PICS.find(x => x.id === p.like); if (o && o.tid !== p.tid) { moved.push([p, p.tid]); p.tid = o.tid; p.m3d = null; } } });
+    if (window.MySkySort) window.MySkySort.done();
+    for (const p of old) { try { await DB.put(p); } catch (e) {} }
+    if (!moved.length && !unsure.length) return;
+    await sync(false);
+    if (moved.length) {
+      const t = BY[norm(moved[0][0].tid)], f = BY[norm(moved[0][1])];
+      toast(moved.length === 1 ? 'I read your picture again. It is ' + label(t) + ', not ' + (f ? label(f) : 'what I said before') + '. Moved it.' : moved.length + ' pictures were filed under the wrong target. Moved them to the right ones.', 6000);
+      if (moved.length === 1 && t && t.pos && R && !sheetOpen()) { peek(t); viewTarget(t); }
+    }
+    if (unsure.length) { pending = unsure; starGroups = []; openMatch(); }
+  }
 
   /* backup: one file with your pictures and badges, to move to another device or keep safe */
   const b64 = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
@@ -1357,6 +1406,7 @@
       else { cam.F.set(SUN_GC * 0.55, 0, 0); cam.r = 5e6; flyTo(new T.Vector3(SUN_GC * 0.55, 0, 0), 150000, 0.9, 1.0, 2600); }
       requestAnimationFrame(frame);
     }
+    setTimeout(recheckNames, 2500);
     if (TEST) testPanel();
     if (TEST) window.__mysky = { cam, R: () => R, MINE: () => MINE, CAT: () => CAT, BY: () => BY, sums, pathState, PATHS, addFiles, zoomTo, viewTarget, openTarget, openPaths, openBadges, parseDist, DB, sync, PICS: () => PICS };
   }

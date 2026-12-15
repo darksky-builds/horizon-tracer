@@ -98,7 +98,8 @@
   function targetsIn(text, find, cat) {
     const out = [], seen = new Set(), add = t => { if (t && !seen.has(t.id)) { seen.add(t.id); out.push(t); } };
     const s = ' ' + String(text || '').replace(/[|_]/g, ' ') + ' ';
-    const re = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|Sh ?2|C)[ .\-]?(\d{1,4})(?![0-9])/gi; let m;
+    /* capitals only, as the Seestar prints them, so stray small letters the reader picks up, like an m before a 7, don't count */
+    const re = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|CR|Sh ?2|SH ?2|Mel|C)[ .\-]?(\d{1,4})(?![0-9])/g; let m;
     while ((m = re.exec(s))) add(find(m[1].replace(/\s/g, '') + ' ' + m[2]));
     const low = s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ');
     (cat || []).filter(t => t.name && t.name.length >= 6).sort((a, b) => b.name.length - a.name.length)
