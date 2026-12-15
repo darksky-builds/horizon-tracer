@@ -499,6 +499,59 @@ button.big{min-height:52px;font-size:18px}
 :root.emb main{padding-bottom:0}
 :root.emb .foot,:root.emb footer{display:none}
 @media (max-width:420px){.tabs button{font-size:10px;letter-spacing:.02em}}
+/* scene picker and the walk-around model */
+.skybar.scene{margin-top:-4px}
+.skybar.scene select{max-width:62vw}
+:root.orbit #labels,:root.orbit #cross{display:none}
+/* the bottom tab bar never covers content or the wizard's Back and Next */
+body{padding-bottom:max(calc(var(--tabH) + env(safe-area-inset-bottom)),var(--tabReal,0px))}
+@media (max-width:699px){
+  #wiz{padding-bottom:16px}
+  #wiz .wnav{position:sticky;z-index:6;bottom:calc(max(calc(var(--tabH) + env(safe-area-inset-bottom)),var(--tabReal,0px)) + 8px);background:var(--bg);margin:14px -8px 0;padding:8px;border:1px solid var(--line);border-radius:10px;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+}
+/* guided 360 choice */
+button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:flex-start}
+.choice.rec{border-color:var(--acc)}
+#wHere{margin:-4px 0 10px;min-height:40px}
+/* guided 360 capture screen */
+.g3{position:fixed;inset:0;z-index:60;background:#000;color:#fff;overflow:hidden}
+.g3[hidden]{display:none}
+.g3 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.g3.flash::after{content:"";position:absolute;inset:0;background:#fff;opacity:.55;pointer-events:none}
+.g3top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 10px;background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0))}
+.g3top h2{margin:0;font-size:17px;flex:1}
+.g3top b{font-size:15px;font-variant-numeric:tabular-nums}
+.g3top button{background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.35);min-height:40px;border-radius:8px;padding:6px 14px}
+.g3aim{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.g3mid{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border:2px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.g3mid.hold{border-color:#6be38f;animation:g3hold .45s linear forwards}
+@keyframes g3hold{from{box-shadow:0 0 0 0 rgba(107,227,143,.0)}to{box-shadow:0 0 0 10px rgba(107,227,143,.45)}}
+.g3box{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border:3px solid #ffb04a;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.5);transition:border-color .15s}
+.g3box.ok{border-color:#6be38f}
+.g3lvl{position:absolute;left:-42vw;width:84vw;top:-1px;height:2px;background:rgba(255,255,255,.55)}
+.g3lvl.ok{background:#6be38f}
+.g3bot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75) 35%)}
+.g3ring{width:96px;height:96px}
+.g3ring path{fill:none;stroke:rgba(255,255,255,.3);stroke-width:7}
+.g3ring path.done{stroke:#6be38f}
+.g3ring path.next{stroke:#ffb04a}
+.g3ring path.me{fill:#fff;stroke:none}
+.g3msg{margin:0;text-align:center;font-size:17px;font-weight:650;max-width:34em;min-height:2.6em;text-shadow:0 1px 3px #000}
+.g3msg.bad{color:#ffb0a0}
+.g3btns{display:flex;gap:10px}
+.g3btns button{min-height:48px;padding:10px 22px;border-radius:10px;font-size:17px}
+:root.red .g3 video{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.55)}
+:root.red .g3,:root.red .g3top button{color:#ff5a4a}
+:root.red .g3mid,:root.red .g3top button{border-color:#ff5a4a}
+:root.red .g3mid.hold,:root.red .g3box.ok,:root.red .g3lvl.ok{border-color:#ff8a70;background-color:transparent}
+:root.red .g3lvl{background:#b3261e}
+:root.red .g3lvl.ok{background:#ff8a70}
+:root.red .g3box{border-color:#b3261e}
+:root.red .g3ring path{stroke:rgba(255,60,40,.3)}
+:root.red .g3ring path.done{stroke:#ff8a70}
+:root.red .g3ring path.next{stroke:#ff3b2a}
+:root.red .g3ring path.me{fill:#ff5a4a}
+:root.red .g3msg.bad{color:#ffb0a0}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -615,6 +668,10 @@ button.big{min-height:52px;font-size:18px}
     <button id="aimBtn" type="button" class="pri">Look at it</button>
     <button id="skyFind" type="button">Find a target</button>
     <button type="button" data-point="">Point to find</button>
+  </div>
+  <div class="skybar scene">
+    <label>Scene <select id="skyLook"><option value="model">Model from where you stand</option><option value="orbit">Model you can walk around</option><option value="photo">Your photos</option></select></label>
+    <label id="distL" hidden>Trees and roofs <select id="skyDist"><option value="10">about 30 ft out</option><option value="25">about 80 ft out</option><option value="60">about 200 ft out</option></select></label>
   </div>
   <p id="skyInfo" class="skyinfo"></p>
 </section>
@@ -759,7 +816,8 @@ button.big{min-height:52px;font-size:18px}
       <h2>Capture the view</h2>
       <p class="muted">Stand where the scope will sit. Hold the phone level with the horizon in the middle of the screen, and turn slowly.</p>
       <div class="choices">
-        <label class="choice"><b>Panorama photo</b><span>Best. Shoot it with Pano in the Camera app first, then pick it from your photo library.</span><input id="inPano" type="file" accept="image/*"></label>
+        <button type="button" class="choice rec" id="inGuided"><b>Guided 360, recommended</b><span>Stand where the scope sits and hold the phone upright at eye level, no bending. The app shows where to point next and takes each photo itself.</span></button>
+        <label class="choice"><b>Panorama photo</b><span>Works well. Shoot it with Pano in the Camera app first, then pick it from your photo library.</span><input id="inPano" type="file" accept="image/*"></label>
         <label class="choice"><b>Several photos</b><span>Take them in the Camera app first, turning a little each time so they overlap, then pick them all.</span><input id="inPhotos" type="file" accept="image/*" multiple></label>
         <label class="choice"><b>Video</b><span>Turn slowly in one full circle, about 30 seconds.</span><input id="inVideo" type="file" accept="video/*"></label>
       </div>
@@ -774,6 +832,7 @@ button.big{min-height:52px;font-size:18px}
       <p id="locFound" class="msg ok" hidden></p>
       <label class="field">Name<input id="wName" type="text" maxlength="40" placeholder="Back field"></label>
       <label class="field">Coordinates or grid<input id="wLoc" type="text" autocapitalize="characters" placeholder="51.4779, -0.0015" autocomplete="off" inputmode="text"></label>
+      <button type="button" id="wHere" class="ghost">Use where I'm standing</button>
       <p class="muted">In Google or Apple Maps, press and hold your spot and copy the numbers. An MGRS grid works too, with or without spaces.</p>
       <label class="field">Time zone<select id="wTz"></select></label>
       <p id="locMsg" class="msg" role="status"></p>
@@ -872,6 +931,16 @@ button.big{min-height:52px;font-size:18px}
 </div>
 <div id="nvDim" class="nvdim" hidden></div>
 <div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button></div>
+<div id="g360" class="g3" role="dialog" aria-modal="true" aria-labelledby="g3H" hidden>
+  <video id="g3V" playsinline muted autoplay></video>
+  <div class="g3top"><h2 id="g3H">Guided 360</h2><b id="g3N"></b><button id="g3Close" type="button">Cancel</button></div>
+  <div class="g3aim" aria-hidden="true"><i id="g3Lvl" class="g3lvl"></i><i id="g3Box" class="g3box" hidden></i><i id="g3Mid" class="g3mid"></i></div>
+  <div class="g3bot">
+    <svg id="g3Ring" class="g3ring" viewBox="-50 -50 100 100" aria-hidden="true"></svg>
+    <p id="g3Msg" class="g3msg" role="status" aria-live="polite"></p>
+    <div class="g3btns"><button id="g3Start" type="button" class="pri big">Start</button><button id="g3Done" type="button" hidden>Finish with these</button></div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script src="../vendor/three.min.js"></script>
@@ -1736,7 +1805,7 @@ function gotoStep(s) {
   W.step = s; $$('.wstep').forEach(e => e.hidden = +e.dataset.s !== s);
   $$('.steps li').forEach(e => { e.classList.toggle('on', +e.dataset.s === s); e.classList.toggle('done', +e.dataset.s < s); });
   if (s === 2) fillLoc();
-  if (s === 3) { $('#spanGrp').hidden = W.mode !== 'pano' && W.mode !== 'video'; $('#photoGrp').hidden = W.mode !== 'photos'; renderAlign(true); }
+  if (s === 3) { $('#spanGrp').hidden = W.mode !== 'pano' && W.mode !== 'video'; $('#photoGrp').hidden = W.mode !== 'photos' && W.mode !== 'guided'; renderAlign(true); }
   if (s === 4) { setTool(W.tool, true); startSkyline(); }
   const h = $('.wstep[data-s="' + s + '"] h2'); if (h) { h.tabIndex = -1; h.focus(); }
 }
@@ -1827,10 +1896,11 @@ function renderAlign(full) {
     const { g, s, dpr } = drawBase($('#ed'), W.preview, { h: 300 }), sm = sunMoonAt();
     const mark = (o, col, lbl) => { if (!o || o.alt < -10 || o.alt > ALT_TOP) return; const x = xOfAz(o.az) * s, y = yOfAlt(o.alt) * s; g.strokeStyle = col; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(x, y, 14 * dpr, 0, 7); g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.fillText(lbl, x, y - 20 * dpr); };
     if (sm) { mark(sm.sun, '#ffd27a', 'Sun was here'); if (sm.moon.illum > 0.05) mark(sm.moon, '#efe1ae', 'Moon was here'); }
-    if (W.mode === 'photos' && W.sel >= 0) { const sr = W.srcs[W.sel], yaw = sr.yaw + W.al.rot + (W.al.dyaw[W.sel] || 0); g.strokeStyle = '#9cc2ff'; g.lineWidth = 2 * dpr; const x0 = xOfAz(yaw - sr.hfov / 2) * s, x1 = xOfAz(yaw + sr.hfov / 2) * s; g.strokeRect(x0, 40 * dpr, (x1 > x0 ? x1 - x0 : x1 + SW * s - x0), (300 - 50) * dpr); }
+    if ((W.mode === 'photos' || W.mode === 'guided') && W.sel >= 0) { const sr = W.srcs[W.sel], yaw = sr.yaw + W.al.rot + (W.al.dyaw[W.sel] || 0); g.strokeStyle = '#9cc2ff'; g.lineWidth = 2 * dpr; const x0 = xOfAz(yaw - sr.hfov / 2) * s, x1 = xOfAz(yaw + sr.hfov / 2) * s; g.strokeRect(x0, 40 * dpr, (x1 > x0 ? x1 - x0 : x1 + SW * s - x0), (300 - 50) * dpr); }
     if (W.tap != null) { const x = xOfAz(W.tap) * s; g.strokeStyle = '#9cc2ff'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 300 * dpr); g.stroke(); }
     const hint = [];
-    if (W.headingSet) hint.push('Your ' + (W.mode === 'pano' ? 'panorama' : 'photos') + ' saved a compass direction, so this should already face the right way.');
+    if (W.mode === 'guided') hint.push('Placed by compass, with north corrected for where you are. Check north looks right.');
+    else if (W.headingSet) hint.push('Your ' + (W.mode === 'pano' ? 'panorama' : 'photos') + ' saved a compass direction, so this should already face the right way.');
     else hint.push('Tap something you know the direction of, like a road running north, then pick its direction. Or use Turn.');
     if (sm && sm.sun.alt > -2) hint.push('If the sun is in the shot, turn and tilt until it sits in the ring.');
     hint.push('Use Tilt so the dashed line sits on the real horizon, about where distant ground meets the sky.');
@@ -1841,8 +1911,8 @@ function renderAlign(full) {
   if (full) go(); else { alignTimer = setTimeout(go, 30); }
 }
 function alignEdit(kind, d) {
-  if (kind === 'turn') { if (W.mode === 'photos' && W.sel >= 0) W.al.dyaw[W.sel] = (W.al.dyaw[W.sel] || 0) + d; else W.al.rot = wrap360(W.al.rot + d); }
-  if (kind === 'tilt') { if (W.mode === 'photos' && W.sel >= 0) W.al.dpit[W.sel] = (W.al.dpit[W.sel] || 0) + d * 0.5; else W.al.tilt += d * 0.5; }
+  if (kind === 'turn') { if ((W.mode === 'photos' || W.mode === 'guided') && W.sel >= 0) W.al.dyaw[W.sel] = (W.al.dyaw[W.sel] || 0) + d; else W.al.rot = wrap360(W.al.rot + d); }
+  if (kind === 'tilt') { if ((W.mode === 'photos' || W.mode === 'guided') && W.sel >= 0) W.al.dpit[W.sel] = (W.al.dpit[W.sel] || 0) + d * 0.5; else W.al.tilt += d * 0.5; }
   if (kind === 'span') { const old = W.al.span, nw = clamp(old + d, 40, 400); if (W.mode === 'pano') W.al.span = Math.min(360, nw); else { const f = nw / old; W.srcs.forEach(s => { s.yaw *= f; s.hfov *= f; }); W.al.span = nw; } }
   W.line = null; renderAlign(false);
 }
@@ -1911,7 +1981,9 @@ function bindScan() {
   $('#inVideo').onchange = e => { takeFiles('video', e.target.files); e.target.value = ''; };
   $$('[data-go]').forEach(b => b.onclick = () => gotoStep(+b.dataset.go));
   $('#wTz').onchange = () => { W.tz = $('#wTz').value; W.tzTouched = true; };
-  $('#wLocNext').onclick = () => { if (readLoc()) gotoStep(3); };
+  $('#wLocNext').onclick = () => { if (!readLoc()) return; if (W.mode === 'guided') { const d = WMM.valid() ? WMM.decl(W.lat, W.lon) : 0; W.al.rot = wrap360(W.al.rot + d - (W.decl || 0)); W.decl = d; W.headingSet = true; W.line = null; } gotoStep(3); };
+  $('#inGuided').onclick = () => G360.open();
+  $('#wHere').onclick = () => { const m = $('#locMsg'); if (!navigator.geolocation) { m.textContent = 'This browser can\'t share your location. Paste coordinates instead.'; m.className = 'msg bad'; return; } m.textContent = 'Finding you…'; m.className = 'msg'; navigator.geolocation.getCurrentPosition(p => { $('#wLoc').value = p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5); $('#wLoc').oninput(); }, () => { m.textContent = 'Couldn\'t get your location. Allow it for this app, or paste coordinates.'; m.className = 'msg bad'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }); };
   $('#wLoc').oninput = () => { const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg'); if (p && !p.error) { m.textContent = placeNote(p); m.className = 'msg ok'; } else { m.textContent = ''; m.className = 'msg'; } };
   $('#wLoc').onchange = () => { const v = $('#wLoc').value.trim(), p = C.parsePlace(v), m = $('#locMsg'); if (v && (!p || p.error)) { m.textContent = p && p.error ? p.error : 'That doesn\'t look like coordinates or a grid.'; m.className = 'msg bad'; } };
   $$('[data-turn]').forEach(b => b.onclick = () => alignEdit('turn', +b.dataset.turn));
@@ -1946,10 +2018,13 @@ const isRed = () => document.documentElement.classList.contains('red');
 /* ground texture: the scan photo below the skyline, see-through above it; a plain silhouette where nothing was scanned */
 const GROUND = {};
 async function groundCanvas(spot) {
-  if (GROUND[spot.id]) return GROUND[spot.id];
+  const gk = spot.id + ':' + (spot.made || 0) + ':' + MODEL.look();
+  if (GROUND[gk]) return GROUND[gk];
   const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d', { willReadFrequently: true });
   let photo = null;
   if (spot.strip) { try { const bmp = await createImageBitmap(spot.strip); g.drawImage(bmp, 0, 0, SW, SH); photo = g.getImageData(0, 0, SW, SH); if (bmp.close) bmp.close(); } catch (e) { photo = null; } }
+  MODEL.know(spot, photo);
+  if (MODEL.look() !== 'photo') { const m = MODEL.paint(spot); GROUND[gk] = m; return m; }
   const out = g.createImageData(SW, SH), d = out.data, line = spot.line, cov = spot.cov;
   for (let x = 0; x < SW; x++) {
     const az = x * SPX, mk = Math.max(0, spot.mask[Math.round(az / MSTEP) % MN]);
@@ -1968,7 +2043,7 @@ async function groundCanvas(spot) {
     }
   }
   g.putImageData(out, 0, 0);
-  GROUND[spot.id] = c; return c;
+  GROUND[gk] = c; return c;
 }
 
 function initSky() {
@@ -2026,7 +2101,7 @@ function buildStatic() {
 /* everything that depends on the spot or the night */
 async function skySpot() {
   const s = S.spot; if (!s) return;
-  const key = s.id + ':' + (s.made || 0);
+  const key = s.id + ':' + (s.made || 0) + ':' + MODEL.look();
   if (SKY.groundKey !== key) {
     SKY.groundKey = key; const gc = await groundCanvas(s); if (SKY.groundKey !== key) return;
     SKY.flatImg = gc;
@@ -2108,6 +2183,7 @@ function lookText() {
 function renderGL() {
   const cv = $('#gl'), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
   if (cv.width !== Math.round(W * SKY.R.getPixelRatio()) || cv.height !== Math.round(H * SKY.R.getPixelRatio())) SKY.R.setSize(W, H, false);
+  if (SKY.look === 'orbit') { MODEL.render(SKY.R, W, H); $('#lookInfo').textContent = MODEL.info(); return; }
   const c = SKY.cam; c.aspect = W / H; c.fov = SKY.fov; c.updateProjectionMatrix(); c.rotation.y = -SKY.yaw * D2R; c.rotation.x = SKY.pitch * D2R;
   SKY.stars.material.uniforms.scale.value = SKY.R.getPixelRatio() * clamp(70 / SKY.fov, 0.8, 2.2);
   SKY.R.render(SKY.scene, c); placeLabels(); $('#lookInfo').textContent = lookText();
@@ -2120,16 +2196,18 @@ function bindLook() {
   cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); fov0 = SKY.fov; } });
   cv.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
-    if (pts.size === 1) { const k = SKY.fov / cv.clientHeight; SKY.yaw = wrap360(SKY.yaw - (e.clientX - p.x) * k); SKY.pitch = clamp(SKY.pitch + (e.clientY - p.y) * k, -45, 88); SKY.dirty = true; }
+    if (pts.size === 1 && SKY.look === 'orbit') { MODEL.drag(e.clientX - p.x, e.clientY - p.y); SKY.dirty = true; }
+    else if (pts.size === 1) { const k = SKY.fov / cv.clientHeight; SKY.yaw = wrap360(SKY.yaw - (e.clientX - p.x) * k); SKY.pitch = clamp(SKY.pitch + (e.clientY - p.y) * k, -45, 88); SKY.dirty = true; }
     p.x = e.clientX; p.y = e.clientY;
-    if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; SKY.fov = clamp(fov0 * pinch0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 15, 100); SKY.dirty = true; }
+    if (pts.size === 2 && pinch0 && SKY.look === 'orbit') { const [a, b] = [...pts.values()], d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)); MODEL.zoom(pinch0 / d); pinch0 = d; SKY.dirty = true; }
+    else if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; SKY.fov = clamp(fov0 * pinch0 / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 15, 100); SKY.dirty = true; }
   });
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); SKY.fov = clamp(SKY.fov * Math.exp(e.deltaY * 0.001), 15, 100); SKY.dirty = true; }, { passive: false });
-  cv.addEventListener('keydown', e => { const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (!m) return; e.preventDefault(); SKY.yaw = wrap360(SKY.yaw + m[0]); SKY.pitch = clamp(SKY.pitch + m[1], -45, 88); SKY.dirty = true; });
-  $('#zIn').onclick = () => { SKY.fov = clamp(SKY.fov / 1.3, 15, 100); SKY.dirty = true; };
-  $('#zOut').onclick = () => { SKY.fov = clamp(SKY.fov * 1.3, 15, 100); SKY.dirty = true; };
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (SKY.look === 'orbit') { MODEL.zoom(Math.exp(e.deltaY * 0.001)); SKY.dirty = true; return; } SKY.fov = clamp(SKY.fov * Math.exp(e.deltaY * 0.001), 15, 100); SKY.dirty = true; }, { passive: false });
+  cv.addEventListener('keydown', e => { const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (!m) return; e.preventDefault(); if (SKY.look === 'orbit') { MODEL.drag(-m[0] * 3, m[1] * 3); SKY.dirty = true; return; } SKY.yaw = wrap360(SKY.yaw + m[0]); SKY.pitch = clamp(SKY.pitch + m[1], -45, 88); SKY.dirty = true; });
+  $('#zIn').onclick = () => { if (SKY.look === 'orbit') { MODEL.zoom(1 / 1.3); SKY.dirty = true; return; } SKY.fov = clamp(SKY.fov / 1.3, 15, 100); SKY.dirty = true; };
+  $('#zOut').onclick = () => { if (SKY.look === 'orbit') { MODEL.zoom(1.3); SKY.dirty = true; return; } SKY.fov = clamp(SKY.fov * 1.3, 15, 100); SKY.dirty = true; };
 }
 
 /* flat 360 view for devices without WebGL */
@@ -2182,7 +2260,7 @@ function aimAt(id) {
 function renderSky() {
   if (!S.spot) return;
   const w = win(), rg = $('#tRange'); rg.min = w[0]; rg.max = w[1]; S.k = clamp(S.k, w[0], w[1]);
-  fillSkySel(); skyInfo();
+  fillSkySel(); skyInfo(); sceneUi();
   if (S.tab !== 'sky') return;
   initSky(); skySpot().then(() => { skyTime(); if (SKY.ok) skyLabels(); startLoop(); });
 }
@@ -2191,6 +2269,15 @@ function bindSky() {
   $('#nowBtn').onclick = () => { S.k = defaultK(); renderSky(); };
   $('#skySel').onchange = e => { S.sel = e.target.value; renderSky(); };
   $('#aimBtn').onclick = () => aimAt(S.sel);
+  $('#skyLook').onchange = e => { store.set('look', e.target.value); sceneUi(); skySpot(); };
+  $('#skyDist').onchange = e => { if (S.spot) store.set('dist:' + S.spot.id, +e.target.value); MODEL.reset(); sceneUi(); SKY.dirty = true; };
+}
+function sceneUi() { /* which scene the Sky tab draws, and the controls that go with it */
+  const s = S.spot, has = !!(s && s.strip), sel = $('#skyLook'), op = sel.querySelector('[value="photo"]');
+  op.hidden = op.disabled = !has; const ob = sel.querySelector('[value="orbit"]'); ob.hidden = ob.disabled = SKY.tried && !SKY.ok; let lk = MODEL.look(); if ((lk === 'photo' && !has) || (lk === 'orbit' && SKY.tried && !SKY.ok)) lk = 'model';
+  sel.value = lk; SKY.look = lk; document.documentElement.classList.toggle('orbit', lk === 'orbit');
+  $('#distL').hidden = lk !== 'orbit'; if (s) $('#skyDist').value = String(MODEL.distOf(s));
+  SKY.dirty = true;
 }
 
 /* ---------- spots, date, tabs, start up ---------- */
@@ -2410,7 +2497,7 @@ async function boot() {
   $('#minAlt').value = S.minAlt; $('#minAltV').textContent = S.minAlt + '°';
   $('#pad').value = String(S.pad);
   $('#pad').onchange = e => { S.pad = +e.target.value; store.set('pad', S.pad); if (S.spot) { S.eff = effMask(S.spot.mask); S.night = null; SKY.dirty = true; renderAll(); } };
-  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite(); EMB.bind();
+  bindMain(); bindPlan(); bindSky(); bindScan(); bindTrace(); TRC.bind(); bindTimeline(); bindPics(); bindExtra(); bindMore(); bindNite(); G360.bind(); EMB.bind();
   const [cat, stars, idx] = await Promise.allSettled([getJ(P + 'catalog.json'), getJ(P + 'stars.json'), getJ(P + 'spots/index.json')]);
   if (cat.status === 'fulfilled' && cat.value && Array.isArray(cat.value.targets) && cat.value.targets.length > 20) { C.TARGETS.length = 0; cat.value.targets.forEach(t => C.TARGETS.push(t)); }
   else { const fb = C.TARGETS.map(a => Array.isArray(a) ? { name: a[0], id: a[1], ra: a[3] * 15, dec: a[4], kind: a[5], maj: a[6], min: a[7] } : a); C.TARGETS.length = 0; fb.forEach(t => C.TARGETS.push(t)); }
@@ -3819,6 +3906,317 @@ const NV = (() => {
   return { bind, lock, renderCard };
 })();
 function bindNite() { PF.bind(); GOW.bind(); NV.bind(); }
+/* ---------- the model: your skyline drawn as clean shapes instead of stitched photos ----------
+   Two looks share one idea. Every 2 degrees of the skyline is sorted into trees, a building or open sky,
+   then drawn either wrapped around you (from the spot) or as a small 3D scene you can walk around.
+   The skyline angles are never changed, only how they are drawn. Distance is a rough setting, so the
+   model's depth is a sketch, while what's blocked from where you stand stays exact. */
+const MODEL = (() => {
+  const EYE = 1.6, BIN = 2, NB = 180;
+  const M = { scene: null, cam: null, key: null, az: 200, el: 28, r: 150, path: null, mats: null, sprites: [] };
+  const look = () => { const v = store.get('look', 'model'); return v === 'orbit' || v === 'photo' ? v : 'model'; };
+  const distOf = s => { const d = +store.get('dist:' + (s && s.id), 0); return d === 10 || d === 25 || d === 60 ? d : (s && s.dist) || 25; };
+  const CL = {}, ck = s => s.id + ':' + (s.made || 0);
+  const know = (s, photo) => { CL[ck(s)] = classes(s, photo); M.key = null; };
+  const clsOf = s => CL[ck(s)] || (CL[ck(s)] = classes(s, null));
+  const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  /* sort every 2 degrees into tree, building or open. Buildings have straight edges over 2.5 degrees or more and,
+     where a photo exists, smooth walls under the edge. Trees are ragged. Traced skylines are straight between taps,
+     so they count as trees unless the photo says otherwise. */
+  function classes(spot, photo) {
+    const m = spot.mask, cls = new Array(NB), alt = new Array(NB), sc = spot.scanned || [];
+    const curv = new Float32Array(MN); for (let b = 0; b < MN; b++) curv[b] = Math.abs(m[(b + MN - 1) % MN] - 2 * m[b] + m[(b + 1) % MN]);
+    let tex = null;
+    if (photo && spot.line) {
+      tex = new Float32Array(NB);
+      for (let i = 0; i < NB; i++) {
+        let s = 0, n = 0;
+        for (let x = Math.round(i * BIN / SPX); x < Math.round((i + 1) * BIN / SPX); x += 2) {
+          const L = spot.line[x]; if (L == null || L < 1.5) continue;
+          const y0 = Math.round(yOfAlt(L - 0.6)), y1 = Math.round(yOfAlt(Math.max(0, L - 3.5)));
+          for (let y = y0; y < y1; y += 2) { const o = (y * SW + x) * 4, o2 = o + 8, d = photo.data; if (o2 >= d.length) continue; s += Math.abs(d[o + 1] - d[o2 + 1]) + Math.abs(d[o] - d[o2]); n++; }
+        }
+        tex[i] = n ? s / n : -1;
+      }
+    }
+    const perB = BIN / MSTEP;
+    for (let i = 0; i < NB; i++) {
+      let a = 0, c = 0, open = 0, scn = 0;
+      for (let k = 0; k < perB; k++) { const b = i * perB + k; a = Math.max(a, m[b]); c += curv[b]; scn += sc[b] ? 1 : 0; }
+      alt[i] = a; c /= perB;
+      if (a < 1.5) { cls[i] = 'open'; continue; }
+      const smooth = spot.how === 'trace' ? false : c < 0.09, plain = tex ? tex[i] >= 0 && tex[i] < 9 : true;
+      cls[i] = smooth && plain ? 'bld' : 'tree';
+      if (!scn && spot.how !== 'trace') cls[i] = 'guess';
+    }
+    for (let i = 0; i < NB; i++) { /* a building needs 3 bins in a row, so one straight branch doesn't become a shed */
+      if (cls[i] !== 'bld') continue; let n = 1, j = i + 1; while (cls[j % NB] === 'bld' && n < 3) { n++; j++; } j = i - 1; while (cls[(j + NB) % NB] === 'bld' && n < 3) { n++; j--; }
+      if (n < 3) cls[i] = 'tree';
+    }
+    return { cls, alt };
+  }
+
+  /* ---- the look from the spot: a flat painted strip for the Sky tab sphere ---- */
+  function paint(spot) {
+    const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d');
+    const out = g.createImageData(SW, SH), d = out.data, { cls } = clsOf(spot), line = spot.line;
+    const col = { tree: [[46, 74, 54], [26, 40, 30]], bld: [[70, 78, 90], [46, 52, 62]], open: [[30, 36, 34], [18, 22, 20]], guess: [[34, 38, 44], [22, 25, 30]] };
+    for (let x = 0; x < SW; x++) {
+      const az = x * SPX, i = Math.floor(az / BIN) % NB, k = cls[i], mk = Math.max(0, spot.mask[Math.round(az / MSTEP) % MN]);
+      const L = line && line[x] != null ? Math.max(line[x], 0) : mk, top = Math.max(L, 0), [hi, lo] = col[k];
+      const rim = k === 'bld' ? 0.45 : 0.3, nz = k === 'tree' ? (hash(x >> 3) - 0.5) * 6 : 0;
+      for (let y = 0; y < SH; y++) {
+        const a = altOfY(y + 0.5), o = (y * SW + x) * 4;
+        if (a > top + 0.35) continue;
+        if (a < 0) { const t = clamp(-a / 25, 0, 1); d[o] = 24 - t * 12; d[o + 1] = 30 - t * 14; d[o + 2] = 24 - t * 12; d[o + 3] = 255; continue; }
+        const edge = a > top ? 1 - (a - top) / 0.35 : 1, f = top > 0 ? clamp((top - a) / Math.max(4, top), 0, 1) : 1;
+        let r = hi[0] + (lo[0] - hi[0]) * f + nz, gg = hi[1] + (lo[1] - hi[1]) * f + nz, b = hi[2] + (lo[2] - hi[2]) * f + nz;
+        if (top - a < rim && k !== 'open') { r += 22; gg += 24; b += 22; }
+        d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(255 * edge * (k === 'guess' ? 0.7 : 1));
+      }
+    }
+    g.putImageData(out, 0, 0); return c;
+  }
+
+  /* ---- the walk-around model ---- */
+  function mats(red) {
+    const P = (c) => new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 0 });
+    if (!M.mats) M.mats = { leaf: P(0x3f6b49), leaf2: P(0x335a3d), trunk: P(0x4a3a2c), bld: P(0x6c7684), roof: P(0x48505c), ground: new THREE.MeshLambertMaterial({ color: 0x1b2420 }), scope: P(0xd9dde3) };
+    const m = M.mats, set = (k, a, b) => m[k].color.set(red ? b : a);
+    set('leaf', 0x3f6b49, 0x6a1a10); set('leaf2', 0x335a3d, 0x561409); set('trunk', 0x4a3a2c, 0x3a0c06); set('bld', 0x6c7684, 0x6e2016); set('roof', 0x48505c, 0x52170e); set('ground', 0x1b2420, 0x1c0603); set('scope', 0xd9dde3, 0xff6e58);
+    return m;
+  }
+  function label(t) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.font = '800 40px Manrope,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(t, 32, 34);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); s.scale.set(9, 9, 1); return s;
+  }
+  function build(spot) {
+    const key = spot.id + ':' + (spot.made || 0) + ':' + distOf(spot);
+    if (M.key === key && M.scene) return; M.key = key;
+    if (M.scene) M.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    const sc = new THREE.Scene(), red = isRed(), mt = mats(red), D = distOf(spot), { cls, alt } = clsOf(spot);
+    M.scene = sc; M.cam = M.cam || new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
+    sc.add(new THREE.HemisphereLight(0xb8c8e0, 0x26301e, 0.85)); const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-60, 120, 80); sc.add(sun); M.lights = sc.children.slice();
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(130, 72), mt.ground); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+    /* distance rings at 10, 25 and 60 meters, and the four compass letters */
+    [10, 25, 60].forEach(r => { const p = []; for (let a = 0; a <= 360; a += 4) p.push(r * Math.sin(a * D2R), 0.05, -r * Math.cos(a * D2R)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); sc.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: red ? 0x5a140c : 0x3a4a44, transparent: true, opacity: 0.8 }))); });
+    M.sprites = [];
+    [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, a]) => { const s = label(t); s.position.set(118 * Math.sin(a * D2R), 5, -118 * Math.cos(a * D2R)); s.material.color.set(red ? 0xff6e58 : t === 'N' ? 0xffab85 : 0xc8d2dc); sc.add(s); M.sprites.push(s); });
+    /* you and the scope in the middle */
+    const tri = new THREE.Group();
+    for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5), mt.scope); const a = k * 120 * D2R; l.position.set(0.32 * Math.sin(a), 0.6, 0.32 * Math.cos(a)); l.rotation.set(0.25 * Math.cos(a), 0, -0.25 * Math.sin(a)); tri.add(l); }
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.55, 10), mt.scope); tube.position.y = 1.35; tube.rotation.x = 0.6; tri.add(tube);
+    tri.scale.setScalar(2.2); sc.add(tri);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 40), new THREE.MeshBasicMaterial({ color: red ? 0xff6e58 : 0xffab85, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; sc.add(ring);
+    /* trees: a front row at the set distance, a thinner row behind it at the same angle so the skyline from the middle stays the same */
+    const trees = [], blds = [], tdir = D * D2R * BIN;
+    let room = 0;
+    for (let i = 0; i < NB; i++) {
+      if (cls[i] === 'bld') { blds.push(i); continue; }
+      if (cls[i] === 'open') { room = 0; continue; }
+      room += tdir;
+      const h = EYE + D * Math.tan(alt[i] * D2R), rad = clamp(h * 0.3, 1.2, 6);
+      if (room < rad * 1.1) continue; room = 0;
+      for (const [k, dm, sz] of [[0, 1, 1], [1, 1.35, 0.85]]) {
+        if (k && hash(i * 7) < 0.4) continue;
+        const dd = D * dm * (1 + (hash(i + k * 99) - 0.5) * 0.12), hh = EYE + dd * Math.tan(alt[i] * D2R), az = (i + 0.5 + (hash(i * 3 + k) - 0.5) * 0.8) * BIN;
+        trees.push({ x: dd * Math.sin(az * D2R), z: -dd * Math.cos(az * D2R), h: hh, r: clamp(hh * 0.3, 1.2, 6) * sz, pine: hash(i * 13) < 0.25, alt: k, guess: cls[i] === 'guess' });
+      }
+    }
+    const dummy = new THREE.Object3D();
+    const inst = (geo, mat, list, fn) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((t, j) => { fn(t); dummy.updateMatrix(); im.setMatrixAt(j, dummy.matrix); }); sc.add(im); };
+    const trunkG = new THREE.CylinderGeometry(0.5, 0.6, 1, 6), crownG = new THREE.IcosahedronGeometry(1, 0), pineG = new THREE.ConeGeometry(1, 1, 7);
+    inst(trunkG, mt.trunk, trees, t => { const th = t.h * (t.pine ? 0.25 : 0.42); dummy.position.set(t.x, th / 2, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(t.r * 0.16, th, t.r * 0.16); });
+    const round = trees.filter(t => !t.pine), pines = trees.filter(t => t.pine);
+    inst(crownG, mt.leaf, round.filter(t => !t.alt), t => { const ch = t.h * 0.62; dummy.position.set(t.x, t.h - ch / 2, t.z); dummy.rotation.set(0, t.x, 0); dummy.scale.set(t.r, ch / 2, t.r); });
+    inst(crownG, mt.leaf2, round.filter(t => t.alt), t => { const ch = t.h * 0.62; dummy.position.set(t.x, t.h - ch / 2, t.z); dummy.rotation.set(0, t.z, 0); dummy.scale.set(t.r, ch / 2, t.r); });
+    inst(pineG, mt.leaf2, pines, t => { const ch = t.h * 0.82; dummy.position.set(t.x, t.h - ch / 2, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(t.r * 0.8, ch, t.r * 0.8); });
+    /* buildings: one block per 2 degrees, set side by side so a roof line follows the skyline */
+    const boxG = new THREE.BoxGeometry(1, 1, 1);
+    inst(boxG, mt.bld, blds, i => { const az = (i + 0.5) * BIN, h = EYE + D * Math.tan(alt[i] * D2R), w = 2 * D * Math.sin(BIN / 2 * D2R) * 1.04, dep = 9; dummy.position.set((D + dep / 2) * Math.sin(az * D2R), h / 2, -(D + dep / 2) * Math.cos(az * D2R)); dummy.rotation.set(0, -az * D2R, 0); dummy.scale.set(w, h, dep); });
+    inst(boxG, mt.roof, blds, i => { const az = (i + 0.5) * BIN, h = EYE + D * Math.tan(alt[i] * D2R), w = 2 * D * Math.sin(BIN / 2 * D2R) * 1.06, dep = 9.4; dummy.position.set((D + dep / 2) * Math.sin(az * D2R), h - 0.2, -(D + dep / 2) * Math.cos(az * D2R)); dummy.rotation.set(0, -az * D2R, 0); dummy.scale.set(w, 0.45, dep); });
+    /* the target's path on a dome, so you can see it pass over or behind things */
+    M.path = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 })); M.path.scale.setScalar(1.15); M.path.frustumCulled = false; sc.add(M.path);
+    M.counts = { trees: trees.filter(t => !t.alt).length, blds: blds.length };
+  }
+  function colors(red, tone) {
+    if (!M.scene) return; mats(red);
+    const bg = SKY.scene && SKY.scene.background; if (bg) M.scene.background = bg.clone();
+    const [hemi, sun] = M.lights; hemi.intensity = lerp(0.45, 0.95, tone); sun.intensity = lerp(0.2, 0.6, tone);
+    M.sprites.forEach((s, j) => s.material.color.set(red ? 0xff6e58 : j === 0 ? 0xffab85 : 0xc8d2dc));
+  }
+  function render(R, W, H) {
+    const s = S.spot; if (!s) return; build(s); colors(isRed(), skyTone(getNight().sun[S.k]));
+    if (SKY.path) { M.path.geometry = SKY.path.geometry; M.path.visible = SKY.path.visible; }
+    const c = M.cam, el = M.el * D2R, az = M.az * D2R; c.aspect = W / H; c.updateProjectionMatrix();
+    c.position.set(M.r * Math.cos(el) * Math.sin(az), 4 + M.r * Math.sin(el), -M.r * Math.cos(el) * Math.cos(az)); c.lookAt(0, 6, 0);
+    R.render(M.scene, c);
+  }
+  function info() {
+    const s = S.spot; if (!s || !M.counts) return '';
+    const d = distOf(s), ft = Math.round(d / 0.3048 / 10) * 10;
+    return 'Trees and roofs drawn about ' + ft + ' ft out. Drag to walk around, pinch to zoom.';
+  }
+  return { look, distOf, know, paint, render, info, M, drag(dx, dy) { M.az = wrap360(M.az - dx * 0.35); M.el = clamp(M.el + dy * 0.25, 6, 85); }, zoom(k) { M.r = clamp(M.r * k, 35, 320); }, reset() { M.key = null; } };
+})();
+/* ---------- Guided 360: the app walks you around the circle and takes each photo itself ----------
+   Stand where the scope sits, phone upright at eye level. A box shows where the next photo goes. Turn until the
+   box sits in the middle ring, hold still, and it shoots. Every photo keeps the compass heading and tilt it was
+   taken at, so they land in the right place without lining anything up by hand. Photos stay on this device. */
+const G360 = (() => {
+  const N = 16, STEP = 360 / N, PITCH = 8, TOL_AZ = 2.5, TOL_ALT = 5, TOL_ROLL = 3, HOLD = 450, LONG = 1280;
+  const R = D2R, w180 = a => wrap360(a + 180) - 180;
+  const G = { on: false, stream: null, k: null, ios: false, hist: [], mag: null, alt: null, roll: 0, raf: 0, shots: [], first: null, okSince: 0, busy: false, lock: null };
+  function camHeading(a, b, g) {
+    const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
+    return wrap360(Math.atan2(-cA * sG - sA * sB * cG, -sA * sG + cA * sB * cG) / R);
+  }
+  function onOrient(e) {
+    if (!G.on || e.beta == null || e.gamma == null) return;
+    const cb = Math.cos(e.beta * R), sb = Math.sin(e.beta * R), sg = Math.sin(e.gamma * R), cg = Math.cos(e.gamma * R);
+    const alt = Math.asin(clamp(-cb * cg, -1, 1)) / R, roll = Math.atan2(-cb * sg, sb) / R;
+    let mag = null;
+    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
+      G.ios = true;
+      const gy = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
+      if (gy != null && Math.abs(alt) < 25) { const k = wrap360(e.webkitCompassHeading - gy); G.k = G.k == null ? k : wrap360(G.k + 0.1 * w180(k - G.k)); }
+      mag = gy != null && G.k != null ? wrap360(gy + G.k) : e.webkitCompassHeading;
+    } else if (e.absolute && e.alpha != null) mag = camHeading(e.alpha, e.beta, e.gamma);
+    if (mag == null) return;
+    const t = performance.now(); G.hist.push({ t, mag, alt }); while (G.hist.length && t - G.hist[0].t > 400) G.hist.shift();
+    let sx = 0, sy = 0, sa = 0; G.hist.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
+    G.mag = wrap360(Math.atan2(sx, sy) / R); G.alt = sa / G.hist.length; G.roll = roll;
+  }
+  const steady = () => { if (G.hist.length < 3) return false; let m = 0; G.hist.forEach(v => { m = Math.max(m, Math.abs(w180(v.mag - G.mag)), Math.abs(v.alt - G.alt)); }); return m < 1; };
+  const say = (t, bad) => { const e = $('#g3Msg'); e.textContent = t; e.className = 'g3msg' + (bad ? ' bad' : ''); };
+
+  /* the camera's width in degrees. Phone main cameras sit near 69 degrees across the long side; the true number
+     is measured from the overlap between photos once they're all in. */
+  function fovs() { const v = $('#g3V'), vw = v.videoWidth || 3, vh = v.videoHeight || 4, lg = Math.max(vw, vh), sh = Math.min(vw, vh), L = 69, Sd = 2 * Math.atan(Math.tan(L / 2 * R) * sh / lg) / R; return { h: vw >= vh ? L : Sd, v: vw >= vh ? Sd : L }; }
+
+  function open() {
+    if (!$('#wiz').hidden && W) W.run = (W.run || 0) + 1;
+    G.shots = []; G.first = null; G.k = null; G.hist = []; G.okSince = 0;
+    $('#g360').hidden = false; $('#g3Start').hidden = false; $('#g3Done').hidden = true; $('#g3Box').hidden = true; $('#g3N').textContent = '';
+    say('Stand where the scope sits. Tap Start, then allow the camera and motion if asked.'); ring(); $('#g3Start').focus({ preventScroll: true });
+  }
+  async function start() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { say('Motion access was turned down. Close the app fully and open it again to be asked again.', true); return; }
+      }
+    } catch (e) { say('Motion access was blocked. Open the app from its home screen icon or in Safari and try again.', true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser can\'t open the camera. Use Panorama or Several photos instead.', true); return; }
+    try { G.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); }
+    catch (e) { say(e && e.name === 'NotAllowedError' ? 'Camera access was turned down. Allow it in Settings for Safari, then try again.' : 'No camera found here. Use Panorama or Several photos instead.', true); return; }
+    const v = $('#g3V'); v.srcObject = G.stream; try { await v.play(); } catch (e) {}
+    window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true);
+    G.on = true; $('#g3Start').hidden = true;
+    try { if (navigator.wakeLock) G.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    say('Hold the phone upright at eye level, horizon across the middle.');
+    setTimeout(() => { if (G.on && G.mag == null) say('No compass found. Guided 360 needs a phone or tablet with a compass.', true); }, 3000);
+    if (!G.raf) G.raf = requestAnimationFrame(tick);
+  }
+  function stop() {
+    G.on = false; if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0;
+    window.removeEventListener('deviceorientation', onOrient, true); window.removeEventListener('deviceorientationabsolute', onOrient, true);
+    if (G.stream) G.stream.getTracks().forEach(t => t.stop()); G.stream = null; $('#g3V').srcObject = null;
+    try { if (G.lock) G.lock.release(); } catch (e) {} G.lock = null;
+  }
+  function close() { stop(); $('#g360').hidden = true; }
+
+  const slotAz = i => wrap360(G.first + i * STEP), doneSet = () => new Set(G.shots.map(s => s.slot));
+  function nextSlot() { const d = doneSet(); for (let i = 1; i < N; i++) if (!d.has(i)) return i; return null; }
+  function ring() {
+    const d = doneSet(), nx = G.first == null ? null : nextSlot(), seg = [];
+    for (let i = 0; i < N; i++) {
+      const a0 = (i * STEP - STEP / 2 + 1.5) * R, a1 = (i * STEP + STEP / 2 - 1.5) * R, r = 40, p = (a) => (r * Math.sin(a)).toFixed(2) + ' ' + (-r * Math.cos(a)).toFixed(2);
+      seg.push('<path d="M' + p(a0) + 'A' + r + ' ' + r + ' 0 0 1 ' + p(a1) + '" class="' + (G.first == null ? '' : d.has(i) ? 'done' : i === nx ? 'next' : '') + '"/>');
+    }
+    const hd = G.first != null && G.mag != null ? w180(G.mag - G.first) : 0;
+    seg.push('<path d="M0 -30 L-5 -20 L5 -20 Z" class="me" transform="rotate(' + hd.toFixed(1) + ')"/>');
+    $('#g3Ring').innerHTML = seg.join('');
+  }
+  function tick() {
+    G.raf = 0; if (!G.on) return;
+    const v = $('#g3V'), box = $('#g3Box'), mid = $('#g3Mid'), lvl = $('#g3Lvl');
+    if (G.mag != null && v.videoWidth) {
+      const f = fovs(), sw = v.clientWidth, sh = v.clientHeight, sc = Math.max(sw / v.videoWidth, sh / v.videoHeight), ppd = v.videoWidth * sc / f.h;
+      const levelOk = Math.abs(G.roll) < TOL_ROLL, tiltOk = Math.abs(G.alt - PITCH) < TOL_ALT;
+      lvl.style.transform = 'rotate(' + (-G.roll).toFixed(1) + 'deg)'; lvl.classList.toggle('ok', levelOk);
+      let slot = null, dAz = 0;
+      if (G.first == null) slot = 0;
+      else { const d = doneSet(); for (let i = 1; i < N; i++) if (!d.has(i) && Math.abs(w180(slotAz(i) - G.mag)) < TOL_AZ) slot = i; if (slot == null) { const nx = nextSlot(); if (nx != null) { dAz = w180(slotAz(nx) - G.mag); } } }
+      const dAlt = PITCH - G.alt, aim = slot != null ? 0 : dAz;
+      box.hidden = false; box.style.transform = 'translate(' + clamp(aim * ppd, -sw / 2 + 30, sw / 2 - 30).toFixed(0) + 'px,' + clamp(-dAlt * ppd, -sh / 2 + 30, sh / 2 - 30).toFixed(0) + 'px)';
+      const ready = slot != null && levelOk && tiltOk && steady();
+      box.classList.toggle('ok', ready); mid.classList.toggle('hold', ready);
+      if (ready) { if (!G.okSince) G.okSince = performance.now(); if (performance.now() - G.okSince > HOLD && !G.busy) shoot(slot); }
+      else G.okSince = 0;
+      if (!G.busy) {
+        let m;
+        if (!levelOk) m = 'Straighten the phone so the line is level.';
+        else if (!tiltOk) m = dAlt > 0 ? 'Tilt up a little.' : 'Tilt down a little.';
+        else if (slot != null) m = G.first == null ? 'Hold still for the first photo.' : 'Hold still.';
+        else m = 'Turn ' + (dAz > 0 ? 'right' : 'left') + ' to the box, ' + Math.round(Math.abs(dAz)) + '° to go.';
+        say(m);
+      }
+      ring();
+    }
+    G.raf = requestAnimationFrame(tick);
+  }
+  function shoot(slot) {
+    G.busy = true; G.okSince = 0;
+    const v = $('#g3V'), k = Math.min(1, LONG / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, c.width, c.height);
+    if (G.first == null) { G.first = G.mag; slot = 0; G.t0 = Date.now(); }
+    const f = fovs();
+    G.shots.push({ slot, w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data, yaw: G.mag, pitch: G.alt, hfov: f.h, canvas: c });
+    if (navigator.vibrate) navigator.vibrate(40);
+    $('#g360').classList.add('flash'); setTimeout(() => $('#g360').classList.remove('flash'), 160);
+    $('#g3N').textContent = G.shots.length + ' of ' + N; $('#g3Done').hidden = G.shots.length < 4 || G.shots.length >= N;
+    say(G.shots.length >= N ? 'All the way around. Putting it together.' : 'Got it. Turn right to the next box.');
+    setTimeout(() => { G.busy = false; if (G.shots.length >= N) finish(); }, 350);
+  }
+
+  /* measure the camera's real width from how far the view slides between neighbouring photos */
+  function measure(shots) {
+    const sw = 96, data = shots.map(s => { const c = document.createElement('canvas'); c.width = sw; c.height = Math.round(sw * s.h / s.w); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(s.canvas, 0, 0, c.width, c.height); return { g: grayOf(x, c.width, c.height), h: c.height }; });
+    const est = shots[0].hfov, out = [];
+    for (let i = 0; i < shots.length; i++) {
+      const a = shots[i], j = shots.findIndex(b => b.slot === (a.slot + 1) % N); if (j < 0) continue;
+      const b = shots[j], D = w180(b.yaw - a.yaw); if (D < 10 || D > 35) continue;
+      const h = data[i].h, f0 = sw / 2 / Math.tan(est / 2 * R), ex = -2 * f0 * Math.tan(D / 2 * R), dy = (b.pitch - a.pitch) * R * f0;
+      const m = shiftOf(data[i].g, data[j].g, sw, h, Math.round(sw * 0.2), 8, Math.round(ex), Math.round(dy), 2);
+      if (m.dx >= 0) continue;
+      const f = -m.dx / (2 * Math.tan(D / 2 * R)); out.push({ hf: 2 * Math.atan(sw / 2 / f) / R, err: m.err });
+    }
+    if (out.length < 3) return { hf: est, n: out.length };
+    const me = out.map(o => o.err).sort((x, y) => x - y)[out.length >> 1], good = out.filter(o => o.err <= me * 1.4).map(o => o.hf).sort((x, y) => x - y), hf = good[good.length >> 1];
+    return hf > est * 0.7 && hf < est * 1.35 ? { hf, n: good.length } : { hf: est, n: 0 };
+  }
+  async function finish() {
+    stop(); const shots = G.shots.slice(); if (shots.length < 2) { close(); return; }
+    say('Putting it together…'); await new Promise(r => setTimeout(r, 30));
+    const m = measure(shots); shots.forEach(s => { s.hfov = m.hf; });
+    $('#g360').hidden = true;
+    const run = (W && W.run || 0) + 1; newWizard(); W.run = run; W.mode = 'guided';
+    W.srcs = shots.sort((a, b) => a.yaw - b.yaw).map(s => ({ w: s.w, h: s.h, data: s.data, yaw: s.yaw, pitch: s.pitch, hfov: s.hfov, canvas: s.canvas }));
+    W.time = G.t0 || Date.now(); W.decl = 0; W.gMeasured = m.n;
+    const cover = Math.min(360, shots.length * STEP + m.hf - STEP);
+    capMsg('Took ' + shots.length + ' photos covering about ' + Math.round(cover) + '°. ' + (m.n ? 'Measured your camera at ' + Math.round(m.hf) + '° across.' : 'Used a typical camera width.'));
+    if ($('#wiz').hidden) showWizard(true);
+    gotoStep(2);
+  }
+  function bind() {
+    $('#g3Start').onclick = start; $('#g3Close').onclick = close; $('#g3Done').onclick = () => finish();
+    $('#g360').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  return { open, close, bind, G };
+})();
 /* ---------- Learn and Night Reel live inside the app as tabs ----------
    Each page keeps its own folder and owner. The app loads it once in a frame, keeps it alive
    across tab switches, and handles the shared parts here: red light, sizing, and the way back. */
@@ -3889,6 +4287,9 @@ const EMB = (() => {
   function bind() {
     new MutationObserver(() => Object.keys(PAGES).forEach(paintRed)).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     addEventListener('resize', () => Object.keys(PAGES).forEach(size));
+    /* keep page content and the wizard buttons clear of the bottom tab bar, whatever height it really draws at */
+    const bar = $('.tabs'), fit = () => { const fixed = getComputedStyle(bar).position === 'fixed'; document.documentElement.style.setProperty('--tabReal', fixed ? Math.ceil(bar.getBoundingClientRect().height) + 'px' : '0px'); };
+    if (bar) { fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(bar); addEventListener('resize', fit); }
   }
   return { show, bind, size };
 })();
