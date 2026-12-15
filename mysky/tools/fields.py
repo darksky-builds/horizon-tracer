@@ -58,16 +58,64 @@ def run_async(base, q, wait=900):
     raise RuntimeError('job still running after %ds' % wait)
 
 
+DEAD = set()   # hosts that timed out or have no such service; skipped for the rest of the run
+
+
+def gone(e):
+    t = str(e).lower()
+    return 'timed out' in t or '404' in t or 'name or service' in t or 'refused' in t
+
+
 def tap(bases, q, tries=2, timeout=90, mode='sync'):
     last = None
     for base in bases:
+        host = base.split('/')[2]
+        if host in DEAD:
+            continue
         for i in range(tries):
             try:
                 return run_async(base, q) if mode == 'async' else sync(base, q, timeout)
             except Exception as e:
                 last = e
-                print('  retry', i + 1, base.split('/')[2], str(e)[:200], flush=True)
+                print('  retry', i + 1, host, str(e)[:400], flush=True)
+                if gone(e) and 'esac' not in host:
+                    DEAD.add(host)
+                    print('  skipping', host, 'from now on', flush=True)
+                    break
                 time.sleep(4 * (i + 1))
+    raise RuntimeError('gave up: ' + str(last)[:200])
+
+
+ASU = ['https://vizier.cds.unistra.fr/viz-bin/asu-tsv', 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv']
+
+
+def asu(params, timeout=60):
+    """VizieR's plain table lane, used when its TAP service can't be reached"""
+    last = None
+    for base in ASU:
+        host = base.split('/')[2]
+        if host in DEAD:
+            continue
+        try:
+            url = base + '?' + urllib.parse.urlencode(params)
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                txt = r.read().decode('utf-8', 'replace')
+            lines = [l for l in txt.splitlines() if l.strip() and not l.startswith('#')]
+            if not lines:
+                return []
+            head = [h.strip() for h in lines[0].split('\t')]
+            body, started = [], False
+            for l in lines[1:]:
+                if not started:
+                    started = l.lstrip().startswith('-')
+                    continue
+                body.append(dict(zip(head, [v.strip() for v in l.split('\t')])))
+            return body
+        except Exception as e:
+            last = e
+            print('  retry', host, str(e)[:200], flush=True)
+            if gone(e):
+                DEAD.add(host)
     raise RuntimeError('gave up: ' + str(last)[:200])
 
 
@@ -89,7 +137,7 @@ def field(t):
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
       AND g.phot_g_mean_mag < {GLIM} ORDER BY g.phot_g_mean_mag"""
     try:
-        rows = tap(ESA, q, tries=2, mode='async')
+        rows = tap(ESA, q, tries=3, mode='async')
         where = 'ESA Gaia archive'
     except Exception as e:
         print('  ESA archive did not answer, using VizieR', flush=True)
@@ -137,28 +185,55 @@ def field(t):
         except Exception as e:
             print('  names skipped', e, flush=True)
 
-    # star cluster members among the stars kept
     if stars:
-        try:
-            members = {}
-            for i in range(0, len(stars), 300):
-                ids = ','.join(s['id'] for s in stars[i:i + 300])
-                rows = tap(VIZ, f'SELECT GaiaDR3, Name, Prob FROM "J/A+A/673/A114/members" WHERE GaiaDR3 IN ({ids})')
-                for r in rows:
-                    p = num(r.get('Prob'))
-                    if p is not None and p >= 0.7:
-                        members[str(r['GaiaDR3']).strip()] = (r['Name'].replace('_', ' ').strip(), round(p, 2))
-            for s in stars:
-                m = members.get(s['id'])
-                if m:
-                    s['m'], s['mp'] = m
-            src['members'] = 'Hunt and Reffert 2023 (VizieR J/A+A/673/A114), probability 0.7 or more'
-        except Exception as e:
-            print('  members skipped', e, flush=True)
+        add_members(stars, ra, dec, src)
 
     keys = ['id', 'ra', 'dec', 'g', 'c', 'd', 'lo', 'hi', 'n', 'sp', 'k', 'm', 'mp']
-    return {'id': t['id'], 'ra': ra, 'dec': dec, 'radius': RADIUS, 'glim': GLIM, 'built': time.strftime('%Y-%m-%d'),
+    return {'id': t['id'], 'ra': ra, 'dec': dec, 'radius': RADIUS, 'glim': GLIM, 'gfaint': max([s['g'] for s in stars if s.get('g') is not None], default=None), 'built': time.strftime('%Y-%m-%d'),
             'src': src, 'cols': keys, 's': [[s.get(k) for k in keys] for s in stars]}
+
+
+MEM = 'Hunt and Reffert 2023 (VizieR J/A+A/673/A114), probability 0.7 or more'
+
+
+def add_members(stars, ra, dec, src):
+    """star cluster members among the stars kept, one cone search per field"""
+    try:
+        rows = asu({'-source': 'J/A+A/673/A114/members', '-c': '%.5f %+.5f' % (ra, dec), '-c.rd': RADIUS,
+                    '-out': 'GaiaDR3,Name,Prob', '-out.max': 'unlimited'})
+        members = {}
+        for r in rows:
+            p = num(r.get('Prob'))
+            if p is not None and p >= 0.7 and r.get('GaiaDR3'):
+                members[str(r['GaiaDR3']).strip()] = (str(r.get('Name') or '').replace('_', ' ').strip(), round(p, 2))
+        n = 0
+        for s in stars:
+            m = members.get(str(s['id']))
+            if m:
+                s['m'], s['mp'] = m
+                n += 1
+        src['members'] = MEM
+        return n
+    except Exception as e:
+        print('  members skipped', e, flush=True)
+        return None
+
+
+def upgrade(fn):
+    """add cluster members to a field built while VizieR was out of reach"""
+    f = json.load(open(fn))
+    if f['src'].get('members'):
+        return False
+    c = f['cols']
+    stars = [dict(zip(c, r)) for r in f['s']]
+    n = add_members(stars, f['ra'], f['dec'], f['src'])
+    if n is None:
+        return False
+    f['s'] = [[s.get(k) for k in c] for s in stars]
+    with open(fn, 'w') as fh:
+        json.dump(f, fh, separators=(',', ':'))
+    print(f['id'], 'members added', n, flush=True)
+    return True
 
 
 def save(msg):
@@ -185,6 +260,8 @@ def main():
             continue
         fn = os.path.join(OUT, t['id'].replace(' ', '_') + '.json')
         if not want and os.path.exists(fn):
+            if upgrade(fn) and push:
+                save('My Sky: cluster members for ' + t['id'] + ', from Hunt and Reffert 2023')
             continue
         todo.append((t, fn))
     # targets named first go first
