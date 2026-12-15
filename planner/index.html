@@ -961,13 +961,13 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <button id="pfStart" type="button" class="pri big" hidden>Start</button>
   <dl class="pfnums"><div><dt>Target</dt><dd id="pfTgt">…</dd></div><div><dt>Phone points</dt><dd id="pfMe">…</dd></div></dl>
   <p class="fine">Hold the phone upright like you're taking a photo of the target. The dot is the target, the small ring is where your phone points. Move the phone until the dot sits in the ring. Hold it there and the screen locks on the target's info, so you can lower the phone and read. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
-</div>
-<div id="nvDim" class="nvdim" hidden></div>
-<div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button>  <div id="pfLock" class="pflock" role="region" aria-label="Locked target info" hidden>
+  <div id="pfLock" class="pflock" role="region" aria-label="Locked target info" hidden>
     <div class="pflockbar"><span>Locked. Lower the phone and read.</span><button id="pfUnlock" type="button" class="pri">Unlock</button></div>
     <div id="pfLockBody" class="pflockbody"></div>
   </div>
 </div>
+<div id="nvDim" class="nvdim" hidden></div>
+<div id="nvBar" class="nvbar" hidden><span>Night lock</span><button id="nvUn" type="button">Hold to unlock</button></div>
 <div id="g360" class="g3" role="dialog" aria-modal="true" aria-labelledby="g3H" hidden>
   <video id="g3V" playsinline muted autoplay></video>
   <div class="g3top"><h2 id="g3H">Guided 360</h2><b id="g3N"></b><button id="g3Close" type="button">Cancel</button></div>
