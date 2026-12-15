@@ -731,7 +731,7 @@
     const ang = e.angleTo(q), rad = Math.asin(Math.min(1, EARTH.RE / de));
     return 1 - smooth(rad * 0.97, rad * 1.06, ang);
   }
-  function screenOf(p) { PJ.copy(p).project(R.camera); if (PJ.z > 1 || PJ.z < -1) return null; return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
+  function screenOf(p) { PJ.copy(p).applyMatrix4(R.camera.matrixWorldInverse); if (PJ.z >= 0) return null; PJ.applyMatrix4(R.camera.projectionMatrix); /* far targets behind you used to get a label on screen */ return { x: (PJ.x + 1) / 2 * R.w, y: (1 - PJ.y) / 2 * R.h }; }
   function frame(now) {
     requestAnimationFrame(frame);
     if (!R) return;
