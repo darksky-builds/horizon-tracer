@@ -135,13 +135,21 @@ def field(t):
     rows, glim = None, GLIM
     # a crowded field can be too heavy for the archive; ask again for brighter stars only
     for glim in (GLIM, 12.5, 11.0):
-        q = f"""SELECT TOP {TOP} g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.bp_rp,
-      d.r_med_geo, d.r_lo_geo, d.r_hi_geo
-      FROM gaiadr3.gaia_source AS g LEFT OUTER JOIN external.gaiaedr3_distance AS d ON g.source_id = d.source_id
+        # the stars first, then their distances by id: two light queries instead of one heavy join
+        q = f"""SELECT TOP {TOP} g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.bp_rp
+      FROM gaiadr3.gaia_source AS g
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
       AND g.phot_g_mean_mag < {glim} ORDER BY g.phot_g_mean_mag"""
         try:
             rows = tap(ESA, q, tries=2, mode='async')
+            dist = {}
+            for i in range(0, len(rows), 250):
+                ids = ','.join(str(r['source_id']).strip() for r in rows[i:i + 250])
+                for d in tap(ESA, f"SELECT source_id, r_med_geo, r_lo_geo, r_hi_geo FROM external.gaiaedr3_distance WHERE source_id IN ({ids})", tries=3):
+                    dist[str(d['source_id']).strip()] = d
+            for r in rows:
+                d = dist.get(str(r['source_id']).strip(), {})
+                r['r_med_geo'], r['r_lo_geo'], r['r_hi_geo'] = d.get('r_med_geo'), d.get('r_lo_geo'), d.get('r_hi_geo')
             where = 'ESA Gaia archive'
             break
         except Exception as e:
