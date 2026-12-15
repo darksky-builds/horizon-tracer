@@ -267,7 +267,12 @@
     card(h);
   }
   function howCard() {
-    card(`<b>How this works</b><p>Your phone finds the stars in your picture and matches their pattern to the Gaia star catalog. Each matched star is cut out of the picture and set at the distance Gaia measured for it.</p><p>Depth is stretched so it fits: each mark on the ruler is ten times farther than the one before. From your view, everything lines up exactly with your picture.</p><p>Nothing is added that wasn't measured. Your picture never leaves this device.</p>`);
+    card(`<b>How this works</b><p>Your phone finds the stars in your picture and matches their pattern to the Gaia star catalog. Each matched star is cut out of the picture and set at the distance Gaia measured for it.</p><p>Depth is stretched so it fits: each mark on the ruler is ten times farther than the one before. From your view, everything lines up exactly with your picture.</p><p>${limits()}</p><p>Nothing is added that wasn't measured. Your picture never leaves this device.</p>`);
+  }
+  function limits() {
+    const f = V && V.m && V.m.field, gf = f && (f.gfaint || (f.stars || []).reduce((a, s) => s.g != null && s.g > a ? s.g : a, 0));
+    return (gf ? `Stars are included down to Gaia magnitude ${Math.round(gf * 10) / 10}, so fainter ones stay flat in the picture. ` : 'Only the brighter stars are included, so fainter ones stay flat in the picture. ') +
+      'A few very bright stars have no Gaia distance and stay in the picture too. The glow of gas or a galaxy has no measured 3D shape, so it stays a flat layer at its distance.';
   }
 
   /* ---------- touch and mouse ---------- */
