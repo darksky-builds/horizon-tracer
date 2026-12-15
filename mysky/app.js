@@ -533,7 +533,7 @@
       const rnd = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296 - 0.5; };
       o.halo = [0, 1, 2].map(i => {
         const sp = new T.Sprite(new T.SpriteMaterial({ map: R.dot, color: kc, transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: T.AdditiveBlending }));
-        sp.renderOrder = 3; sp.userData = { off: new T.Vector3(rnd(), rnd(), rnd()).multiplyScalar(i ? 0.7 : 0), k: i ? 1.6 + Math.abs(rnd()) : 2.6 };
+        sp.renderOrder = 3; sp.userData = { off: new T.Vector3(rnd(), rnd(), rnd()).multiplyScalar(i ? 0.7 : 0), k: i ? 1.3 + Math.abs(rnd()) * 0.6 : 1.9 };
         R.scene.add(sp); return sp;
       });
     }
@@ -696,7 +696,7 @@
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
     if (sel.id && R.objs[sel.id]) { const t = R.objs[sel.id].t; R.thread.geometry.setFromPoints([new T.Vector3(), t.pos]); R.thread.visible = true; } else R.thread.visible = false;
     for (const o of Object.values(R.objs)) { /* the haze shows as you come in and thins once you're inside it */
-      const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.2 : 0.13);
+      const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.085 : 0.05);
       o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
     }
     if (R.dust) stepDust(c, dt);
