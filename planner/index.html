@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' data: blob: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://alasky.cds.unistra.fr https://simbad.harvard.edu https://cds.unistra.fr; media-src 'self' data: blob:; font-src 'self' data:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sky Planner</title>
 <meta name="theme-color" content="#08090b">
@@ -190,7 +192,7 @@ main{max-width:1180px;margin:0 auto;padding:4px max(14px,env(safe-area-inset-lef
 .cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1.5px solid rgba(235,231,222,.55);border-radius:50%}
 :root.red .cross{border-color:rgba(255,100,80,.55)}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.zoom button{width:44px;height:44px;padding:0;font-size:22px;background:rgba(10,11,14,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.zoom button{width:44px;height:44px;padding:0;font-size:22px;background:rgba(10,11,14,.86)}
 .look{position:absolute;left:50%;top:calc(50% + 20px);transform:translateX(-50%);font-size:12px;font-weight:650;background:rgba(8,9,11,.75);padding:3px 8px;border-radius:4px;white-space:nowrap}
 .glfail{position:absolute;left:10px;right:60px;top:10px;margin:0;font-size:14px;background:var(--panel);padding:6px 10px;border-radius:6px;z-index:2}
 .scrub{display:flex;align-items:center;gap:10px;margin:10px 0}
@@ -301,7 +303,7 @@ details.sub summary{cursor:pointer;font-weight:650;min-height:32px}
   :root{--tabH:58px}
   .brand span{display:none}
   .top{gap:6px;padding-top:6px;padding-bottom:6px}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:rgba(8,9,11,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:none}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:rgba(8,9,11,.97);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:none}
   :root.red .tabs{background:rgba(6,0,0,.95)}
   .tabs button{flex:1;flex-direction:column;gap:2px;font-size:10.5px;letter-spacing:.04em;padding:7px 0 6px;min-height:var(--tabH);border-bottom:0;border-top:2px solid transparent}
   .tabs button[aria-selected=true]{border-top-color:var(--acc);border-bottom:0}
@@ -582,7 +584,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 .pfring.hit .pfarc .fg{stroke:var(--go)}
 .pflvl{position:absolute;left:18%;right:18%;top:50%;height:2px;margin-top:-1px;background:var(--dim);opacity:.45;border-radius:1px}
 .pflvl.ok{background:var(--go);opacity:.7}
-.pfline{position:absolute;left:50%;top:50%;height:2px;margin-top:-1px;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0,var(--acc) 30%,var(--acc));opacity:.35;border-radius:1px;pointer-events:none}
+.pfline{position:absolute;left:50%;top:50%;width:300px;height:2px;will-change:transform;margin-top:-1px;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0,var(--acc) 30%,var(--acc));opacity:.35;border-radius:1px;pointer-events:none}
 .pfline[hidden]{display:none}
 .pfoff{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font:700 15px var(--mono);color:var(--dim);white-space:nowrap}
 .pfring.hit .pfoff{color:var(--go)}
@@ -1049,7 +1051,7 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="../vendor/three.min.js"></script>
+<script>var THREE_SRC = '../vendor/three.min.js';</script>
 <script>
 const P = '../';
 /* Sky mask planner core: grid parsing, astronomy, horizon maths. No DOM. */
@@ -2126,6 +2128,7 @@ const GROUND = {};
 async function groundCanvas(spot) {
   const gk = spot.id + ':' + (spot.made || 0) + ':' + MODEL.look();
   if (GROUND[gk]) return GROUND[gk];
+  for (const k in GROUND) delete GROUND[k]; /* keep only the current ground picture, older ones are big */
   const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d', { willReadFrequently: true });
   let photo = null;
   if (spot.strip) { try { const bmp = await createImageBitmap(spot.strip); g.drawImage(bmp, 0, 0, SW, SH); photo = g.getImageData(0, 0, SW, SH); if (bmp.close) bmp.close(); } catch (e) { photo = null; } }
@@ -2152,12 +2155,19 @@ async function groundCanvas(spot) {
   GROUND[gk] = c; return c;
 }
 
+/* the 3D engine is big, so it loads the first time the Sky tab opens, not at start */
+function loadThree() {
+  if (window.THREE) return Promise.resolve();
+  return loadThree.p || (loadThree.p = new Promise(ok => { const sc = document.createElement('script'); sc.src = THREE_SRC; sc.onload = sc.onerror = () => ok(); document.head.appendChild(sc); }));
+}
 function initSky() {
   if (SKY.tried) return SKY.ok; SKY.tried = true;
   try {
     if (!window.THREE) throw new Error('no three');
-    const cv = $('#gl'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
-    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    /* older iPads and phones (2 GB or less, small screens) get no smoothing and a lighter pixel count, which keeps it fluid */
+    const lowEnd = (navigator.deviceMemory || 2) <= 2 && /iPad|iPhone|Android/.test(navigator.userAgent) || Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) <= 2048 && /iPad|iPhone/.test(navigator.userAgent);
+    const cv = $('#gl'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: !lowEnd, alpha: false, powerPreference: 'high-performance' });
+    R.setPixelRatio(Math.min(lowEnd ? 1.5 : 2, window.devicePixelRatio || 1));
     SKY.R = R; SKY.scene = new THREE.Scene(); SKY.cam = new THREE.PerspectiveCamera(SKY.fov, 1, 0.1, 1000); SKY.cam.rotation.order = 'YXZ';
     buildStatic(); bindLook(); SKY.ok = true;
     new ResizeObserver(() => { SKY.dirty = true; }).observe($('#stage'));
@@ -2368,10 +2378,11 @@ function renderSky() {
   const w = win(), rg = $('#tRange'); rg.min = w[0]; rg.max = w[1]; S.k = clamp(S.k, w[0], w[1]);
   fillSkySel(); skyInfo(); sceneUi();
   if (S.tab !== 'sky') return;
-  initSky(); skySpot().then(() => { skyTime(); if (SKY.ok) skyLabels(); startLoop(); });
+  loadThree().then(() => { if (S.tab !== 'sky') return; initSky(); skySpot().then(() => { skyTime(); if (SKY.ok) skyLabels(); startLoop(); }); });
 }
 function bindSky() {
-  $('#tRange').addEventListener('input', e => { S.k = +e.target.value; skyInfo(); if (SKY.ok) { skyTime(); skyLabels(); } SKY.dirty = true; });
+  let tq = 0; /* the time slider redraws once per frame however fast it fires */
+  $('#tRange').addEventListener('input', e => { S.k = +e.target.value; if (!tq) tq = requestAnimationFrame(() => { tq = 0; skyInfo(); if (SKY.ok) { skyTime(); skyLabels(); } SKY.dirty = true; }); });
   $('#nowBtn').onclick = () => { S.k = defaultK(); renderSky(); };
   $('#skySel').onchange = e => { S.sel = e.target.value; renderSky(); };
   $('#aimBtn').onclick = () => aimAt(S.sel);
@@ -2397,7 +2408,13 @@ async function refreshSpots() {
   SPOTS = mine.map(s => Object.assign({ mine: true }, s)).concat(BUILTIN);
   renderSpots();
 }
-function spotThumb(s) { /* a small drawing of the skyline */
+const THUMBS = new WeakMap(); /* one drawing per skyline and light mode, so lists open fast */
+function spotThumb(s) {
+  const red = document.documentElement.classList.contains('red') ? 'r' : 'n', m = s.mask; if (!m) return '';
+  const hit = THUMBS.get(m); if (hit && hit[red]) return hit[red];
+  const u = drawThumb(s); THUMBS.set(m, Object.assign(hit || {}, { [red]: u })); return u;
+}
+function drawThumb(s) { /* a small drawing of the skyline */
   const c = document.createElement('canvas'), W = 300, H = 84; c.width = W * 2; c.height = H * 2; const g = c.getContext('2d'); g.scale(2, 2);
   const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
   g.fillStyle = col('--sky'); g.fillRect(0, 0, W, H);
@@ -2595,7 +2612,8 @@ function bindMain() {
     const id = d.dataset.del; IDB.del(id).then(async () => { delete GROUND[id]; await refreshSpots(); if (S.spot && S.spot.id === id) { if (SPOTS.length) useSpot(SPOTS[0].id); else { S.spot = null; S.eff = null; store.set('spot', null); $('#sumTitle').textContent = 'Trace or scan your first spot to start'; setTab('spot'); } } toast('Spot deleted'); });
   };
   $('#spots').addEventListener('click', spotClick); $('#pickList').addEventListener('click', spotClick);
-  window.addEventListener('resize', () => { clearTimeout(bindMain.h); bindMain.h = setTimeout(() => { if (S.spot) { renderList(); renderPlan(); SKY.dirty = true; } }, 150); });
+  let lastW = innerWidth; /* Safari fires resize when its bars slide while scrolling; only a real width change redraws */
+  window.addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(bindMain.h); bindMain.h = setTimeout(() => { if (S.spot) { renderList(); renderPlan(); SKY.dirty = true; } }, 150); });
 }
 
 async function boot() {
@@ -2919,7 +2937,7 @@ const TRC = (() => {
     if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
       S.src = 'ios'; S.acc = e.webkitCompassAccuracy;
       const gyro = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
-      if (gyro != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gyro); S.k = S.k == null ? k : wrap360(S.k + 0.15 * wrap180(k - S.k)); }
+      if (gyro != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gyro); S.k = S.k == null ? k : wrap360(S.k + 0.05 * wrap180(k - S.k)); }
       mag = gyro != null && S.k != null ? wrap360(gyro + S.k) : e.webkitCompassHeading;
     } else if (e.absolute && e.alpha != null) { mag = camHeading(e.alpha, e.beta, e.gamma); S.src = 'abs'; }
     if (mag == null) return;
@@ -2978,7 +2996,7 @@ const TRC = (() => {
       S.cam = 'err'; const m = 'This browser can\'t open the camera here. Open the app in Safari from its https address.'; msg.textContent = m; camSay(m); cover(); return false;
     }
     if (S.camBusy) return false; S.camBusy = true; msg.textContent = 'Asking for the camera…';
-    const tries = [{ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }, { video: { facingMode: 'environment' }, audio: false }, { video: true, audio: false }];
+    const tries = [{ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }, { video: { facingMode: 'environment' }, audio: false }, { video: true, audio: false }];
     let stream = null, err = null;
     for (const c of tries) {
       try { stream = await navigator.mediaDevices.getUserMedia(c); break; }
@@ -3053,24 +3071,26 @@ const TRC = (() => {
     if (step === 3 && L().points.length < 3) toast('Trace at least 3 points before saving. You can come back.');
     go(step + 1);
   }
+  const TE = {};
   function tick() {
     S.raf = 0; if (!S.on) return;
+    const put = (sel, v) => { const e = TE[sel] || (TE[sel] = $(sel)); if (e._v !== v) { e._v = v; e.textContent = v; } }, cls = (sel, v) => { const e = TE[sel] || (TE[sel] = $(sel)); if (e.className !== v) e.className = v; }; /* only touch the page when a value changes */
     const r = steadyReading();
     if (r) {
-      $('#hBear').textContent = fmtAz(r.mag + L().decl + L().off);
-      $('#hMag').textContent = 'Magnetic ' + Math.round(wrap360(r.mag)) + '°';
-      $('#hAlt').textContent = r.alt.toFixed(1) + '°';
+      put('#hBear', fmtAz(r.mag + L().decl + L().off));
+      put('#hMag', 'Magnetic ' + Math.round(wrap360(r.mag)) + '°');
+      put('#hAlt', r.alt.toFixed(1) + '°');
       const ok = r.spread < 2;
-      $('#hDot').className = 'steady' + (ok ? ' on' : '');
+      cls('#hDot', 'steady' + (ok ? ' on' : ''));
       let h = ok ? (S.arm ? 'Steady. Tap to check north.' : S.foot ? 'Steady. Tap to mark the foot.' : 'Steady. Tap the button or the picture to save.') : 'Hold still';
       if (Math.abs(S.gam) > 35) h = 'Hold the phone upright, in portrait.';
       else if (S.src === 'ios' && (S.acc == null || S.acc < 0)) h = 'Compass needs calibrating. Move the phone in a figure eight.';
       else if (S.src === 'ios' && S.acc > 15) h = 'Compass may be off by ' + Math.round(S.acc) + '°. Step away from cars and metal, or trace now and fix north from a star later.';
       if (r.alt > 70) h = 'Near straight up the compass gets unreliable.';
-      $('#hHintT').textContent = h;
+      put('#hHintT', h);
       $('#hTap').disabled = false;
     } else if (S.live) {
-      $('#hTap').disabled = true; $('#hDot').className = 'steady'; $('#hHintT').textContent = 'Lost the compass. Hold still for a moment.';
+      $('#hTap').disabled = true; cls('#hDot', 'steady'); put('#hHintT', 'Lost the compass. Hold still for a moment.');
     }
     $('#hStarGo').disabled = !S.live || !$('#hStarSel').value; $('#hStarUse').disabled = !S.live;
     S.raf = requestAnimationFrame(tick);
@@ -3503,7 +3523,6 @@ function bindTimeline() {
   };
   tl.addEventListener('pointerup', end);
   tl.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (drag && e.pointerId === drag.pid) cancel(); });
-  window.addEventListener('resize', () => { if (S.spot && S.tab === 'plan') renderPlan(); });
 }
 
 /* ---------- target pictures: Digitized Sky Survey colour cutouts from CDS Strasbourg, made on request ----------
@@ -3888,8 +3907,9 @@ async function packSpot(s) {
 async function unpackSpot(o) {
   const s = {};
   for (const k of Object.keys(o)) {
-    const v = o[k];
-    if (v && typeof v === 'object' && v.$blob) s[k] = await (await fetch(v.$blob)).blob();
+    const v = o[k]; if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    /* a picture inside the file is only ever read from the file itself, never fetched from the web */
+    if (v && typeof v === 'object' && v.$blob) { if (typeof v.$blob === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v.$blob) && v.$blob.length < 30e6) { try { s[k] = await (await fetch(v.$blob)).blob(); } catch (e) {} } }
     else if (v && typeof v === 'object' && v.$arr && Array.isArray(v.d)) { const T = { Float32Array, Float64Array, Uint8Array, Int8Array, Int16Array, Uint16Array, Int32Array, Uint32Array }[v.$arr] || Float32Array; s[k] = T.from(v.d); }
     else s[k] = v;
   }
@@ -3914,6 +3934,7 @@ async function backupSave() {
 }
 async function backupLoad(f) {
   bkMsg('Reading…');
+  if (f.size > 200e6) { bkMsg('That file is too big to be a Sky Planner backup.', true); return; }
   let d; try { d = JSON.parse(await f.text()); } catch (e) { bkMsg('That file isn\'t a Sky Planner backup.', true); return; }
   if (!d || d.app !== 'sky-planner' || !Array.isArray(d.spots)) { bkMsg('That file isn\'t a Sky Planner backup.', true); return; }
   let have = []; try { have = await IDB.all(); } catch (e) {}
@@ -3921,6 +3942,10 @@ async function backupLoad(f) {
   for (const o of d.spots) {
     if (!o || !o.id || !o.name || !Array.isArray(o.mask) && !(o.mask && o.mask.$arr)) continue;
     const s = await unpackSpot(o); if (!s.mask || s.mask.length !== MN) continue;
+    /* only sensible places come in, so a bad file can't break the app on every start */
+    if (typeof s.lat !== 'number' || typeof s.lon !== 'number' || !isFinite(s.lat) || !isFinite(s.lon) || Math.abs(s.lat) > 90 || Math.abs(s.lon) > 180) continue;
+    if (s.tz != null) { try { new Intl.DateTimeFormat('en-US', { timeZone: s.tz }); } catch (e) { continue; } }
+    s.id = String(s.id).slice(0, 64); s.name = String(s.name).slice(0, 60);
     const old = have.find(x => x.id === s.id);
     if (old && (old.made || 0) >= (s.made || 0)) { kept++; continue; }
     try { await IDB.put(s); delete GROUND[s.id]; added++; } catch (e) { bkMsg('Couldn\'t save on this device (' + (e && e.name || 'storage blocked') + ').', true); return; }
@@ -4121,26 +4146,51 @@ function offTick() { /* after the page redraws: the ready count, with the pictur
    and the local declination turns magnetic into true north. */
 const PF = (() => {
   const R = D2R, w180 = a => wrap360(a + 180) - 180;
-  const P = { locked: false, hitSince: 0, roll: 0, lt: 0, pic: null, on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
-  function camHeading(a, b, g) {
-    const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
-    return wrap360(Math.atan2(-cA * sG - sA * sB * cG, -sA * sG + cA * sB * cG) / R);
-  }
+  const E = {};
+  const P = { t0: 0, tt: 0, locked: false, hitSince: 0, roll: 0, lt: 0, pic: null, on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
+  /* Sensor events only store the newest reading. All the math runs once per frame in tick, on vectors, so the
+     arrow works held upright, tilted or sideways, and there is no lag from stacked averages.
+     Device axes (W3C order Z, X, Y): u is the top edge, f is where the back camera looks, in the gyro's frame. */
+  const RAW = { a: 0, b: 0, g: 0, hd: null, acc: null, n: 0 }, F = { f: null, u: null, pr: null, w: 0, lt: 0, n: -1 };
   function onOrient(e) {
     if (!P.on || e.beta == null || e.gamma == null) return;
-    const alt = Math.asin(clamp(-Math.cos(e.beta * R) * Math.cos(e.gamma * R), -1, 1)) / R;
-    let mag = null;
-    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
-      P.ios = true; P.acc = e.webkitCompassAccuracy;
-      const gy = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
-      if (gy != null && Math.abs(alt) < 15) { const k = wrap360(e.webkitCompassHeading - gy); P.k = P.k == null ? k : wrap360(P.k + 0.15 * w180(k - P.k)); }
-      mag = gy != null && P.k != null ? wrap360(gy + P.k) : e.webkitCompassHeading;
-    } else if (e.absolute && e.alpha != null) mag = camHeading(e.alpha, e.beta, e.gamma);
-    if (mag == null) return;
-    const t = performance.now(); P.hist.push({ t, mag, alt }); while (P.hist.length && t - P.hist[0].t > 350) P.hist.shift();
-    let sx = 0, sy = 0, sa = 0; P.hist.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
-    P.mag = wrap360(Math.atan2(sx, sy) / R); P.alt = sa / P.hist.length; P.gam = e.gamma;
-    P.roll = Math.atan2(-Math.cos(e.beta * R) * Math.sin(e.gamma * R), Math.sin(e.beta * R)) / R;
+    const ios = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0;
+    if (!ios && !(e.absolute && e.alpha != null)) return;
+    P.ios = ios; RAW.a = e.alpha || 0; RAW.b = e.beta; RAW.g = e.gamma; RAW.hd = ios ? e.webkitCompassHeading : null; RAW.acc = ios ? e.webkitCompassAccuracy : null; RAW.n++;
+  }
+  function axes(a, b, g) {
+    a *= R; b *= R; g *= R; const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+    return { u: [-cB * sA, cA * cB, sB], f: [-(cA * sG + sA * sB * cG), cA * sB * cG - sA * sG, -cB * cG] };
+  }
+  const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const cross3 = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const mix3 = (p, q, k) => nrm([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]);
+  const angle3 = (p, q) => Math.acos(clamp(dot3(p, q), -1, 1)) / R;
+  function sense(now) {
+    if (RAW.n === F.n) return !!F.f;
+    const x = axes(RAW.a, RAW.b, RAW.g), dt = Math.min(100, Math.max(1, now - F.lt)); F.lt = now; F.n = RAW.n;
+    if (!F.f) { F.f = F.pr = x.f; F.u = x.u; F.w = 0; }
+    else {
+      F.w += (angle3(F.pr, x.f) / dt * 1000 - F.w) * 0.3; F.pr = x.f; /* how fast the device is turning, degrees per second */
+      const tau = F.w < 4 ? 220 : F.w > 60 ? 35 : 220 - (F.w - 4) * 3.3; /* calm when held still, no lag when sweeping */
+      const k = angle3(F.f, x.f) < 0.08 ? 0 : 1 - Math.exp(-dt / tau); /* tiny shakes are ignored */
+      F.f = mix3(F.f, x.f, k); const u = mix3(F.u, x.u, k), pu = dot3(u, F.f); F.u = nrm([u[0] - pu * F.f[0], u[1] - pu * F.f[1], u[2] - pu * F.f[2]]);
+    }
+    if (RAW.hd != null) { /* the compass only sets north. It is trusted near level and while still, and it moves the answer slowly */
+      const kr = wrap360(RAW.hd - Math.atan2(x.f[0], x.f[1]) / R), alt = Math.asin(clamp(x.f[2], -1, 1)) / R;
+      const good = RAW.acc != null && RAW.acc >= 0 && RAW.acc <= 25;
+      if (P.k == null) { if (Math.abs(alt) < 50 || now - P.t0 > 1500) P.k = kr; }
+      else if (Math.abs(alt) < 20 && F.w < 10 && good) P.k = wrap360(P.k + w180(kr - P.k) * (1 - Math.exp(-dt / 1500)));
+      P.acc = RAW.acc;
+    } else P.k = 0;
+    return P.k != null;
+  }
+  const scrAng = () => (typeof window.orientation === 'number' ? window.orientation : (screen.orientation && screen.orientation.angle) || 0) * R;
+  /* where a sky direction lands on the screen, right and up, whichever way the device is held */
+  function onScreen(v) {
+    const r = cross3(F.f, F.u), dx = dot3(v, r), dy = dot3(v, F.u), th = scrAng();
+    return { sx: dx * Math.cos(th) - dy * Math.sin(th), sy: dx * Math.sin(th) + dy * Math.cos(th), off: Math.atan2(Math.hypot(dx, dy), dot3(v, F.f)) / R };
   }
   const decl = () => S.spot && WMM.valid() ? WMM.decl(S.spot.lat, S.spot.lon) : 0;
   function where(tg, ms) {
@@ -4179,10 +4229,10 @@ const PF = (() => {
     } catch (e) { say('Your browser blocked motion access. Open the app from its home screen icon or in Safari and try again.', true); return; }
     if (!P.started) { window.addEventListener('deviceorientation', onOrient, true); window.addEventListener('deviceorientationabsolute', onOrient, true); P.started = true; }
     $('#pfStart').hidden = true; go();
-    setTimeout(() => { if (P.on && P.mag == null) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
+    setTimeout(() => { if (P.on && !F.f) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
   }
   async function go() {
-    P.on = true; P.k = null; P.hist = []; P.hit = false; P.vx = P.vy = P.vo = null; P.lt = 0;
+    P.on = true; P.k = null; P.hit = false; P.vo = null; P.t0 = performance.now(); F.f = null; F.n = -1; E.rr = 0;
     try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
@@ -4190,60 +4240,62 @@ const PF = (() => {
     if (P.locked) unlock(); P.on = false; $('#pf').hidden = true; if (P.raf) cancelAnimationFrame(P.raf); P.raf = 0;
     try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null;
   }
-  function say(m, bad) { const e = $('#pfMsg'); e.textContent = m; e.className = 'pfmsg' + (bad ? ' bad' : ''); }
+  function say(m, bad) { const e = E.msg || $('#pfMsg'), c = 'pfmsg' + (bad ? ' bad' : ''); if (e.textContent !== m) e.textContent = m; if (e.className !== c) e.className = c; }
   function tick() {
     P.raf = 0; if ($('#pf').hidden) return;
-    const r = P.id && rowById(P.id);
-    if (r) { const t0 = where(r.tg, Date.now()); $('#pfTgt').textContent = Math.round(t0.az) + '° ' + dirName(t0.az) + ', ' + Math.round(t0.alt) + '° up'; }
-    if (r && P.on && P.mag != null && !P.locked) {
-      const t = where(r.tg, Date.now()), az = wrap360(P.mag + decl()), al = P.alt;
-      const dAz = w180(t.az - az), dAl = t.alt - al, cosA = Math.cos(clamp((t.alt + al) / 2, -80, 80) * R), off = Math.hypot(dAz * cosA, dAl);
-      $('#pfTgt').textContent = Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up';
-      $('#pfMe').textContent = Math.round(az) + '° ' + dirName(az) + ', ' + Math.round(al) + '° up';
-      /* one idea on screen: the dot is the target, the small ring in the middle is where the phone points.
+    const r = P.id && rowById(P.id), now = performance.now(), put = (el, v) => { if (el._v !== v) { el._v = v; el.textContent = v; } };
+    const words = !P.tt || now - P.tt > 120; if (words) P.tt = now; /* text changes about 8 times a second, the dot every frame */
+    const t = r ? where(r.tg, Date.now()) : null;
+    if (t && words) put(E.tgt, Math.round(t.az) + '° ' + dirName(t.az) + ', ' + Math.round(t.alt) + '° up');
+    if (r && P.on && !P.locked && sense(now)) {
+      const az = wrap360(Math.atan2(F.f[0], F.f[1]) / R + P.k + decl()), al = Math.asin(clamp(F.f[2], -1, 1)) / R;
+      const ta = (t.az - decl() - P.k) * R, tl = t.alt * R, tv = [Math.cos(tl) * Math.sin(ta), Math.cos(tl) * Math.cos(ta), Math.sin(tl)];
+      const sc = onScreen(tv), off = sc.off, dAz = w180(t.az - az), dAl = t.alt - al;
+      /* one idea on screen: the dot is the target, the small ring in the middle is where the device points.
          Inside 20 degrees the dot sits where the target is. Farther out it waits on the edge of the circle, its notch pointing the way. */
       const hit = P.hit ? off < 4 : off < 2.5; /* a little slack so it doesn't flicker at the edge */
-      const ring = $('#pfRing'), dot = $('#pfDot'), Rr = Math.max(60, ring.clientWidth / 2 - 16);
-      const x = dAz * cosA, y = dAl, k = Math.min(1, off / 20) * Rr / Math.max(off, 1e-6);
-      const tx = x * k, ty = -y * k;
-      const now = performance.now(), dt = P.lt ? Math.min(200, now - P.lt) : 16, ease = 1 - Math.exp(-dt / 90); P.lt = now; /* same calm glide at any frame rate */
-      if (P.vx == null) { P.vx = tx; P.vy = ty; }
-      P.vx += (tx - P.vx) * ease; P.vy += (ty - P.vy) * ease;
-      P.vo = P.vo == null ? off : P.vo + (off - P.vo) * ease;
-      const near = 1 - Math.min(P.vo, 20) / 20, dist = Math.hypot(P.vx, P.vy);
-      dot.hidden = false; dot.classList.toggle('edge', off >= 20);
-      dot.style.transform = 'translate(' + P.vx.toFixed(1) + 'px,' + P.vy.toFixed(1) + 'px) scale(' + (0.85 + 0.45 * near).toFixed(2) + ')';
+      const Rr = E.rr || (E.rr = Math.max(60, E.ring.clientWidth / 2 - 16)), sl = Math.hypot(sc.sx, sc.sy) || 1e-6;
+      const L = Math.min(off, 20) / 20 * Rr / sl, vx = sc.sx * L, vy = -sc.sy * L;
+      P.vo = P.vo == null ? off : P.vo + (off - P.vo) * 0.25;
+      const near = 1 - Math.min(off, 20) / 20, dist = Math.hypot(vx, vy);
+      E.dot.hidden = false; E.dot.classList.toggle('edge', off >= 20);
+      E.dot.style.transform = 'translate3d(' + vx.toFixed(1) + 'px,' + vy.toFixed(1) + 'px,0) scale(' + (0.85 + 0.45 * near).toFixed(2) + ')';
       /* a faint line from where you point to the target, a ring that fills as you close in, and a level line */
-      const ln = $('#pfLine'); ln.style.width = Math.max(0, dist - 20).toFixed(0) + 'px'; ln.style.transform = 'rotate(' + (Math.atan2(P.vy, P.vx) / R).toFixed(1) + 'deg) translateX(20px)'; ln.hidden = dist < 26;
-      $('#pfArc').style.strokeDashoffset = (100 * Math.min(1, P.vo / 90)).toFixed(1);
-      const lv = $('#pfLvl'); lv.style.transform = 'rotate(' + (-P.roll).toFixed(1) + 'deg)'; lv.classList.toggle('ok', Math.abs(P.roll) < 3);
-      $('#pfOff').textContent = hit ? 'On it' : Math.round(off) + '°';
-      dot.firstChild.style.transform = 'rotate(' + (Math.atan2(x, y) / R).toFixed(1) + 'deg)';
-      ring.classList.toggle('hit', hit);
-      const cue = (el, n, word, a, b) => { const v = Math.round(Math.abs(n)); el.textContent = v < 2 ? word + ' ✓' : (n > 0 ? b : a) + ' ' + word + ' ' + v + '°'; el.className = v < 2 ? 'ok' : ''; };
-      cue($('#pfLR'), dAz, 'Turn', '←', '→'); cue($('#pfUD'), dAl, 'Tilt', '↓', '↑');
+      E.line.style.transform = 'rotate(' + (Math.atan2(vy, vx) / R).toFixed(1) + 'deg) translateX(20px) scaleX(' + (Math.max(0, dist - 20) / 300).toFixed(3) + ')'; E.line.hidden = dist < 26;
+      E.arc.style.strokeDashoffset = (100 * Math.min(1, P.vo / 90)).toFixed(1);
+      const upv = onScreen([0, 0, 1]), roll = Math.atan2(upv.sx, upv.sy) / R;
+      E.lvl.style.transform = 'rotate(' + (-roll).toFixed(1) + 'deg)'; E.lvl.classList.toggle('ok', Math.abs(roll) < 3);
+      E.dot.firstChild.style.transform = 'rotate(' + (Math.atan2(sc.sx, sc.sy) / R).toFixed(1) + 'deg)';
+      E.ring.classList.toggle('hit', hit);
+      if (words || hit !== P.hit) {
+        put(E.me, Math.round(az) + '° ' + dirName(az) + ', ' + Math.round(al) + '° up');
+        put(E.off, hit ? 'On it' : Math.round(off) + '°');
+        const cue = (el, n, word, a2, b2) => { const v = Math.round(Math.abs(n)); put(el, v < 2 ? word + ' ✓' : (n > 0 ? b2 : a2) + ' ' + word + ' ' + v + '°'); el.className = v < 2 ? 'ok' : ''; };
+        cue(E.lr, dAz, 'Turn', '←', '→'); cue(E.ud, dAl, 'Tilt', '↓', '↑');
+      }
       if (hit && !P.hit && navigator.vibrate) navigator.vibrate(60);
-      const pic = $('#pfPic');
-      if (hit && P.pic !== r.tg.id) { P.pic = r.tg.id; const im = pic.querySelector('img'); im.onerror = () => { pic.hidden = true; }; im.onload = () => { pic.hidden = !P.hit; }; im.src = picUrl(r.tg, 200); pic.querySelector('figcaption').textContent = tName(r.tg) + ' is right there. Hold steady and it locks so you can lower the phone and read about it.'; }
-      else if (hit && P.pic === r.tg.id && pic.querySelector('img').complete && pic.querySelector('img').naturalWidth) pic.hidden = false;
+      const pic = E.pic, im = E.img;
+      if (hit && P.pic !== r.tg.id) { P.pic = r.tg.id; im.onerror = () => { pic.hidden = true; }; im.onload = () => { pic.hidden = !P.hit; }; im.src = picUrl(r.tg, 200); pic.querySelector('figcaption').textContent = tName(r.tg) + ' is right there. Hold steady and it locks so you can lower the device and read about it.'; }
+      else if (hit && P.pic === r.tg.id && im.complete && im.naturalWidth) pic.hidden = false;
       if (!hit) pic.hidden = true;
-      /* hold on target for a moment and the info locks by itself, so lowering the phone doesn't lose it */
+      /* hold on target for a moment and the info locks by itself, so lowering the device doesn't lose it */
       if (hit) { if (!P.hitSince) P.hitSince = now; else if (now - P.hitSince > 1500 && P.autoOk !== r.tg.id) { P.autoOk = r.tg.id; lock(r, t); } } else { P.hitSince = 0; if (off > 10) P.autoOk = null; }
       P.hit = hit;
-      let m;
-      if (t.alt < 0) m = tName(r.tg) + ' is below the horizon right now.';
-      else if (hit) m = 'On target. ' + tName(r.tg) + ' is right behind the center.';
-      else {
-        const lr = Math.abs(dAz) < 2 ? '' : 'Turn ' + (dAz > 0 ? 'right ' : 'left ') + Math.round(Math.abs(dAz)) + '°';
-        const ud = Math.abs(dAl) < 2 ? '' : 'tilt ' + (dAl > 0 ? 'up ' : 'down ') + Math.round(Math.abs(dAl)) + '°';
-        m = (lr && ud ? lr + ', then ' + ud : lr || (ud ? ud[0].toUpperCase() + ud.slice(1) : '')) + '.';
+      if (words) {
+        let m;
+        if (t.alt < 0) m = tName(r.tg) + ' is below the horizon right now.';
+        else if (hit) m = 'On target. ' + tName(r.tg) + ' is right behind the center.';
+        else {
+          const lr = Math.abs(dAz) < 2 ? '' : 'Turn ' + (dAz > 0 ? 'right ' : 'left ') + Math.round(Math.abs(dAz)) + '°';
+          const ud = Math.abs(dAl) < 2 ? '' : 'tilt ' + (dAl > 0 ? 'up ' : 'down ') + Math.round(Math.abs(dAl)) + '°';
+          m = (lr && ud ? lr + ', then ' + ud : lr || (ud ? ud[0].toUpperCase() + ud.slice(1) : '')) + '.';
+        }
+        if (t.alt >= 0 && t.alt < maskAt(t.az)) m += ' Your skyline blocks it from this spot right now.';
+        if (P.ios && (P.acc == null || P.acc < 0)) m = 'Compass needs calibrating. Move the device in a figure eight.';
+        else if (P.ios && P.acc > 15) m += ' The compass may be off by ' + Math.round(P.acc) + '°. Step away from cars and metal.';
+        if (al > 75) m = 'Near straight up the compass gets unreliable. Use the height and go slow.';
+        say(m);
       }
-      if (t.alt >= 0 && t.alt < maskAt(t.az)) m += ' Your skyline blocks it from this spot right now.';
-      if (Math.abs(P.gam) > 35) m = 'Hold the phone upright, in portrait, like you are taking a photo.';
-      else if (P.ios && (P.acc == null || P.acc < 0)) m = 'Compass needs calibrating. Move the phone in a figure eight.';
-      else if (P.ios && P.acc > 15) m += ' The compass may be off by ' + Math.round(P.acc) + '°. Step away from cars and metal.';
-      if (al > 75) m = 'Near straight up the compass gets unreliable. Use the height and go slow.';
-      say(m);
     }
     P.raf = requestAnimationFrame(tick);
   }
@@ -4292,8 +4344,10 @@ const PF = (() => {
     if (ABOUT) fill(); else { $('#pfLockBody').innerHTML = '<h2>' + nm + '</h2>' + pos; loadAbout().then(fill); }
     $('#pfLock').hidden = false; $('#pfLock').scrollTop = 0; $('#pfUnlock').focus({ preventScroll: true }); awake(true);
   }
-  function unlock() { P.locked = false; P.hitSince = 0; $('#pfLock').hidden = true; $('#pfLockBody').innerHTML = ''; awake(false); P.vx = P.vy = P.vo = null; }
+  function unlock() { P.locked = false; P.hitSince = 0; $('#pfLock').hidden = true; $('#pfLockBody').innerHTML = ''; awake(false); P.vo = null; }
   function bind() {
+    Object.assign(E, { ring: $('#pfRing'), dot: $('#pfDot'), line: $('#pfLine'), arc: $('#pfArc'), lvl: $('#pfLvl'), off: $('#pfOff'), lr: $('#pfLR'), ud: $('#pfUD'), tgt: $('#pfTgt'), me: $('#pfMe'), pic: $('#pfPic'), img: $('#pfPic img'), msg: $('#pfMsg') });
+    addEventListener('resize', () => { E.rr = 0; });
     $('#pfLockBtn').onclick = () => { P.autoOk = P.id; lock(); };
     $('#pfUnlock').onclick = unlock;
     $('#pfStart').onclick = start;
@@ -4301,7 +4355,7 @@ const PF = (() => {
     $('#pfSel').onchange = e => { if (P.locked) unlock(); P.autoOk = null; P.id = e.target.value || null; P.hit = false; P.vo = null; P.pic = null; $('#pfPic').hidden = true; };
     $('#pf').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('click', e => { const b = e.target.closest('[data-point]'); if (b) { e.preventDefault(); open(b.dataset.point || null); } });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else { if (P.on) { P.k = null; P.hist = []; go(); } if (P.locked) awake(true); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else { if (P.on) go(); if (P.locked) awake(true); } });
   }
   return { bind, open, close };
 })();
@@ -4605,7 +4659,7 @@ const G360 = (() => {
     if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
       G.ios = true;
       const gy = e.alpha != null ? camHeading(e.alpha, e.beta, e.gamma) : null;
-      if (gy != null && Math.abs(alt) < 25) { const k = wrap360(e.webkitCompassHeading - gy); G.k = G.k == null ? k : wrap360(G.k + 0.1 * w180(k - G.k)); }
+      if (gy != null && Math.abs(alt) < 25) { const k = wrap360(e.webkitCompassHeading - gy); G.k = G.k == null ? k : wrap360(G.k + 0.05 * w180(k - G.k)); }
       mag = gy != null && G.k != null ? wrap360(gy + G.k) : e.webkitCompassHeading;
     } else if (e.absolute && e.alpha != null) mag = camHeading(e.alpha, e.beta, e.gamma);
     if (mag == null) return;
