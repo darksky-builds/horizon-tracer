@@ -1,0 +1,790 @@
+/* Night Reel. Builds a short 3D film of one night from the pictures you add.
+   Everything runs on the device. Pictures are read with a file picker and never leave it. */
+(function () {
+  'use strict';
+  const T3 = window.THREE, S = window.NSKY, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  const $ = id => document.getElementById(id);
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const ease = k => { k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+  const easeOut = k => { k = clamp(k, 0, 1); return 1 - Math.pow(1 - k, 3); };
+  const win = (t, a, b, fi, fo) => clamp(Math.min((t - a) / fi, (b - t) / fo), 0, 1); /* fade in from a, out by b */
+  const RS = 900;
+  const SEESTAR = { w: 3.99, h: 2.24, name: 'Seestar S30 Pro' }; /* tele field in degrees, from 160 mm and the IMX585 */
+  const COATS = ['#2f4a6b', '#7a3a2c', '#46603d', '#5f646b', '#c98a2e', '#1e2024'];
+  const MAXPH = 12;
+  const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif';
+
+  /* ---------- small helpers ---------- */
+  const store = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem('nreel:' + k)); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('nreel:' + k, JSON.stringify(v)); } catch (e) {} },
+    main(k, d) { try { const v = JSON.parse(localStorage.getItem('smp3:' + k)); return v == null ? d : v; } catch (e) { return d; } }
+  };
+  function tzOff(tz, t) {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t));
+    const g = k => +p.find(x => x.type === k).value;
+    return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(t / 1000) * 1000;
+  }
+  function localToUtc(y, mo, d, h, mi, tz) { let t = Date.UTC(y, mo - 1, d, h, mi); t = Date.UTC(y, mo - 1, d, h, mi) - tzOff(tz, t); return Date.UTC(y, mo - 1, d, h, mi) - tzOff(tz, t); }
+  function ymdIn(tz, t) { const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)); return p.slice(0, 10); }
+  function hourIn(tz, t) { return +new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(t)); }
+  function nightOf(tz, t) { return hourIn(tz, t) < 12 ? ymdIn(tz, t - 12 * 3600000) : ymdIn(tz, t); }
+  function fmtTime(ms, tz) { return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms)).replace(' AM', ' am').replace(' PM', ' pm'); }
+  function hhmm(ms, tz) { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)); }
+  function fmtDay(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, d, 12))); }
+  function nightStart(ymd, tz) { const [y, m, d] = ymd.split('-').map(Number); return localToUtc(y, m, d, 12, 0, tz); }
+  const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const short = n => String(n || '').split(',')[0];
+
+  /* ---------- data ---------- */
+  let CAT = [], BYKEY = {}, STARS = null, SPOTS = [], ABOUT = {};
+  const P = { spot: null, date: '', photos: [], fmt: store.get('fmt', 'v'), pace: store.get('pace', 1), coat: store.get('coat', COATS[0]), title: '', dateTouched: false };
+
+  async function getJ(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+  function idbSpots() {
+    return new Promise(ok => {
+      let r; try { r = indexedDB.open('smp3'); } catch (e) { ok([]); return; }
+      r.onupgradeneeded = () => { try { r.result.createObjectStore('spots', { keyPath: 'id' }); } catch (e) {} };
+      r.onsuccess = () => { const db = r.result; try { const q = db.transaction('spots').objectStore('spots').getAll(); q.onsuccess = () => { ok(q.result || []); db.close(); }; q.onerror = () => { ok([]); db.close(); }; } catch (e) { ok([]); db.close(); } };
+      r.onerror = () => ok([]);
+    });
+  }
+  /* Target write ups, if the planner ships them. Accepts a few shapes so either file layout works. */
+  function absorbAbout(j) {
+    const put = (id, o) => { if (!id || !o) return; const k = norm(id); ABOUT[k] = Object.assign(ABOUT[k] || {}, typeof o === 'string' ? { what: o } : o); };
+    if (Array.isArray(j)) j.forEach(o => put(o.id, o));
+    else if (j && typeof j === 'object') { const src = j.targets || j.about || j; if (Array.isArray(src)) src.forEach(o => put(o.id, o)); else Object.keys(src).forEach(k => put(k, src[k])); }
+  }
+  function aboutOf(tg) {
+    const a = ABOUT[norm(tg.id)] || {}, pick = (...ks) => { for (const k of ks) { const v = a[k] != null ? a[k] : tg[k]; if (typeof v === 'string' && v.trim()) return v.trim(); } return ''; };
+    return {
+      what: pick('short', 'what', 'summary', 'desc', 'description', 'about'),
+      found: pick('found', 'discovered', 'discovery', 'history'),
+      fact: pick('fact', 'cool', 'interesting', 'note'),
+      dist: pick('distance', 'dist')
+    };
+  }
+
+  /* ---------- reading pictures ---------- */
+  function readExif(buf) {
+    const v = new DataView(buf), out = {};
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    let p = 2;
+    while (p + 4 < v.byteLength) {
+      const mk = v.getUint16(p), len = v.getUint16(p + 2);
+      if (mk === 0xFFE1 && v.getUint32(p + 4) === 0x45786966) { tiff(v, p + 10, out); break; }
+      if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+      p += 2 + len;
+    }
+    return out;
+  }
+  function tiff(v, t, out) {
+    const le = v.getUint16(t) === 0x4949, u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+    const str = (o, n) => { let s = ''; for (let i = 0; i < n; i++) { const c = v.getUint8(t + o + i); if (!c) break; s += String.fromCharCode(c); } return s; };
+    function ifd(o, cb) { if (!o || t + o + 2 > v.byteLength) return; const n = u16(o); for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; if (t + e + 12 > v.byteLength) return; const tag = u16(e), type = u16(e + 2), cnt = u32(e + 4), vo = cnt * ([0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8][type] || 1) > 4 ? u32(e + 8) : e + 8; cb(tag, type, cnt, vo); } }
+    let ex = 0;
+    ifd(u32(4), (tag, type, cnt, vo) => { if (tag === 0x8769) ex = u32(vo); if (tag === 0x0110) out.model = str(vo, cnt); if (tag === 0x0132) out.dt0 = str(vo, cnt); });
+    ifd(ex, (tag, type, cnt, vo) => { if (tag === 0x9003) out.dt = str(vo, cnt); if (tag === 0x9011) out.off = str(vo, cnt); });
+  }
+  /* Seestar names look like Stacked_210_M 42_10.0s_IRCUT_20261215-214233.jpg or Light_M 81_10.0s_IRCUT_20260328-224521.jpg */
+  function parseName(n) {
+    const b = String(n || '').replace(/\.[a-z0-9]+$/i, '').replace(/_thn$/i, ''), o = {};
+    const m = /(?:^|[^A-Za-z])(?:Stacked_(\d+)_|Light_|DSO_Stacked_(\d+)_)(.+?)_(\d+(?:\.\d+)?)s_([A-Za-z0-9]+)_(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(b);
+    if (m) {
+      o.frames = +(m[1] || m[2]) || null; o.target = m[3]; o.exp = +m[4]; o.filter = m[5];
+      o.stamp = [+m[6], +m[7], +m[8], +m[9], +m[10], +m[11]];
+    }
+    const t = /(?:^|[^A-Za-z0-9])(M|NGC|IC|Cr|Sh2)[ _-]?(\d{1,4})(?![0-9])/i.exec(o.target || b);
+    if (t) o.guess = t[1] + ' ' + t[2];
+    return o;
+  }
+  function findTarget(s) {
+    if (!s) return null;
+    const k = norm(s); if (BYKEY[k]) return BYKEY[k];
+    const t = /^(M|NGC|IC|CR|SH2)(\d+)$/.exec(k); if (t && BYKEY[t[1] + t[2]]) return BYKEY[t[1] + t[2]];
+    return null;
+  }
+  async function loadPhoto(file) {
+    const buf = await file.arrayBuffer().catch(() => null);
+    const url = URL.createObjectURL(file);
+    const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+    if (!img) { URL.revokeObjectURL(url); return null; }
+    const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(img.naturalWidth * sc)); c.height = Math.max(2, Math.round(img.naturalHeight * sc));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const ex = buf ? readExif(buf) : {}, nm = parseName(file.name);
+    return { key: Math.random().toString(36).slice(2), fname: file.name, cv: c, w: c.width, h: c.height, ex, nm, mod: file.lastModified || Date.now(), tid: null, t: null, how: '', note: '' };
+  }
+  function photoTime(ph) {
+    const tz = P.spot.tz, s = ph.nm.stamp;
+    if (s) return { t: localToUtc(s[0], s[1], s[2], s[3], s[4], tz) + s[5] * 1000, how: 'name' };
+    const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(ph.ex.dt || ph.ex.dt0 || '');
+    if (m) {
+      const [Y, Mo, D, h, mi, sec] = m.slice(1).map(Number), o = /^([+-])(\d\d):(\d\d)$/.exec(ph.ex.off || '');
+      if (o) return { t: Date.UTC(Y, Mo - 1, D, h, mi, sec) - (o[1] === '-' ? -1 : 1) * (+o[2] * 60 + +o[3]) * 60000, how: 'photo' };
+      return { t: localToUtc(Y, Mo, D, h, mi, tz) + sec * 1000, how: 'photo' };
+    }
+    return { t: ph.mod, how: 'file' };
+  }
+  function planBlocks() { const p = store.main('plan:' + P.spot.id + ':' + P.date, []); return Array.isArray(p) ? p.filter(x => x && BYKEY[norm(x.id)] && isFinite(x.a) && isFinite(x.b)) : []; }
+
+  /* ---------- the 3D scene ---------- */
+  let R = null; /* renderer bundle */
+  function starColor(bv) {
+    const T = [[-0.3, 0.62, 0.72, 1], [0, 0.80, 0.86, 1], [0.4, 1, 0.99, 0.96], [0.8, 1, 0.92, 0.80], [1.2, 1, 0.84, 0.64], [1.6, 1, 0.75, 0.50], [2.2, 1, 0.66, 0.42]];
+    bv = clamp(bv, -0.3, 2.2); for (let i = 1; i < T.length; i++) if (bv <= T[i][0]) { const k = (bv - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return [lerp(T[i - 1][1], T[i][1], k), lerp(T[i - 1][2], T[i][2], k), lerp(T[i - 1][3], T[i][3], k)]; }
+    return [1, 0.66, 0.42];
+  }
+  const NOISE = `
+    float hash(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                 mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a*vnoise(p); p *= 2.03; a *= 0.5; } return s; }`;
+  function buildScene() {
+    const gl = document.createElement('canvas');
+    const renderer = new T3.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(1);
+    const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(60, 9 / 16, 0.05, 2600);
+    /* sky dome */
+    const gp = S.vec(192.85948, 27.12825), gc = S.vec(266.405, -28.93617);
+    const dome = new T3.Mesh(new T3.SphereGeometry(RS + 50, 64, 32), new T3.ShaderMaterial({
+      side: T3.BackSide, depthWrite: false,
+      uniforms: { uSun: { value: new T3.Vector3(0, -1, 0) }, uMoon: { value: new T3.Vector3(0, -1, 0) }, uMoonI: { value: 0 }, uInv: { value: new T3.Matrix3() }, uGN: { value: new T3.Vector3(gp[0], gp[1], gp[2]) }, uGC: { value: new T3.Vector3(gc[0], gc[1], gc[2]) } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 uSun; uniform vec3 uMoon; uniform float uMoonI; uniform mat3 uInv; uniform vec3 uGN; uniform vec3 uGC; varying vec3 vDir; ${NOISE}
+        void main(){
+          vec3 d = normalize(vDir); float h = d.y, hp = max(h, 0.0);
+          vec3 c = mix(vec3(0.030,0.036,0.052), vec3(0.004,0.007,0.016), pow(hp, 0.42));
+          float tw = smoothstep(-0.31, -0.02, uSun.y);
+          vec2 sd = normalize(uSun.xz + vec2(1e-5)); float az = dot(normalize(d.xz + vec2(1e-5)), sd);
+          float glow = pow(max(az, 0.0), 3.0) * exp(-hp*5.0);
+          c += tw*tw*(vec3(0.42,0.20,0.09)*glow + vec3(0.06,0.10,0.22)*exp(-hp*2.2) + vec3(0.03,0.06,0.13)*(1.0-hp));
+          c += vec3(0.022,0.019,0.014)*exp(-hp*10.0);
+          float md = max(dot(d, uMoon), 0.0), mu = smoothstep(-0.02, 0.05, uMoon.y);
+          c += uMoonI*mu*(vec3(0.07,0.08,0.10)*pow(md, 60.0) + vec3(0.012,0.016,0.026)*pow(md, 4.0) + vec3(0.006,0.009,0.016));
+          vec3 j = uInv*d; float b = dot(j, uGN);
+          float n = fbm(j*5.0 + 1.7), n2 = fbm(j*16.0 + 4.3);
+          float core = exp(-pow(acos(clamp(dot(j, uGC), -1.0, 1.0)), 2.0)/0.45);
+          float band = exp(-b*b/0.020) * (0.35 + 0.9*n) * (0.65 + 1.5*core);
+          float lane = smoothstep(0.004, 0.05, abs(b + 0.035*(n2 - 0.5) - 0.01*core));
+          float dark = (1.0 - tw) * (1.0 - 0.75*uMoonI*mu);
+          c += dark * band * mix(0.30, 1.0, lane) * vec3(0.050,0.050,0.058) * smoothstep(0.0, 0.2, h);
+          gl_FragColor = vec4(c, 1.0);
+        }`
+    }));
+    dome.renderOrder = -10; scene.add(dome);
+    /* stars and photos turn together with the sky */
+    const sky = new T3.Group(); sky.matrixAutoUpdate = false; scene.add(sky);
+    const n = STARS.s.length / 4, pos = new Float32Array(n * 3), mag = new Float32Array(n), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const v = S.vec(STARS.s[i * 4], STARS.s[i * 4 + 1]); pos[i * 3] = v[0] * RS; pos[i * 3 + 1] = v[1] * RS; pos[i * 3 + 2] = v[2] * RS;
+      mag[i] = STARS.s[i * 4 + 2]; const c = starColor(STARS.s[i * 4 + 3]); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+    }
+    const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.BufferAttribute(pos, 3)); sg.setAttribute('mag', new T3.BufferAttribute(mag, 1)); sg.setAttribute('col', new T3.BufferAttribute(col, 3));
+    const starMat = new T3.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T3.AdditiveBlending,
+      uniforms: { uPx: { value: 1 }, uTime: { value: 0 }, uAlpha: { value: 1 }, uZoom: { value: 1 } },
+      vertexShader: `attribute float mag; attribute vec3 col; uniform float uPx; uniform float uTime; uniform float uZoom; varying vec3 vCol; varying float vA;
+        void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vec3 d = normalize(wp.xyz); float h = d.y;
+          float am = 1.0/max(h, 0.035); float ext = exp(-0.16*(min(am, 28.0) - 1.0));
+          float b = pow(10.0, -0.4*(mag - 1.0));
+          float tw = 1.0 + 0.10*sin(uTime*6.3 + position.x*0.37 + position.z*0.21)*(0.4 + 0.6*(1.0 - h));
+          gl_PointSize = uPx*uZoom*clamp(1.5 + 3.0*sqrt(b), 1.4, 8.0);
+          vA = clamp(0.30 + 1.2*b, 0.0, 1.0)*ext*smoothstep(-0.004, 0.02, h)*tw; vCol = col;
+          gl_Position = projectionMatrix*viewMatrix*wp; }`,
+      fragmentShader: `uniform float uAlpha; varying vec3 vCol; varying float vA;
+        void main(){ vec2 p = gl_PointCoord*2.0 - 1.0; float r = dot(p,p); if (r > 1.0) discard;
+          float a = exp(-r*5.0) + 0.18*exp(-r*1.5); gl_FragColor = vec4(vCol*a*vA*uAlpha, 1.0); }`
+    });
+    const stars = new T3.Points(sg, starMat); stars.frustumCulled = false; sky.add(stars);
+    /* constellation lines */
+    const lp = [];
+    STARS.lines.forEach(l => { for (let i = 0; i + 3 < l.length; i += 2) { const a = S.vec(l[i], l[i + 1]), b = S.vec(l[i + 2], l[i + 3]); lp.push(a[0] * RS * 0.995, a[1] * RS * 0.995, a[2] * RS * 0.995, b[0] * RS * 0.995, b[1] * RS * 0.995, b[2] * RS * 0.995); } });
+    const lg = new T3.BufferGeometry(); lg.setAttribute('position', new T3.BufferAttribute(new Float32Array(lp), 3));
+    const lineMat = new T3.LineBasicMaterial({ color: 0x7d93bd, transparent: true, opacity: 0.16, depthWrite: false });
+    const lines = new T3.LineSegments(lg, lineMat); lines.frustumCulled = false; sky.add(lines);
+    /* moon, lit from the sun's direction */
+    const moonMat = new T3.ShaderMaterial({
+      uniforms: { uSun: { value: new T3.Vector3(1, 0, 0) }, uA: { value: 1 } }, transparent: true,
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix)*normal); vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 uSun; uniform float uA; varying vec3 vN; varying vec3 vP; ${NOISE}
+        void main(){ float l = max(dot(normalize(vN), uSun), 0.0); float m = 0.78 + 0.22*fbm(normalize(vP)*3.0);
+          vec3 c = vec3(0.98,0.95,0.88)*pow(l, 0.7)*m + vec3(0.02,0.025,0.035); gl_FragColor = vec4(c*uA, 1.0); }`
+    });
+    const moon = new T3.Mesh(new T3.SphereGeometry(RS * Math.tan(0.26 * D2R), 32, 16), moonMat); scene.add(moon);
+    /* ground */
+    const ground = new T3.Mesh(new T3.CircleGeometry(1400, 96), new T3.MeshLambertMaterial({ color: 0x101317 }));
+    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    const pad = new T3.Mesh(new T3.CircleGeometry(4, 48), new T3.MeshLambertMaterial({ color: 0x1a1e23, transparent: true, opacity: 0.55 }));
+    pad.rotation.x = -Math.PI / 2; pad.position.y = 0.002; scene.add(pad);
+    /* lights */
+    const hemi = new T3.HemisphereLight(0x5a6a8e, 0x0c0d10, 0.9); scene.add(hemi);
+    const moonLight = new T3.DirectionalLight(0xc8d6ff, 0); scene.add(moonLight);
+    const lamp = new T3.PointLight(0xff3020, 1.4, 3.2, 2); scene.add(lamp);
+    const me = buildMe(), scope = buildScope();
+    scene.add(me.root); scene.add(scope.root); scope.root.position.set(0.95, 0, -0.25);
+    R = { renderer, gl, scene, cam, dome, sky, stars, starMat, lines, lineMat, moon, moonMat, ground, hemi, moonLight, lamp, me, scope, skyline: null, planes: [], spotId: null };
+  }
+  function lam(c) { return new T3.MeshLambertMaterial({ color: c }); }
+  function buildMe() {
+    const root = new T3.Group(), body = new T3.Group(); root.add(body);
+    const pants = lam(0x24272c), boot = lam(0x15171a), coat = lam(new T3.Color(P.coat)), skin = lam(0x8a6a55), cap = lam(0x2a2c30);
+    const cyl = (rt, rb, h, m, seg) => new T3.Mesh(new T3.CylinderGeometry(rt, rb, h, seg || 14), m);
+    [-1, 1].forEach(s => {
+      const leg = cyl(0.078, 0.066, 0.80, pants); leg.position.set(0.1 * s, 0.48, 0); body.add(leg);
+      const b = new T3.Mesh(new T3.BoxGeometry(0.115, 0.09, 0.25), boot); b.position.set(0.1 * s, 0.045, -0.03); body.add(b);
+    });
+    const hip = cyl(0.175, 0.17, 0.14, pants); hip.position.y = 0.9; hip.scale.z = 0.75; body.add(hip);
+    const torso = cyl(0.215, 0.185, 0.6, coat, 18); torso.position.y = 1.17; torso.scale.z = 0.72; body.add(torso);
+    const collar = cyl(0.085, 0.12, 0.08, coat); collar.position.y = 1.49; body.add(collar);
+    const head = new T3.Group(); head.position.set(0, 1.6, 0); body.add(head);
+    const skull = new T3.Mesh(new T3.SphereGeometry(0.108, 20, 14), skin); skull.scale.set(0.95, 1.08, 1); head.add(skull);
+    const beanie = new T3.Mesh(new T3.SphereGeometry(0.117, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), cap); beanie.position.y = 0.012; head.add(beanie);
+    const brim = new T3.Mesh(new T3.TorusGeometry(0.108, 0.018, 8, 24), cap); brim.rotation.x = Math.PI / 2; brim.position.y = 0.012; head.add(brim);
+    const lampBox = new T3.Mesh(new T3.BoxGeometry(0.05, 0.03, 0.03), new T3.MeshBasicMaterial({ color: 0xff3a24 })); lampBox.position.set(0, 0.045, -0.112); head.add(lampBox);
+    const arms = [-1, 1].map(s => {
+      const piv = new T3.Group(); piv.position.set(0.235 * s, 1.41, 0); body.add(piv);
+      const up = cyl(0.062, 0.055, 0.34, coat); up.position.y = -0.17; piv.add(up);
+      const lo = cyl(0.055, 0.048, 0.3, coat); lo.position.y = -0.47; piv.add(lo);
+      const hand = new T3.Mesh(new T3.SphereGeometry(0.05, 12, 8), lam(0x1c1d20)); hand.position.y = -0.64; piv.add(hand);
+      return piv;
+    });
+    return { root, body, head, arms, torso, coat, lampBox };
+  }
+  function buildScope() {
+    const root = new T3.Group(), metal = lam(0x2c2f34), shell = lam(0xb9bec6), dark = lam(0x18191c);
+    const apex = 0.8;
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.0944, foot = new T3.Vector3(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34), top = new T3.Vector3(Math.cos(a) * 0.03, apex, Math.sin(a) * 0.03);
+      const len = foot.distanceTo(top), leg = new T3.Mesh(new T3.CylinderGeometry(0.014, 0.011, len, 8), metal);
+      leg.position.copy(foot).add(top).multiplyScalar(0.5); leg.quaternion.setFromUnitVectors(new T3.Vector3(0, 1, 0), top.clone().sub(foot).normalize()); root.add(leg);
+    }
+    const base = new T3.Mesh(new T3.CylinderGeometry(0.055, 0.06, 0.05, 20), metal); base.position.y = apex + 0.02; root.add(base);
+    const az = new T3.Group(); az.position.y = apex + 0.05; root.add(az);
+    const turret = new T3.Mesh(new T3.CylinderGeometry(0.075, 0.075, 0.05, 24), shell); turret.position.y = 0.025; az.add(turret);
+    const arm = new T3.Mesh(new T3.BoxGeometry(0.05, 0.24, 0.11), shell); arm.position.set(0.09, 0.15, 0); az.add(arm);
+    const alt = new T3.Group(); alt.position.set(0, 0.2, 0); az.add(alt);
+    const tube = new T3.Mesh(new T3.BoxGeometry(0.11, 0.12, 0.3), shell); alt.add(tube);
+    const hood = new T3.Mesh(new T3.CylinderGeometry(0.048, 0.048, 0.03, 24), dark); hood.rotation.x = Math.PI / 2; hood.position.z = -0.158; alt.add(hood);
+    const glass = new T3.Mesh(new T3.CircleGeometry(0.04, 24), new T3.MeshBasicMaterial({ color: 0x0c2036 })); glass.position.z = -0.1735; glass.rotation.y = Math.PI; alt.add(glass);
+    const led = new T3.Mesh(new T3.SphereGeometry(0.006, 8, 6), new T3.MeshBasicMaterial({ color: 0x4f9dff })); led.position.set(0.116, 0.2, -0.04); az.add(led);
+    return { root, az, alt };
+  }
+  function buildSkyline(spot) {
+    if (R.skyline) { R.scene.remove(R.skyline); R.skyline.geometry.dispose(); }
+    const N = 720, RR = 85, mask = spot.mask || [], p = [], c = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const az = i * 0.5 * D2R, a = Math.max(+mask[i % N] || 0, 0.35), x = Math.sin(az) * RR, z = -Math.cos(az) * RR, top = 1.0 + RR * Math.tan(a * D2R);
+      p.push(x, -2, z, x, top, z); c.push(0.012, 0.014, 0.017, 0.035, 0.040, 0.048);
+      if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(c, 3)); g.setIndex(idx);
+    R.skyline = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.DoubleSide })); R.scene.add(R.skyline);
+  }
+  function buildPlanes() {
+    R.planes.forEach(pl => { R.sky.remove(pl.mesh); pl.mesh.geometry.dispose(); pl.mesh.material.uniforms.uMap.value.dispose(); pl.mesh.material.dispose(); });
+    R.planes = [];
+    P.photos.forEach(ph => {
+      const tg = BYKEY[ph.tid]; if (!tg) { R.planes.push(null); return; }
+      const v = new T3.Vector3(...S.vec(tg.ra, tg.dec)), pole = new T3.Vector3(0, 0, 1);
+      const up = pole.clone().sub(v.clone().multiplyScalar(pole.dot(v))); if (up.lengthSq() < 1e-8) up.set(1, 0, 0); up.normalize();
+      const right = v.clone().cross(up).normalize(), back = v.clone().negate();
+      const land = ph.w >= ph.h, wDeg = land ? SEESTAR.w : SEESTAR.w * ph.w / ph.h, hDeg = land ? SEESTAR.w * ph.h / ph.w : SEESTAR.w;
+      const dist = RS * 0.97, W = 2 * dist * Math.tan(wDeg / 2 * D2R), H = 2 * dist * Math.tan(hDeg / 2 * D2R);
+      const tex = new T3.CanvasTexture(ph.cv); tex.minFilter = T3.LinearFilter; tex.generateMipmaps = false;
+      if ('colorSpace' in tex) tex.colorSpace = 'srgb';
+      const mat = new T3.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: T3.AdditiveBlending,
+        uniforms: { uMap: { value: tex }, uA: { value: 0 }, uAsp: { value: W / H } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: `uniform sampler2D uMap; uniform float uA; uniform float uAsp; varying vec2 vUv;
+          void main(){ vec2 e = min(vUv, 1.0 - vUv); float f = smoothstep(0.0, 0.035, e.x*uAsp)*smoothstep(0.0, 0.035, e.y);
+            vec3 c = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(c*uA*f, 1.0); }`
+      });
+      const mesh = new T3.Mesh(new T3.PlaneGeometry(W, H), mat);
+      mesh.matrixAutoUpdate = false; mesh.matrix.makeBasis(right, up, back).setPosition(v.clone().multiplyScalar(dist)); mesh.renderOrder = 5;
+      R.sky.add(mesh); R.planes.push({ mesh, wDeg, hDeg });
+    });
+  }
+
+  /* ---------- the film's timeline ---------- */
+  let TL = null;
+  function buildTimeline() {
+    const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && isFinite(x.ph.t));
+    const k = P.pace, segs = [], intro = 6.5 * k, seg = 8 * k, outro = 6.5 * k;
+    let t = intro;
+    items.forEach(x => { segs.push({ a: t, b: t + seg, x }); t += seg; });
+    const t0 = items.length ? items[0].ph.t : nightStart(P.date, P.spot.tz) + 10 * 3600000;
+    const tl = items.length ? items[items.length - 1].ph.t : t0;
+    TL = { items, segs, intro, seg, outro, dur: t + outro, k, start: t0 - 70 * 60000, end: tl + 40 * 60000 };
+    TL.frames = {};
+    return TL;
+  }
+  function frameAt(ms) { return S.frame(ms, P.spot.lat, P.spot.lon); }
+  function dirOf(f, tg) { const v = S.toWorld(f, tg.ra, tg.dec); return new T3.Vector3(v[0], v[1], v[2]); }
+  const UP = new T3.Vector3(0, 1, 0), HEAD = new T3.Vector3(0, 1.62, 0);
+  function horizDir(d) { const h = new T3.Vector3(d.x, 0, d.z); return h.lengthSq() < 1e-4 ? new T3.Vector3(0, 0, -1) : h.normalize(); }
+  const _m = new T3.Matrix4();
+  function lookQ(pos, dir, up) { _m.lookAt(pos, pos.clone().add(dir), up); return new T3.Quaternion().setFromRotationMatrix(_m); }
+  function vfov(hdeg, asp) { return 2 * Math.atan(Math.tan(hdeg / 2 * D2R) / asp) * R2D; }
+  function shotWide(d, asp) {
+    const dh = horizDir(d), right = dh.clone().cross(UP).normalize(), alt = Math.asin(clamp(d.y, -1, 1)) * R2D;
+    const vf = asp < 1 ? 74 : 52;
+    const pos = dh.clone().multiplyScalar(-5.2).add(right.clone().multiplyScalar(1.5)).add(new T3.Vector3(0, 1.9, 0));
+    let aim = clamp(alt * 0.5, 10, 48); aim = Math.max(aim, alt - (vf / 2 - 9)); aim = Math.min(aim, 55);
+    const az = Math.atan2(dh.x, -dh.z), look = new T3.Vector3(Math.cos(aim * D2R) * Math.sin(az), Math.sin(aim * D2R), -Math.cos(aim * D2R) * Math.cos(az));
+    const tgtPt = new T3.Vector3(0, 1.0, 0).add(look.clone().multiplyScalar(30));
+    return { pos, q: lookQ(pos, tgtPt.sub(pos).normalize(), UP), fov: vf };
+  }
+  function shoulderPos(d) { const dh = horizDir(d), right = dh.clone().cross(UP).normalize(); return HEAD.clone().add(dh.clone().multiplyScalar(-0.95)).add(right.multiplyScalar(-0.4)).add(new T3.Vector3(0, 0.14, 0)); }
+  function shotClose(f, d, pl, asp) {
+    const pos = shoulderPos(d), pole = new T3.Vector3(...S.app(f.date, [0, 0, 1]));
+    const upN = pole.clone().sub(d.clone().multiplyScalar(pole.dot(d))); if (upN.lengthSq() < 1e-8) upN.copy(UP); upN.normalize();
+    const vf = Math.max(pl.hDeg, pl.wDeg / asp) / (asp < 1 ? 0.84 : 0.62), lift = (asp < 1 ? 0.13 : 0.06) * vf * D2R;
+    const look = d.clone().sub(upN.clone().multiplyScalar(Math.tan(lift))).normalize();
+    return { pos, q: lookQ(pos, look, upN), fov: vf };
+  }
+  function blend(s0, s1, k, kq) { return { pos: s0.pos.clone().lerp(s1.pos, k), q: s0.q.clone().slerp(s1.q, kq == null ? k : kq), fov: Math.exp(lerp(Math.log(s0.fov), Math.log(s1.fov), k)) }; }
+  function wrapD(a) { return ((a % 360) + 540) % 360 - 180; }
+  function altAzOf(d) { const a = S.altaz([d.x, d.y, d.z]); return a; }
+
+  /* state of the film at time t in seconds */
+  function stateAt(t, asp) {
+    const st = { t, black: 0, photoA: [], marks: [], card: null, title: 0, outro: 0, clock: 1, lines: 0.16, zoom: 1, arm: 0 };
+    const segs = TL.segs, k = TL.k;
+    let ms, shot, aim;
+    if (!segs.length) {
+      ms = TL.start + (t / TL.dur) * (TL.end - TL.start);
+      const f = frameAt(ms), d = new T3.Vector3(0, 0.5, -0.86).normalize();
+      shot = shotWide(d, asp); aim = altAzOf(d); st.title = win(t, 0.6 * k, TL.dur - 0.5, 1, 1); st.f = f;
+    } else if (t < TL.intro) {
+      const first = segs[0].x, u = t / TL.intro;
+      ms = lerp(TL.start, first.ph.t, ease(u * 1.05));
+      const f = frameAt(ms), d = dirOf(f, first.tg), end = shotWide(dirOf(frameAt(first.ph.t), first.tg), asp);
+      const startPos = end.pos.clone().multiplyScalar(2.3).add(new T3.Vector3(0, 9, 0));
+      const s0 = { pos: startPos, q: lookQ(startPos, new T3.Vector3(0, 0.6, 0).sub(startPos).normalize().add(new T3.Vector3(0, 0.55, 0)).normalize(), UP), fov: end.fov * 1.12 };
+      shot = blend(s0, end, ease(u)); aim = { alt: lerp(20, altAzOf(d).alt, ease(u)), az: altAzOf(d).az };
+      st.black = 1 - clamp(t / (0.9 * k), 0, 1); st.title = win(t, 0.7 * k, TL.intro - 0.7 * k, 0.8 * k, 0.8 * k); st.clock = clamp((t - 1.2 * k) / k, 0, 1); st.f = f;
+      st.lines = 0.16 * clamp(u * 2, 0, 1);
+    } else if (t < TL.dur - TL.outro) {
+      const si = Math.min(segs.length - 1, Math.floor((t - TL.intro) / TL.seg)), sg = segs[si], x = sg.x, u = (t - sg.a) / k;
+      const prev = si > 0 ? segs[si - 1].x : null, tPh = x.ph.t;
+      /* phases in seconds at normal pace: wide 0 to 1.8, zoom 1.8 to 4.3, hold 4.3 to 7.4, out 7.4 to 8 */
+      const prevMs = prev ? prev.ph.t : tPh;
+      ms = u < 1.4 ? lerp(prevMs, tPh, ease(u / 1.4)) : tPh;
+      const f = frameAt(ms), d = dirOf(f, x.tg), dNow = dirOf(frameAt(tPh), x.tg), pl = R.planes[x.i] || { wDeg: SEESTAR.w, hDeg: SEESTAR.h };
+      st.f = f; st.seg = si;
+      const prevAim = prev ? altAzOf(dirOf(f, prev.tg)) : { alt: 25, az: altAzOf(d).az }, cur = altAzOf(d), sl = ease((u - 0.15) / 1.3);
+      aim = prev ? { alt: lerp(prevAim.alt, cur.alt, sl), az: prevAim.az + wrapD(cur.az - prevAim.az) * sl } : cur;
+      st.arm = win(u, 0.5, 1.9, 0.35, 0.3);
+      if (u < 1.8) {
+        const w = shotWide(dNow, asp); shot = { pos: w.pos.clone().lerp(HEAD, 0.08 * u), q: w.q, fov: w.fov * (1 - 0.03 * u) };
+        st.marks.push({ d, a: win(u, 0.45, 1.8, 0.35, 0.15), tg: x.tg, big: true });
+      } else {
+        const c = shotClose(f, dNow, pl, asp), up0 = { pos: c.pos, q: lookQ(c.pos, dNow, UP), fov: asp < 1 ? 64 : 48 };
+        const z = ease((u - 1.8) / 2.5);
+        shot = blend(up0, c, z, ease((u - 1.8) / 2.0));
+        if (u > 4.3) shot.fov *= 1 - 0.035 * clamp((u - 4.3) / 3.1, 0, 1);
+        if (u > 7.4) { const o = ease((u - 7.4) / 0.6); shot.fov = Math.exp(lerp(Math.log(shot.fov), Math.log(shot.fov * 3.2), o)); }
+        st.photoA[x.i] = win(u, 3.5, 7.75, 0.9, 0.35);
+        st.lines = 0.16 * (1 - clamp((u - 1.8) / 1.2, 0, 1)) + 0.16 * clamp((u - 7.4) / 0.6, 0, 1) * 0.5;
+        st.card = { x, a: win(u, 4.4, 7.45, 0.45, 0.35), u };
+        st.marks.push({ d, a: win(u, 1.8, 3.0, 0.05, 0.5), tg: x.tg, big: false });
+      }
+      st.black = Math.max(si > 0 ? 1 - clamp(u / 0.28, 0, 1) : 0, clamp((u - 7.72) / 0.28, 0, 1));
+    } else {
+      const u = (t - (TL.dur - TL.outro)) / k, last = segs[segs.length - 1].x;
+      ms = lerp(last.ph.t, TL.end, ease(u / 6.5));
+      const f = frameAt(ms); st.f = f;
+      const ds = segs.map(s => dirOf(f, s.x.tg)), avg = ds.reduce((a, b) => a.add(b), new T3.Vector3()).normalize();
+      const base = shotWide(avg.lengthSq() ? avg : new T3.Vector3(0, 0.6, -0.8), asp), hi = base.pos.clone().multiplyScalar(1.9).add(new T3.Vector3(0, 1.2, 0));
+      const aimAlt = clamp(altAzOf(avg).alt * 0.55, 18, 50), az = altAzOf(avg).az * D2R, lk = new T3.Vector3(Math.cos(aimAlt * D2R) * Math.sin(az), Math.sin(aimAlt * D2R), -Math.cos(aimAlt * D2R) * Math.cos(az));
+      const s1 = { pos: hi, q: lookQ(hi, lk, UP), fov: base.fov * 1.15 };
+      shot = blend(base, s1, ease(u / 3));
+      aim = altAzOf(ds[ds.length - 1]);
+      ds.forEach((d, i) => st.marks.push({ d, a: win(u, 0.8 + i * 0.15, 6.2, 0.5, 0.6), tg: segs[i].x.tg, big: false, small: true }));
+      st.outro = win(u, 1.2, 6.5, 0.8, 0.9); st.black = 1 - clamp((6.5 - u) / 0.8, 0, 1);
+    }
+    st.ms = ms; st.shot = shot; st.aim = aim;
+    return st;
+  }
+
+  /* ---------- drawing one frame ---------- */
+  function applyPose(st) {
+    const me = R.me, aim = st.aim, a = clamp(aim.alt, -5, 80);
+    const faceAz = aim.az;
+    me.body.rotation.y = -faceAz * D2R;
+    me.head.rotation.x = clamp(a, -5, 58) * D2R * 0.85;
+    me.torso.scale.y = 1 + 0.012 * Math.sin(st.t * 1.6);
+    me.body.rotation.z = 0.008 * Math.sin(st.t * 0.9);
+    const rest = new T3.Quaternion().setFromEuler(new T3.Euler(0.05, 0, 0.1)), restL = new T3.Quaternion().setFromEuler(new T3.Euler(0.05, 0, -0.1));
+    const dl = new T3.Vector3(0, Math.sin(a * D2R), -Math.cos(a * D2R)).normalize();
+    const point = new T3.Quaternion().setFromUnitVectors(new T3.Vector3(0, -1, 0), dl);
+    me.arms[1].quaternion.copy(rest).slerp(point, ease(st.arm));
+    me.arms[0].quaternion.copy(restL);
+    R.scope.az.rotation.y = -aim.az * D2R;
+    R.scope.alt.rotation.x = clamp(aim.alt, 0, 88) * D2R;
+    const hw = new T3.Vector3(); me.lampBox.getWorldPosition(hw); R.lamp.position.copy(hw);
+  }
+  function renderFrame(t, out) {
+    const W = out.width, H = out.height, asp = W / H, ctx = out.getContext('2d');
+    if (R.size !== W + 'x' + H) { R.renderer.setSize(W, H, false); R.size = W + 'x' + H; }
+    const st = stateAt(t, asp), f = st.f;
+    /* sky turns */
+    const m = f.j2000; R.sky.matrix.set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1); R.sky.matrixWorldNeedsUpdate = true;
+    const du = R.dome.material.uniforms; du.uInv.value.set(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]);
+    const sun = S.sun(f), mo = S.moon(f);
+    du.uSun.value.set(sun.v[0], sun.v[1], sun.v[2]); du.uMoon.value.set(mo.v[0], mo.v[1], mo.v[2]); du.uMoonI.value = mo.illum;
+    R.moon.position.set(mo.v[0], mo.v[1], mo.v[2]).multiplyScalar(RS * 0.98); R.moon.visible = mo.v[1] > -0.03;
+    R.moonMat.uniforms.uSun.value.set(sun.v[0], sun.v[1], sun.v[2]);
+    const mUp = clamp(mo.v[1] * 6, 0, 1);
+    R.moonLight.position.set(mo.v[0], mo.v[1], mo.v[2]); R.moonLight.intensity = 0.55 * mo.illum * mUp;
+    R.hemi.intensity = 0.75 + 0.35 * mo.illum * mUp;
+    R.lineMat.opacity = st.lines;
+    R.planes.forEach((pl, i) => { if (pl) pl.mesh.material.uniforms.uA.value = st.photoA[i] || 0; });
+    applyPose(st);
+    /* camera */
+    const cam = R.cam; cam.aspect = asp; cam.fov = st.shot.fov; cam.position.copy(st.shot.pos); cam.quaternion.copy(st.shot.q); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const px = Math.min(W, H) / 720; R.starMat.uniforms.uPx.value = px; R.starMat.uniforms.uTime.value = t;
+    R.starMat.uniforms.uZoom.value = 1 + 0.5 * clamp((20 - st.shot.fov) / 15, 0, 1);
+    R.renderer.render(R.scene, cam);
+    ctx.drawImage(R.gl, 0, 0, W, H);
+    overlay(ctx, W, H, st);
+  }
+
+  /* ---------- 2D titles and cards ---------- */
+  function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function wrap(ctx, text, maxW) {
+    const words = String(text).split(/\s+/), out = []; let line = '';
+    words.forEach(w => { const tryL = line ? line + ' ' + w : w; if (ctx.measureText(tryL).width > maxW && line) { out.push(line); line = w; } else line = tryL; });
+    if (line) out.push(line); return out;
+  }
+  function project(d, W, H) {
+    const v = d.clone().multiplyScalar(RS).project(R.cam);
+    if (v.z > 1 || v.z < -1) return null;
+    return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H };
+  }
+  function typeOf(tg) { return tg.type || ({ emission: 'Emission nebula', reflection: 'Reflection nebula', planetary: 'Planetary nebula', snr: 'Supernova remnant', galaxy: 'Galaxy', globular: 'Globular cluster', cluster: 'Open cluster' }[tg.kind] || 'Deep sky object'); }
+  function nameOf(tg) { return tg.name && norm(tg.name) !== norm(tg.id) ? tg.name : tg.id; }
+  function sizeLine(tg) {
+    if (!tg.maj) return '';
+    const a = tg.maj, b = tg.min || tg.maj, moonW = 31, frac = a / moonW;
+    const cmp = frac >= 1.6 ? `about ${Math.round(frac * 10) / 10} times the width of the full Moon` : frac >= 0.85 ? 'about the width of the full Moon' : frac >= 0.4 ? 'about half the width of the full Moon' : frac >= 0.18 ? 'about a quarter of the full Moon' : 'a tiny speck next to the full Moon';
+    const dims = Math.abs(a - b) < 0.5 ? `${fmtN(a)} arcminutes across` : `${fmtN(a)} by ${fmtN(b)} arcminutes`;
+    return `${dims} on the sky, ${cmp}.`;
+  }
+  function fmtN(x) { return x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10); }
+  function cardText(x) {
+    const tg = x.tg, ab = aboutOf(tg), body = [];
+    if (ab.what) body.push(ab.what);
+    if (ab.dist && !/light|ly|parsec/i.test(ab.what)) body.push(ab.dist);
+    if (ab.found) body.push(ab.found);
+    if (ab.fact) body.push(ab.fact);
+    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(`Magnitude ${tg.mag}.`); }
+    const ph = x.ph, meta = [];
+    if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; meta.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`, sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min of light` : `${Math.max(1, Math.round(sec / 60))} min of light`); }
+    meta.push(fmtTime(ph.t, P.spot.tz));
+    const a = altAzOf(dirOf(frameAt(ph.t), tg)); meta.push(`${Math.round(a.alt)}° up`);
+    return { kick: `${typeOf(tg)}  ·  ${tg.id}`.toUpperCase(), title: nameOf(tg), body: body.join(' '), meta: meta.join('  ·  '), note: ph.note };
+  }
+  function overlay(ctx, W, H, st) {
+    const u = Math.min(W, H) / 1080, port = W < H;
+    /* vignette */
+    const g = ctx.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    const shadow = on => { ctx.shadowColor = on ? 'rgba(0,0,0,0.65)' : 'transparent'; ctx.shadowBlur = on ? 18 * u : 0; };
+    /* target markers */
+    st.marks.forEach(mk => {
+      if (mk.a <= 0.01) return; const p = project(mk.d, W, H); if (!p) return;
+      const r = (mk.small ? 22 : mk.big ? 46 : 70) * u * (0.85 + 0.15 * mk.a);
+      ctx.save(); ctx.globalAlpha = mk.a; ctx.strokeStyle = 'rgba(242,169,59,0.95)'; ctx.lineWidth = 2.4 * u;
+      ctx.beginPath(); for (let i = 0; i < 4; i++) { const a0 = i * Math.PI / 2 + 0.28, a1 = a0 + Math.PI / 2 - 0.56; ctx.moveTo(p.x + Math.cos(a0) * r, p.y + Math.sin(a0) * r); ctx.arc(p.x, p.y, r, a0, a1); } ctx.stroke();
+      if (mk.big || mk.small) {
+        shadow(true); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round((mk.small ? 26 : 36) * u)}px ${FONT}`;
+        const lx = p.x + r + 14 * u, ly = p.y + 10 * u, label = mk.small ? mk.tg.id : nameOf(mk.tg);
+        const tw = ctx.measureText(label).width, flip = lx + tw > W - 30 * u;
+        ctx.textAlign = flip ? 'right' : 'left'; ctx.fillText(label, flip ? p.x - r - 14 * u : lx, ly);
+        if (mk.big && nameOf(mk.tg) !== mk.tg.id) { ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.fillText(mk.tg.id, flip ? p.x - r - 14 * u : lx, ly + 32 * u); }
+        shadow(false);
+      }
+      ctx.restore();
+    });
+    /* clock */
+    if (st.clock > 0 && TL.segs.length) {
+      ctx.save(); ctx.globalAlpha = st.clock * (1 - st.outro); shadow(true);
+      const x = 56 * u, y = (port ? 150 : 84) * u;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = `600 ${Math.round(40 * u)}px ${FONT}`; ctx.fillText(fmtTime(st.ms, P.spot.tz), x, y);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `500 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(short(P.spot.name).toUpperCase(), x, y + 32 * u);
+      ctx.restore();
+    }
+    /* opening title */
+    if (st.title > 0) {
+      ctx.save(); ctx.globalAlpha = st.title; shadow(true); ctx.textAlign = 'center';
+      const cy = port ? H * 0.36 : H * 0.42, title = P.title || `A night at ${short(P.spot.name)}`;
+      ctx.font = `700 ${Math.round(74 * u)}px ${FONT}`; ctx.fillStyle = '#fff';
+      const lines = wrap(ctx, title, W * 0.82); lines.forEach((l, i) => ctx.fillText(l, W / 2, cy + i * 84 * u));
+      const y2 = cy + lines.length * 84 * u + 6 * u;
+      ctx.font = `500 ${Math.round(30 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.fillText(fmtDay(P.date), W / 2, y2);
+      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)';
+      const n = TL.segs.length; ctx.fillText(n ? `${n} target${n > 1 ? 's' : ''}  ·  ${SEESTAR.name}`.toUpperCase() : SEESTAR.name.toUpperCase(), W / 2, y2 + 48 * u);
+      ctx.restore();
+    }
+    /* card for the target in view */
+    if (st.card && st.card.a > 0) {
+      const c = cardText(st.card.x), a = st.card.a, pad = 44 * u, cw = port ? W - 2 * 56 * u : Math.min(W * 0.42, 820 * u);
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; const body = c.body ? wrap(ctx, c.body, cw - 2 * pad) : [];
+      const bodyLines = body.slice(0, port ? 6 : 5); if (body.length > bodyLines.length) bodyLines[bodyLines.length - 1] = bodyLines[bodyLines.length - 1].replace(/[\s,.;]*\S*$/, '') + '…';
+      ctx.font = `italic 500 ${Math.round(27 * u)}px ${FONT}`; const note = c.note ? wrap(ctx, c.note, cw - 2 * pad).slice(0, 3) : [];
+      ctx.font = `700 ${Math.round(60 * u)}px ${FONT}`; const tl = wrap(ctx, c.title, cw - 2 * pad).slice(0, 2);
+      const h = pad + 30 * u + tl.length * 66 * u + 10 * u + bodyLines.length * 40 * u + (note.length ? 16 * u + note.length * 38 * u : 0) + 22 * u + 30 * u + pad * 0.8;
+      const x = port ? 56 * u : W - cw - 64 * u, y = (port ? H - h - 150 * u : H - h - 64 * u) + (1 - easeOut(a)) * 40 * u;
+      rr(ctx, x, y, cw, h, 28 * u); ctx.fillStyle = 'rgba(9,11,15,0.74)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      let yy = y + pad + 18 * u;
+      ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.font = `700 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(c.kick, x + pad, yy); yy += 16 * u;
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(60 * u)}px ${FONT}`; tl.forEach(l => { yy += 62 * u; ctx.fillText(l, x + pad, yy); }); yy += 14 * u;
+      ctx.fillStyle = 'rgba(255,255,255,0.86)'; ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; bodyLines.forEach(l => { yy += 40 * u; ctx.fillText(l, x + pad, yy); });
+      if (note.length) { yy += 16 * u; ctx.fillStyle = 'rgba(255,236,205,0.95)'; ctx.font = `italic 500 ${Math.round(27 * u)}px ${FONT}`; note.forEach(l => { yy += 38 * u; ctx.fillText(l, x + pad, yy); }); }
+      yy += 22 * u + 30 * u; ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `600 ${Math.round(22 * u)}px ${FONT}`; ctx.fillText(c.meta, x + pad, yy);
+      ctx.restore();
+    }
+    /* closing */
+    if (st.outro > 0) {
+      ctx.save(); ctx.globalAlpha = st.outro; shadow(true); ctx.textAlign = 'center';
+      const cy = port ? H * 0.70 : H * 0.72, n = TL.segs.length, span = TL.items.length ? TL.items[TL.items.length - 1].ph.t - TL.items[0].ph.t : 0;
+      let light = 0; TL.items.forEach(x => { if (x.ph.nm.frames && x.ph.nm.exp) light += x.ph.nm.frames * x.ph.nm.exp; });
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(58 * u)}px ${FONT}`; ctx.fillText(short(P.spot.name), W / 2, cy);
+      ctx.font = `500 ${Math.round(29 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(fmtDay(P.date), W / 2, cy + 46 * u);
+      const bits = [`${n} target${n > 1 ? 's' : ''}`]; if (light) bits.push(`${hm(light)} of light collected`); else if (span > 0) bits.push(`${hm(span / 1000)} under the sky`);
+      ctx.font = `600 ${Math.round(24 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(242,169,59,1)'; ctx.fillText(bits.join('  ·  ').toUpperCase(), W / 2, cy + 94 * u);
+      ctx.font = `500 ${Math.round(20 * u)}px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillText('Made with Sky Planner', W / 2, H - (port ? 120 : 50) * u);
+      ctx.restore();
+    }
+    if (st.black > 0) { ctx.fillStyle = `rgba(0,0,0,${st.black})`; ctx.fillRect(0, 0, W, H); }
+  }
+  function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+
+  /* ---------- page ---------- */
+  const out = $('out');
+  function sizes(kind) {
+    const v = P.fmt === 'v';
+    if (kind === 'full') return v ? [1080, 1920] : [1920, 1080];
+    if (kind === 'rec') return v ? [720, 1280] : [1280, 720];
+    return v ? [540, 960] : [960, 540];
+  }
+  function fitScreen() {
+    const [w, h] = sizes('prev'); out.width = w; out.height = h;
+    const sc = $('screen'); sc.style.aspectRatio = w + ' / ' + h; sc.style.maxWidth = P.fmt === 'v' ? '420px' : '100%';
+    if (!('aspectRatio' in sc.style)) sc.style.height = (sc.clientWidth * h / w) + 'px';
+  }
+  let playing = null;
+  function poster() {
+    if (!R || !P.spot) return; buildTimeline(); fitScreen();
+    const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
+    renderFrame(t, out); $('ov').hidden = true;
+    $('play').disabled = false; $('make').disabled = !TL.segs.length;
+    $('how').textContent = TL.segs.length ? `${Math.round(TL.dur)} seconds long.` : 'Add a picture with a target to make a video.';
+  }
+  function play() {
+    if (playing) { cancelAnimationFrame(playing.raf); playing = null; $('play').textContent = 'Play'; poster(); return; }
+    buildTimeline(); fitScreen(); const t0 = performance.now(); $('play').textContent = 'Stop';
+    const step = () => { const t = (performance.now() - t0) / 1000; if (t > TL.dur) { playing = null; $('play').textContent = 'Play'; poster(); return; } renderFrame(t, out); playing.raf = requestAnimationFrame(step); };
+    playing = { raf: requestAnimationFrame(step) };
+  }
+
+  /* ---------- making the file ---------- */
+  let stopFlag = false, lastBlob = null, lastName = '';
+  async function pickCodec(W, H) {
+    if (!('VideoEncoder' in window) || !('VideoFrame' in window) || !window.Mp4Muxer) return null;
+    for (const codec of ['avc1.640033', 'avc1.640028', 'avc1.4d0033', 'avc1.4d0028', 'avc1.42e033', 'avc1.42e028']) {
+      try { const r = await VideoEncoder.isConfigSupported({ codec, width: W, height: H, bitrate: 12e6, framerate: 30, avc: { format: 'avc' } }); if (r && r.supported) return codec; } catch (e) {}
+    }
+    return null;
+  }
+  async function makeWC(codec, W, H) {
+    const fps = 30, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+    let err = null;
+    const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => { err = e; } });
+    enc.configure({ codec, width: W, height: H, bitrate: 12e6, framerate: fps, avc: { format: 'avc' } });
+    const N = Math.ceil(TL.dur * fps);
+    for (let i = 0; i < N; i++) {
+      if (stopFlag || err) break;
+      renderFrame(i / fps, cv);
+      const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
+      while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 2));
+      if (i % 3 === 0) { progress(i / N, `Making frame ${i + 1} of ${N}`); await new Promise(r => setTimeout(r, 0)); if (i % 30 === 0) { const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height); } }
+    }
+    if (err) throw err;
+    if (stopFlag) { try { enc.close(); } catch (e) {} return null; }
+    await enc.flush(); muxer.finalize(); enc.close();
+    return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  }
+  async function makeRec(W, H) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    if (!cv.captureStream || !window.MediaRecorder) return null;
+    const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], mime = types.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+    renderFrame(0, cv);
+    const stream = cv.captureStream(30), rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : { videoBitsPerSecond: 8e6 }), chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(ok => { rec.onstop = ok; });
+    rec.start(500);
+    const t0 = performance.now();
+    await new Promise(ok => {
+      const step = () => {
+        const t = (performance.now() - t0) / 1000;
+        if (stopFlag || t > TL.dur) { ok(); return; }
+        renderFrame(t, cv); const c = out.getContext('2d'); c.drawImage(cv, 0, 0, out.width, out.height);
+        progress(t / TL.dur, 'Recording as it plays. Keep this screen open.'); requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
+    if (stopFlag) return null;
+    return new Blob(chunks, { type: (rec.mimeType || mime || 'video/mp4').split(';')[0] });
+  }
+  function progress(k, msg) { $('bar').style.width = Math.round(clamp(k, 0, 1) * 100) + '%'; if (msg) $('busyMsg').textContent = msg; }
+  async function make() {
+    if (playing) play();
+    buildTimeline(); if (!TL.segs.length) return;
+    stopFlag = false; $('busy').hidden = false; $('done').hidden = true; $('make').disabled = true; $('play').disabled = true; progress(0, 'Getting ready');
+    let blob = null, how = '';
+    try {
+      let [W, H] = sizes('full'); const codec = await pickCodec(W, H);
+      if (codec) { blob = await makeWC(codec, W, H); how = 'full'; }
+      else { [W, H] = sizes('rec'); blob = await makeRec(W, H); how = 'rec'; }
+      if (!blob && !stopFlag) throw new Error('This browser can\'t make video files.');
+    } catch (e) {
+      $('busyMsg').textContent = ''; $('how').textContent = `The video couldn't be made here (${e && e.message ? e.message : e}). You can press Play and use the screen recorder instead.`;
+    }
+    $('busy').hidden = true; $('make').disabled = false; $('play').disabled = false;
+    if (blob) {
+      lastBlob = blob; const ext = /webm/.test(blob.type) ? 'webm' : 'mp4'; lastName = `night-reel-${P.date}.${ext}`;
+      const v = $('vid'); if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(blob); $('done').hidden = false;
+      $('doneMsg').textContent = `${(blob.size / 1048576).toFixed(1)} MB, ${how === 'full' ? (P.fmt === 'v' ? '1080 by 1920' : '1920 by 1080') : (P.fmt === 'v' ? '720 by 1280, recorded live' : '1280 by 720, recorded live')}. Save it, then add music in Instagram or CapCut if you like.`;
+    }
+    poster();
+  }
+  async function saveVid() {
+    if (!lastBlob) return;
+    const file = new File([lastBlob], lastName, { type: lastBlob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(lastBlob); a.download = lastName; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+
+  /* ---------- picture list ---------- */
+  function guess(ph) {
+    if (!ph.tid) { const tg = findTarget(ph.nm.target) || findTarget(ph.nm.guess) || findTarget(parseName(ph.fname).guess); if (tg) { ph.tid = norm(tg.id); ph.tsrc = 'name'; } }
+    if (!isFinite(ph.t)) { const r = photoTime(ph); ph.t = r.t; ph.how = r.how; }
+  }
+  function fromPlan(ph) {
+    if (ph.tid) return; const bl = planBlocks(); if (!bl.length) return;
+    let best = null, bd = Infinity; bl.forEach(b => { const dd = ph.t < b.a ? b.a - ph.t : ph.t > b.b ? ph.t - b.b : 0; if (dd < bd) { bd = dd; best = b; } });
+    if (best && bd < 3 * 3600000) { ph.tid = norm(best.id); ph.tsrc = 'plan'; }
+  }
+  async function addFiles(list) {
+    const files = Array.from(list || []).filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name));
+    if (!files.length) return;
+    $('ov').hidden = false; $('ov').textContent = 'Reading your pictures';
+    for (const f of files) { if (P.photos.length >= MAXPH) break; const ph = await loadPhoto(f); if (ph) { guess(ph); P.photos.push(ph); } }
+    if (!P.dateTouched && P.photos.length) { const nights = P.photos.map(p => nightOf(P.spot.tz, p.t)); const n0 = nights[0]; if (nights.every(n => n === n0) && n0 !== P.date) { P.date = n0; $('date').value = n0; $('planNote').hidden = false; $('planNote').textContent = `Set to the night of ${fmtDay(n0)} from your pictures.`; } }
+    P.photos.forEach(fromPlan);
+    changed();
+  }
+  function sortPhotos() { P.photos.sort((a, b) => a.t - b.t); }
+  function changed() {
+    sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); buildPlanes(); poster(); }
+  }
+  function targetPicker(ph, wrapEl) {
+    const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Target, like M42 or Orion'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Target');
+    const tg = BYKEY[ph.tid]; inp.value = tg ? (nameOf(tg) !== tg.id ? `${tg.id} ${nameOf(tg)}` : tg.id) : '';
+    const ul = document.createElement('ul'); ul.hidden = true; wrapEl.append(inp, ul);
+    const show = () => {
+      const q = norm(inp.value); ul.innerHTML = ''; if (!q) { ul.hidden = true; return; }
+      const hits = CAT.filter(t => norm(t.id).indexOf(q) === 0 || norm(t.name).indexOf(q) >= 0 || norm(t.id + t.name).indexOf(q) >= 0).slice(0, 8);
+      hits.forEach(t => { const li = document.createElement('li'); li.textContent = nameOf(t); if (nameOf(t) !== t.id) { const s = document.createElement('small'); s.textContent = t.id; li.appendChild(s); } li.onmousedown = li.ontouchstart = e => { e.preventDefault(); ph.tid = norm(t.id); ph.tsrc = 'you'; ul.hidden = true; changed(); }; ul.appendChild(li); });
+      ul.hidden = !hits.length;
+    };
+    inp.oninput = show; inp.onfocus = show; inp.onblur = () => setTimeout(() => { ul.hidden = true; }, 150);
+  }
+  function renderList() {
+    const box = $('list'); box.innerHTML = '';
+    P.photos.forEach(ph => {
+      const row = document.createElement('div'); row.className = 'ph';
+      const th = document.createElement('canvas'); th.width = 192; th.height = 192; const c = th.getContext('2d'), s = Math.max(192 / ph.w, 192 / ph.h); c.drawImage(ph.cv, (192 - ph.w * s) / 2, (192 - ph.h * s) / 2, ph.w * s, ph.h * s);
+      const f = document.createElement('div'); f.className = 'f';
+      const two = document.createElement('div'); two.className = 'two';
+      const pk = document.createElement('div'); pk.className = 'pick'; targetPicker(ph, pk);
+      const tm = document.createElement('input'); tm.type = 'time'; tm.value = hhmm(ph.t, P.spot.tz); tm.setAttribute('aria-label', 'Time');
+      tm.onchange = () => { const m = /^(\d\d):(\d\d)/.exec(tm.value); if (!m) return; const [y, mo, d] = P.date.split('-').map(Number); let t = localToUtc(y, mo, d, +m[1], +m[2], P.spot.tz); if (+m[1] < 12) t += 86400000; ph.t = t; ph.how = 'you'; changed(); };
+      two.append(pk, tm);
+      const note = document.createElement('input'); note.type = 'text'; note.placeholder = 'Your own line (optional)'; note.value = ph.note; note.maxLength = 140; note.setAttribute('aria-label', 'Your own line');
+      note.onchange = () => { ph.note = note.value.trim(); poster(); };
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const info = document.createElement('p'); info.className = 'fine';
+      const bits = []; if (ph.nm.frames) bits.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`); bits.push(ph.how === 'name' ? 'time from file name' : ph.how === 'photo' ? 'time from the picture' : ph.how === 'you' ? 'time set by you' : 'time from the file date, check it');
+      if (ph.tsrc === 'plan') bits.push('target from your plan');
+      info.textContent = bits.join(' · ');
+      const del = document.createElement('button'); del.textContent = 'Remove'; del.onclick = () => { P.photos = P.photos.filter(x => x !== ph); changed(); };
+      acts.append(info, del);
+      f.append(two, note, acts);
+      const tgt = BYKEY[ph.tid];
+      if (!tgt) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = 'Pick the target so it can find it in the sky.'; f.appendChild(w); }
+      else {
+        const a = altAzOf(dirOf(frameAt(ph.t), tgt));
+        if (a.alt < 0) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = `${tgt.id} was below the horizon at ${fmtTime(ph.t, P.spot.tz)}. Check the time.`; f.appendChild(w); }
+        else if (nightOf(P.spot.tz, ph.t) !== P.date) { const w = document.createElement('p'); w.className = 'warn'; w.textContent = 'This picture is from another night.'; f.appendChild(w); }
+      }
+      row.append(th, f); box.appendChild(row);
+    });
+  }
+  function fillSpots() {
+    const sel = $('spot'); sel.innerHTML = '';
+    const mine = SPOTS.filter(s => s.mine), ex = SPOTS.filter(s => !s.mine);
+    [['Your spots', mine], ['Examples', ex]].forEach(([lab, arr]) => { if (!arr.length) return; const g = document.createElement('optgroup'); g.label = lab; arr.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; g.appendChild(o); }); sel.appendChild(g); });
+    sel.value = P.spot.id;
+  }
+  function setSpot(id) {
+    const s = SPOTS.find(x => x.id === id) || SPOTS[0]; const tzCh = !P.spot || P.spot.tz !== s.tz; P.spot = s;
+    if (!P.date || tzCh) { P.date = nightOf(s.tz, Date.now()); $('date').value = P.date; }
+    if (R) buildSkyline(s);
+    planNote(); P.photos.forEach(ph => { const r = photoTime(ph); if (ph.how !== 'you') { ph.t = r.t; ph.how = r.how; } fromPlan(ph); }); changed();
+  }
+  function planNote() { const b = planBlocks(), el = $('planNote'); if (b.length) { el.hidden = false; el.textContent = `Your saved plan for this night has ${b.length} target${b.length > 1 ? 's' : ''}. Pictures without a target in the name get matched to it by time.`; } }
+  function bindUi() {
+    $('files').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+    const drop = $('drop');
+    drop.addEventListener('dragover', e => { e.preventDefault(); });
+    drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+    $('spot').onchange = e => setSpot(e.target.value);
+    $('date').onchange = e => { if (!e.target.value) return; P.date = e.target.value; P.dateTouched = true; $('planNote').hidden = true; planNote(); P.photos.forEach(fromPlan); changed(); };
+    $('title').oninput = e => { P.title = e.target.value.trim(); clearTimeout(bindUi.tt); bindUi.tt = setTimeout(poster, 250); };
+    const seg = (a, b, key, va, vb) => { const set = v => { P[key] = v; store.set(key, v); $(a).setAttribute('aria-pressed', v === va); $(b).setAttribute('aria-pressed', v === vb); poster(); }; $(a).onclick = () => set(va); $(b).onclick = () => set(vb); $(a).setAttribute('aria-pressed', P[key] === va); $(b).setAttribute('aria-pressed', P[key] === vb); };
+    seg('fmtV', 'fmtH', 'fmt', 'v', 'h'); seg('paceN', 'paceS', 'pace', 1, 1.3);
+    const sw = $('coats'); COATS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Jacket colour'); b.setAttribute('aria-pressed', c === P.coat); b.onclick = () => { P.coat = c; store.set('coat', c); sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); changed(); }; sw.appendChild(b); });
+    $('play').onclick = play; $('make').onclick = make; $('stop').onclick = () => { stopFlag = true; }; $('save').onclick = saveVid;
+  }
+  async function boot() {
+    bindUi();
+    try {
+      const [cat, stars, ex] = await Promise.all([getJ('../catalog.json'), getJ('../stars.json'), getJ('../spots/index.json').catch(() => [])]);
+      CAT = cat.targets; CAT.forEach(t => { BYKEY[norm(t.id)] = t; if (t.name) BYKEY[norm(t.name)] = BYKEY[norm(t.name)] || t; });
+      STARS = stars;
+      const mine = await idbSpots();
+      SPOTS = mine.filter(s => s && s.mask && isFinite(s.lat)).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => Object.assign({ mine: true }, s)).concat(ex);
+      for (const u of ['../about.json', '../descriptions.json', '../targets.json']) { try { absorbAbout(await getJ(u)); } catch (e) {} }
+    } catch (e) { $('ov').textContent = 'The sky data didn\'t load. Check the signal and reload.'; return; }
+    if (!SPOTS.length) { $('ov').textContent = 'No spots found.'; return; }
+    const want = store.main('spot', null); P.spot = SPOTS.find(s => s.id === want) || SPOTS[0];
+    P.date = nightOf(P.spot.tz, Date.now()); $('date').value = P.date;
+    fillSpots();
+    try { buildScene(); } catch (e) { $('ov').textContent = 'This device couldn\'t start the 3D view.'; return; }
+    buildSkyline(P.spot); planNote(); changed();
+    if (window.NREEL_TEST) window.NREEL_TEST({ P, R, TL: () => TL, renderFrame, addFiles, make, pickCodec, stateAt, buildTimeline, BYKEY, changed });
+  }
+  boot();
+})();
