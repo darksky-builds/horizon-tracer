@@ -8,7 +8,7 @@ Sources
   Cluster membership: Hunt and Reffert 2023, VizieR J/A+A/673/A114
 Run:  python3 mysky/tools/fields.py [ID ...]
 """
-import csv, io, json, os, subprocess, sys, time, urllib.parse, urllib.request
+import csv, io, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -53,7 +53,8 @@ def run_async(base, q, wait=900):
                 return parse(r.read().decode('utf-8', 'replace'))
         if ph in ('ERROR', 'ABORTED'):
             with urllib.request.urlopen(urllib.request.Request(job + '/error', headers=UA), timeout=60) as r:
-                raise RuntimeError('job ' + ph + ': ' + r.read().decode('utf-8', 'replace')[:300])
+                why = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', r.read().decode('utf-8', 'replace'))).strip()
+                raise RuntimeError('job ' + ph + ': ...' + why[-300:])
         time.sleep(4)
     raise RuntimeError('job still running after %ds' % wait)
 
@@ -77,7 +78,7 @@ def tap(bases, q, tries=2, timeout=90, mode='sync'):
                 return run_async(base, q) if mode == 'async' else sync(base, q, timeout)
             except Exception as e:
                 last = e
-                print('  retry', i + 1, host, str(e)[:400], flush=True)
+                print('  retry', i + 1, host, str(e)[-400:], flush=True)
                 if gone(e) and 'esac' not in host:
                     DEAD.add(host)
                     print('  skipping', host, 'from now on', flush=True)
@@ -131,16 +132,22 @@ def num(v, nd=None):
 
 def field(t):
     ra, dec = t['ra'], t['dec']
-    q = f"""SELECT TOP {TOP} g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.bp_rp,
+    rows, glim = None, GLIM
+    # a crowded field can be too heavy for the archive; ask again for brighter stars only
+    for glim in (GLIM, 12.5, 11.0):
+        q = f"""SELECT TOP {TOP} g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.bp_rp,
       d.r_med_geo, d.r_lo_geo, d.r_hi_geo
       FROM gaiadr3.gaia_source AS g LEFT OUTER JOIN external.gaiaedr3_distance AS d ON g.source_id = d.source_id
       WHERE 1 = CONTAINS(POINT('ICRS', g.ra, g.dec), CIRCLE('ICRS', {ra}, {dec}, {RADIUS}))
-      AND g.phot_g_mean_mag < {GLIM} ORDER BY g.phot_g_mean_mag"""
-    try:
-        rows = tap(ESA, q, tries=3, mode='async')
-        where = 'ESA Gaia archive'
-    except Exception as e:
-        print('  ESA archive did not answer, using VizieR', flush=True)
+      AND g.phot_g_mean_mag < {glim} ORDER BY g.phot_g_mean_mag"""
+        try:
+            rows = tap(ESA, q, tries=2, mode='async')
+            where = 'ESA Gaia archive'
+            break
+        except Exception as e:
+            print('  ESA archive did not answer to G', glim, flush=True)
+    if rows is None:
+        glim = GLIM
         rows = tap(VIZ, f'''SELECT TOP {TOP} g.Source AS source_id, g.RA_ICRS AS ra, g.DE_ICRS AS dec, g.Gmag AS phot_g_mean_mag, g."BP-RP" AS bp_rp,
           d.rgeo AS r_med_geo, d.b_rgeo AS r_lo_geo, d.B_rgeo AS r_hi_geo
           FROM "I/355/gaiadr3" AS g LEFT OUTER JOIN "I/352/gedr3dis" AS d ON g.Source = d.Source
@@ -189,7 +196,7 @@ def field(t):
         add_members(stars, ra, dec, src)
 
     keys = ['id', 'ra', 'dec', 'g', 'c', 'd', 'lo', 'hi', 'n', 'sp', 'k', 'm', 'mp']
-    return {'id': t['id'], 'ra': ra, 'dec': dec, 'radius': RADIUS, 'glim': GLIM, 'gfaint': max([s['g'] for s in stars if s.get('g') is not None], default=None), 'built': time.strftime('%Y-%m-%d'),
+    return {'id': t['id'], 'ra': ra, 'dec': dec, 'radius': RADIUS, 'glim': glim, 'gfaint': max([s['g'] for s in stars if s.get('g') is not None], default=None), 'built': time.strftime('%Y-%m-%d'),
             'src': src, 'cols': keys, 's': [[s.get(k) for k in keys] for s in stars]}
 
 
