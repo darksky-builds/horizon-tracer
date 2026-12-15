@@ -827,7 +827,7 @@
     const ids = Object.keys(MINE).map(id => BY[norm(id)]).sort((a, b) => (a.dist ? a.dist.mid : 1e12) - (b.dist ? b.dist.mid : 1e12));
     let h = '<p>This device couldn\'t start the 3D view, so your sky shows as a list, nearest first.</p>';
     if (ids.length) h += '<div class="flat">' + ids.map(t => `<button type="button" data-flat="${esc(t.id)}"><img class="thumb" src="${urlOf(MINE[t.id][0], 'thumb')}" alt=""><b>${esc(label(t))}</b><span>${t.dist ? lyShort(t.dist.mid) : ''}</span></button>`).join('') + '</div>';
-    el.innerHTML = h; el.classList.toggle('has', !!ids.length);
+    el.innerHTML = ids.length ? h : ''; el.classList.toggle('has', !!ids.length);
   }
 
   /* ---------- small UI bits ---------- */
