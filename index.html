@@ -552,6 +552,25 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
 :root.red .g3ring path.next{stroke:#ff3b2a}
 :root.red .g3ring path.me{fill:#ff5a4a}
 :root.red .g3msg.bad{color:#ffb0a0}
+:root.orbit .look{top:auto;bottom:10px;white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 24px)}
+/* Point to find, closer look */
+.pfarc{position:absolute;inset:-9px;width:calc(100% + 18px);height:calc(100% + 18px);transform:rotate(-90deg);pointer-events:none}
+.pfarc circle{fill:none;stroke-width:2.4}
+.pfarc .bg{stroke:transparent}
+.pfarc .fg{stroke:var(--acc);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;opacity:.9}
+.pfring.hit .pfarc .fg{stroke:var(--go)}
+.pflvl{position:absolute;left:18%;right:18%;top:50%;height:2px;margin-top:-1px;background:var(--dim);opacity:.45;border-radius:1px}
+.pflvl.ok{background:var(--go);opacity:.7}
+.pfline{position:absolute;left:50%;top:50%;height:2px;margin-top:-1px;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0,var(--acc) 30%,var(--acc));opacity:.35;border-radius:1px;pointer-events:none}
+.pfline[hidden]{display:none}
+.pfoff{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font:700 15px var(--mono);color:var(--dim);white-space:nowrap}
+.pfring.hit .pfoff{color:var(--go)}
+.pfdot{transition:background .25s,box-shadow .25s}
+.pfpic{display:flex;align-items:center;gap:12px;margin:0;padding:8px 10px;background:var(--panel2);border-radius:10px}
+.pfpic[hidden]{display:none}
+.pfpic img{width:64px;height:64px;border-radius:6px;object-fit:cover;flex:none}
+.pfpic figcaption{font-size:14px;color:var(--dim)}
+:root.red .pfpic img{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.7)}
 
 .dpic{float:right;width:120px;height:120px;padding:0;margin:4px 0 8px 12px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#000;min-height:0}
 .dpic img{width:100%;height:100%;object-fit:cover;display:block}
@@ -921,10 +940,11 @@ button.choice{font:inherit;color:inherit;text-align:left;width:100%;align-items:
   <div class="pfhead"><h2 id="pfH">Point to find</h2><button id="pfClose" type="button">Close</button></div>
   <select id="pfSel" aria-label="Target to find"></select>
   <div class="pfstage">
-    <div id="pfRing" class="pfring"><i class="pfx"></i><i class="pfy"></i><span class="pfaim" aria-hidden="true"></span><b id="pfDot" class="pfdot" hidden><i></i></b></div>
+    <div id="pfRing" class="pfring"><svg class="pfarc" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" class="bg"/><circle r="48" id="pfArc" class="fg" pathLength="100"/></svg><i class="pfx"></i><i class="pfy"></i><i id="pfLvl" class="pflvl" aria-hidden="true"></i><i id="pfLine" class="pfline" aria-hidden="true"></i><span class="pfaim" aria-hidden="true"></span><b id="pfOff" class="pfoff" aria-hidden="true"></b><b id="pfDot" class="pfdot" hidden><i></i></b></div>
   </div>
   <div class="pfcue" aria-hidden="true"><span id="pfLR"></span><span id="pfUD"></span></div>
   <p id="pfMsg" class="pfmsg" role="status" aria-live="polite"></p>
+  <figure id="pfPic" class="pfpic" hidden><img alt="" width="64" height="64"><figcaption></figcaption></figure>
   <button id="pfStart" type="button" class="pri big" hidden>Start</button>
   <dl class="pfnums"><div><dt>Target</dt><dd id="pfTgt">…</dd></div><div><dt>Phone points</dt><dd id="pfMe">…</dd></div></dl>
   <p class="fine">Hold the phone upright like you're taking a photo of the target. The dot is the target, the small ring is where your phone points. Move the phone until the dot sits in the ring. Bearings are true north, corrected for this spot. Within a few degrees is plenty to find it in the Seestar app.</p>
@@ -3660,7 +3680,7 @@ function offTick() { /* after the page redraws: the ready count, with the pictur
    and the local declination turns magnetic into true north. */
 const PF = (() => {
   const R = D2R, w180 = a => wrap360(a + 180) - 180;
-  const P = { on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
+  const P = { roll: 0, lt: 0, pic: null, on: false, started: false, mag: null, alt: null, gam: 0, acc: null, ios: false, k: null, hist: [], id: null, raf: 0, lock: null, hit: false };
   function camHeading(a, b, g) {
     const cA = Math.cos(a * R), sA = Math.sin(a * R), sB = Math.sin(b * R), cG = Math.cos(g * R), sG = Math.sin(g * R);
     return wrap360(Math.atan2(-cA * sG - sA * sB * cG, -sA * sG + cA * sB * cG) / R);
@@ -3679,6 +3699,7 @@ const PF = (() => {
     const t = performance.now(); P.hist.push({ t, mag, alt }); while (P.hist.length && t - P.hist[0].t > 350) P.hist.shift();
     let sx = 0, sy = 0, sa = 0; P.hist.forEach(v => { sx += Math.sin(v.mag * R); sy += Math.cos(v.mag * R); sa += v.alt; });
     P.mag = wrap360(Math.atan2(sx, sy) / R); P.alt = sa / P.hist.length; P.gam = e.gamma;
+    P.roll = Math.atan2(-Math.cos(e.beta * R) * Math.sin(e.gamma * R), Math.sin(e.beta * R)) / R;
   }
   const decl = () => S.spot && WMM.valid() ? WMM.decl(S.spot.lat, S.spot.lon) : 0;
   function where(tg, ms) {
@@ -3720,7 +3741,7 @@ const PF = (() => {
     setTimeout(() => { if (P.on && P.mag == null) say('No compass found. Point to find needs a phone or tablet with a compass.', true); }, 2500);
   }
   async function go() {
-    P.on = true; P.k = null; P.hist = []; P.hit = false; P.vx = P.vy = null;
+    P.on = true; P.k = null; P.hist = []; P.hit = false; P.vx = P.vy = P.vo = null; P.lt = 0;
     try { if (navigator.wakeLock) P.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
     if (!P.raf) P.raf = requestAnimationFrame(tick);
   }
@@ -3744,15 +3765,27 @@ const PF = (() => {
       const ring = $('#pfRing'), dot = $('#pfDot'), Rr = Math.max(60, ring.clientWidth / 2 - 16);
       const x = dAz * cosA, y = dAl, k = Math.min(1, off / 20) * Rr / Math.max(off, 1e-6);
       const tx = x * k, ty = -y * k;
+      const now = performance.now(), dt = P.lt ? Math.min(200, now - P.lt) : 16, ease = 1 - Math.exp(-dt / 90); P.lt = now; /* same calm glide at any frame rate */
       if (P.vx == null) { P.vx = tx; P.vy = ty; }
-      P.vx += (tx - P.vx) * 0.22; P.vy += (ty - P.vy) * 0.22; /* calm, no jitter */
+      P.vx += (tx - P.vx) * ease; P.vy += (ty - P.vy) * ease;
+      P.vo = P.vo == null ? off : P.vo + (off - P.vo) * ease;
+      const near = 1 - Math.min(P.vo, 20) / 20, dist = Math.hypot(P.vx, P.vy);
       dot.hidden = false; dot.classList.toggle('edge', off >= 20);
-      dot.style.transform = 'translate(' + P.vx.toFixed(1) + 'px,' + P.vy.toFixed(1) + 'px)';
+      dot.style.transform = 'translate(' + P.vx.toFixed(1) + 'px,' + P.vy.toFixed(1) + 'px) scale(' + (0.85 + 0.45 * near).toFixed(2) + ')';
+      /* a faint line from where you point to the target, a ring that fills as you close in, and a level line */
+      const ln = $('#pfLine'); ln.style.width = Math.max(0, dist - 20).toFixed(0) + 'px'; ln.style.transform = 'rotate(' + (Math.atan2(P.vy, P.vx) / R).toFixed(1) + 'deg) translateX(20px)'; ln.hidden = dist < 26;
+      $('#pfArc').style.strokeDashoffset = (100 * Math.min(1, P.vo / 90)).toFixed(1);
+      const lv = $('#pfLvl'); lv.style.transform = 'rotate(' + (-P.roll).toFixed(1) + 'deg)'; lv.classList.toggle('ok', Math.abs(P.roll) < 3);
+      $('#pfOff').textContent = hit ? 'On it' : Math.round(off) + '°';
       dot.firstChild.style.transform = 'rotate(' + (Math.atan2(x, y) / R).toFixed(1) + 'deg)';
       ring.classList.toggle('hit', hit);
       const cue = (el, n, word, a, b) => { const v = Math.round(Math.abs(n)); el.textContent = v < 2 ? word + ' ✓' : (n > 0 ? b : a) + ' ' + word + ' ' + v + '°'; el.className = v < 2 ? 'ok' : ''; };
       cue($('#pfLR'), dAz, 'Turn', '←', '→'); cue($('#pfUD'), dAl, 'Tilt', '↓', '↑');
       if (hit && !P.hit && navigator.vibrate) navigator.vibrate(60);
+      const pic = $('#pfPic');
+      if (hit && P.pic !== r.tg.id) { P.pic = r.tg.id; const im = pic.querySelector('img'); im.onerror = () => { pic.hidden = true; }; im.onload = () => { pic.hidden = !P.hit; }; im.src = picUrl(r.tg, 200); pic.querySelector('figcaption').textContent = tName(r.tg) + ' is right there. This is how it looks in a long exposure.'; }
+      else if (hit && P.pic === r.tg.id && pic.querySelector('img').complete && pic.querySelector('img').naturalWidth) pic.hidden = false;
+      if (!hit) pic.hidden = true;
       P.hit = hit;
       let m;
       if (t.alt < 0) m = tName(r.tg) + ' is below the horizon right now.';
@@ -3774,7 +3807,7 @@ const PF = (() => {
   function bind() {
     $('#pfStart').onclick = start;
     $('#pfClose').onclick = close;
-    $('#pfSel').onchange = e => { P.id = e.target.value || null; P.hit = false; };
+    $('#pfSel').onchange = e => { P.id = e.target.value || null; P.hit = false; P.vo = null; P.pic = null; $('#pfPic').hidden = true; };
     $('#pf').addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.addEventListener('click', e => { const b = e.target.closest('[data-point]'); if (b) { e.preventDefault(); open(b.dataset.point || null); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { try { if (P.lock) P.lock.release(); } catch (e) {} P.lock = null; } else if (P.on) { P.k = null; P.hist = []; go(); } });
@@ -3925,7 +3958,7 @@ const MODEL = (() => {
      where a photo exists, smooth walls under the edge. Trees are ragged. Traced skylines are straight between taps,
      so they count as trees unless the photo says otherwise. */
   function classes(spot, photo) {
-    const m = spot.mask, cls = new Array(NB), alt = new Array(NB), sc = spot.scanned || [];
+    const m = spot.mask, cls = new Array(NB), alt = new Array(NB), sc = spot.scanned || null;
     const curv = new Float32Array(MN); for (let b = 0; b < MN; b++) curv[b] = Math.abs(m[(b + MN - 1) % MN] - 2 * m[b] + m[(b + 1) % MN]);
     let tex = null;
     if (photo && spot.line) {
@@ -3943,7 +3976,7 @@ const MODEL = (() => {
     const perB = BIN / MSTEP;
     for (let i = 0; i < NB; i++) {
       let a = 0, c = 0, open = 0, scn = 0;
-      for (let k = 0; k < perB; k++) { const b = i * perB + k; a = Math.max(a, m[b]); c += curv[b]; scn += sc[b] ? 1 : 0; }
+      for (let k = 0; k < perB; k++) { const b = i * perB + k; a = Math.max(a, m[b]); c += curv[b]; scn += !sc || sc[b] ? 1 : 0; }
       alt[i] = a; c /= perB;
       if (a < 1.5) { cls[i] = 'open'; continue; }
       const smooth = spot.how === 'trace' ? false : c < 0.09, plain = tex ? tex[i] >= 0 && tex[i] < 9 : true;
@@ -3961,7 +3994,7 @@ const MODEL = (() => {
   function paint(spot) {
     const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d');
     const out = g.createImageData(SW, SH), d = out.data, { cls } = clsOf(spot), line = spot.line;
-    const col = { tree: [[46, 74, 54], [26, 40, 30]], bld: [[70, 78, 90], [46, 52, 62]], open: [[30, 36, 34], [18, 22, 20]], guess: [[34, 38, 44], [22, 25, 30]] };
+    const col = { tree: [[60, 96, 68], [30, 48, 36]], bld: [[92, 102, 118], [56, 62, 74]], open: [[30, 36, 34], [18, 22, 20]], guess: [[44, 50, 58], [26, 30, 36]] };
     for (let x = 0; x < SW; x++) {
       const az = x * SPX, i = Math.floor(az / BIN) % NB, k = cls[i], mk = Math.max(0, spot.mask[Math.round(az / MSTEP) % MN]);
       const L = line && line[x] != null ? Math.max(line[x], 0) : mk, top = Math.max(L, 0), [hi, lo] = col[k];
@@ -4044,7 +4077,7 @@ const MODEL = (() => {
   function colors(red, tone) {
     if (!M.scene) return; mats(red);
     const bg = SKY.scene && SKY.scene.background; if (bg) M.scene.background = bg.clone();
-    const [hemi, sun] = M.lights; hemi.intensity = lerp(0.45, 0.95, tone); sun.intensity = lerp(0.2, 0.6, tone);
+    const [hemi, sun] = M.lights; hemi.intensity = lerp(0.7, 1.1, tone); sun.intensity = lerp(0.35, 0.7, tone);
     M.sprites.forEach((s, j) => s.material.color.set(red ? 0xff6e58 : j === 0 ? 0xffab85 : 0xc8d2dc));
   }
   function render(R, W, H) {
