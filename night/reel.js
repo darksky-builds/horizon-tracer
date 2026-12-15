@@ -587,7 +587,7 @@
     const t = TL.segs.length ? TL.segs[0].a + 5.6 * TL.k : 3;
     renderFrame(t, out); $('ov').hidden = true;
     $('play').disabled = !TL.segs.length; $('make').disabled = !TL.segs.length;
-    $('how').textContent = TL.segs.length ? `${P.spot.name} · ${shortDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap a picture below and pick its target.';
+    $('how').textContent = TL.segs.length ? `${P.spot.name} · ${shortDay(P.date)} · ${Math.round(TL.dur)} seconds` : 'Tap Fix below and pick the target.';
   }
   function play() {
     const pb = $('play');
@@ -707,17 +707,46 @@
   function changed() {
     sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); buildPlanes(); poster(); }
   }
-  function targetPicker(ph, wrapEl) {
-    const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Target, like M42 or Orion'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Target');
-    const tg = BYKEY[ph.tid]; inp.value = tg ? (nameOf(tg) !== tg.id ? `${tg.id} ${nameOf(tg)}` : tg.id) : '';
-    const ul = document.createElement('ul'); ul.hidden = true; wrapEl.append(inp, ul);
-    const show = () => {
-      const q = norm(inp.value); ul.innerHTML = ''; if (!q) { ul.hidden = true; return; }
-      const hits = CAT.filter(t => norm(t.id).indexOf(q) === 0 || norm(t.name).indexOf(q) >= 0 || norm(t.id + t.name).indexOf(q) >= 0).slice(0, 8);
-      hits.forEach(t => { const li = document.createElement('li'); li.textContent = nameOf(t); if (nameOf(t) !== t.id) { const s = document.createElement('small'); s.textContent = t.id; li.appendChild(s); } li.onmousedown = li.ontouchstart = e => { e.preventDefault(); ph.tid = norm(t.id); ph.tsrc = 'you'; ul.hidden = true; changed(); }; ul.appendChild(li); });
-      ul.hidden = !hits.length;
-    };
-    inp.oninput = show; inp.onfocus = show; inp.onblur = () => setTimeout(() => { ul.hidden = true; }, 150);
+  /* target picker: a sheet with a tap list, so no keyboard is needed. Search only filters it. */
+  const PIX = (typeof devicePixelRatio === 'number' && devicePixelRatio > 1.4) ? 2 : 1;
+  const HIPS = 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor';
+  function picUrl(tg, px) { /* same picture the app shows, so its offline copy can be reused */
+    const w = Math.round(px * PIX), fov = clamp((tg.maj || 12) / 60 * 1.7, 0.25, 4.5);
+    return HIPS + '&width=' + w + '&height=' + w + '&fov=' + fov.toFixed(3) + '&projection=TAN&coordsys=icrs&ra=' + (+tg.ra).toFixed(4) + '&dec=' + (+tg.dec).toFixed(4) + '&format=jpg';
+  }
+  let SH = null;
+  function openPick(ph) {
+    const f = frameAt(ph.t), alt = tg => altAzOf(dirOf(f, tg)).alt;
+    const plan = planBlocks().map(b => BYKEY[norm(b.id)]).filter(Boolean);
+    const up = CAT.filter(t => !t.same && alt(t) > 5).sort((a, b) => (b.maj || 0) - (a.maj || 0) || (a.mag == null ? 9 : a.mag) - (b.mag == null ? 9 : b.mag));
+    SH = { ph, f, alt, plan, up };
+    const cv = $('shCv'), c = cv.getContext('2d'), k = Math.max(cv.width / ph.w, cv.height / ph.h); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(ph.cv, (cv.width - ph.w * k) / 2, (cv.height - ph.h * k) / 2, ph.w * k, ph.h * k);
+    $('shWhen').textContent = `Taken at ${fmtTime(ph.t, P.spot.tz)}`;
+    $('shQ').value = ''; fillPick();
+    $('sheet').hidden = false; document.body.style.overflow = 'hidden'; $('shList').scrollTop = 0;
+  }
+  function closePick() { $('sheet').hidden = true; document.body.style.overflow = ''; SH = null; }
+  function pickRow(tg) {
+    const a = SH.alt(tg), b = document.createElement('button'); b.type = 'button'; b.className = 'tg';
+    const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = picUrl(tg, 56); im.onerror = () => { im.style.visibility = 'hidden'; };
+    const tx = document.createElement('span'), n = document.createElement('b'), d = document.createElement('span');
+    n.textContent = nameOf(tg); d.textContent = (nameOf(tg) !== tg.id ? tg.id + ' · ' : '') + (a > 0 ? `${Math.round(a)}° up then` : 'below the horizon then');
+    tx.append(n, d); b.append(im, tx);
+    b.onclick = () => { SH.ph.tid = norm(tg.id); SH.ph.tsrc = 'you'; SH.ph.open = false; closePick(); changed(); };
+    return b;
+  }
+  function fillPick() {
+    const box = $('shList'), q = norm($('shQ').value); box.innerHTML = '';
+    const group = (title, list) => { if (!list.length) return; const h = document.createElement('p'); h.className = 'lbl'; h.textContent = title; box.appendChild(h); list.forEach(t => box.appendChild(pickRow(t))); };
+    if (!q) {
+      group('In your plan for this night', SH.plan);
+      group(`Up at ${fmtTime(SH.ph.t, P.spot.tz)}`, SH.up.filter(t => SH.plan.indexOf(t) < 0));
+      return;
+    }
+    const hit = t => norm(t.id).indexOf(q) === 0 || norm(t.name).indexOf(q) >= 0 || norm(t.id + t.name).indexOf(q) >= 0 || norm(t.type).indexOf(q) === 0;
+    const all = CAT.filter(t => !t.same && hit(t)), upHits = all.filter(t => SH.alt(t) > 0), down = all.filter(t => SH.alt(t) <= 0);
+    group('Matches', upHits.concat(down).slice(0, 40));
+    if (!all.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nothing matches. Try a number like M42 or NGC 7000, or a name like Veil.'; box.appendChild(p); }
   }
   function problem(ph) {
     const tgt = BYKEY[ph.tid];
@@ -739,11 +768,12 @@
       if (bad && tgt) { t2.style.color = 'var(--warn)'; t2.textContent = bad; }
       else { const b = [fmtTime(ph.t, P.spot.tz)]; if (ph.nm.frames) b.push(`${ph.nm.frames} frames`); t2.textContent = b.join(' · '); }
       txt.append(t1, t2);
-      const fix = document.createElement('button'); fix.textContent = bad ? 'Fix' : 'Edit'; if (bad) fix.className = 'pri';
-      const ed = document.createElement('div'); ed.className = 'ed'; ed.hidden = !(bad && ph.open !== false);
-      fix.onclick = () => { ed.hidden = !ed.hidden; ph.open = !ed.hidden; };
+      const fix = document.createElement('button'); fix.type = 'button'; fix.textContent = bad ? 'Fix' : 'Edit'; if (bad) fix.className = 'pri';
+      const ed = document.createElement('div'); ed.className = 'ed'; ed.hidden = !(bad && tgt && ph.open !== false);
+      fix.onclick = () => { if (!tgt) { openPick(ph); return; } ed.hidden = !ed.hidden; ph.open = !ed.hidden; };
+      txt.onclick = () => openPick(ph); txt.style.cursor = 'pointer';
       const two = document.createElement('div'); two.className = 'two';
-      const pk = document.createElement('div'); pk.className = 'pick'; targetPicker(ph, pk);
+      const pk = document.createElement('button'); pk.type = 'button'; pk.className = 'tsel'; pk.textContent = tgt ? nameOf(tgt) : 'Pick the target'; pk.onclick = () => openPick(ph);
       const tm = document.createElement('input'); tm.type = 'time'; tm.value = hhmm(ph.t, P.spot.tz); tm.setAttribute('aria-label', 'Time');
       tm.onchange = () => { const m = /^(\d\d):(\d\d)/.exec(tm.value); if (!m) return; const [y, mo, d] = P.date.split('-').map(Number); let t = localToUtc(y, mo, d, +m[1], +m[2], P.spot.tz); if (+m[1] < 12) t += 86400000; ph.t = t; ph.how = 'you'; ph.open = true; changed(); };
       two.append(pk, tm);
@@ -771,6 +801,8 @@
   function bindUi() {
     $('files').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
     $('files2').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+    $('shX').onclick = closePick; $('shQ').oninput = () => { if (SH) fillPick(); };
+    $('sheet').addEventListener('keydown', e => { if (e.key === 'Escape') closePick(); });
     $('restart').onclick = () => { if (playing) play(); P.photos = []; P.dateTouched = false; go(1); changed(); };
     $('edit').onclick = () => { go(2); poster(); };
     const rb = $('redBtn'), setRed = on => { document.documentElement.classList.toggle('red', on); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#060000' : '#08090b'; };
