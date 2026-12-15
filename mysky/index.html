@@ -237,7 +237,26 @@ ul.x li{margin:.25em 0}
 .flat b{font-size:13px}.flat span{font-size:11px;color:var(--dim)}
 .tip{position:absolute;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px;color:var(--dim);white-space:nowrap;pointer-events:none;transition:opacity .6s}
 .in-app .tip{bottom:80px}
+#elabels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.lab.cmp{color:var(--gold1);font-size:13px;font-weight:800;letter-spacing:.08em}
+.earthUi{position:absolute;inset:0;z-index:10;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px max(10px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
+.earthUi[hidden]{display:none}
+.earthUi button{pointer-events:auto;min-height:36px;padding:6px 12px;border-radius:18px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--text);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.earthUi button.on{border-color:var(--acc);color:var(--acc);background:var(--accSoft)}
+.eTop{display:flex;align-items:center;gap:10px}
+.eWhere{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 12px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.eWhere b{display:block;font-size:14px}.eWhere span{display:block;font-size:12px;color:var(--dim)}
+.eI{width:36px;padding:0!important;font-weight:800;font-style:italic}
+.eBot{display:flex;flex-direction:column;gap:8px}
+.eCover{align-self:center;max-width:560px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:13px;color:var(--dim);text-align:center;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.eCover b{color:var(--gold1);font-size:15px}
+.eRow{display:flex;gap:6px;overflow-x:auto;justify-content:center;scrollbar-width:none}.eRow::-webkit-scrollbar{display:none}
+.eRow button{flex:none}
+.fade{position:absolute;inset:0;z-index:9;background:#000;opacity:0;pointer-events:none;transition:opacity .35s ease}
+.fade.on{opacity:1}
+body.earth .hud,body.earth #labels,body.earth .dock,body.earth .scale,body.earth .peek,body.earth .cap{display:none!important}
 </style>
+<link rel="prefetch" href="land.json">
 </head>
 <body>
 <div class="bar"><div class="top"><a class="back" id="back" href="../">&larr; Sky Planner</a><button class="redbtn" id="redBtn" type="button" aria-label="Red light mode" aria-pressed="false"><i></i></button></div></div>
@@ -252,11 +271,12 @@ ul.x li{margin:.25em 0}
     </div>
     <div class="zooms" id="zooms" role="group" aria-label="Fly to a scale">
       <button type="button" data-z="mine">All of mine</button>
+      <button type="button" data-z="earth">Earth</button>
       <button type="button" data-z="near">Near the Sun</button>
       <button type="button" data-z="galaxy">Our galaxy</button>
       <button type="button" data-z="local">Local Group</button>
       <button type="button" data-z="deep">Deep space</button>
-      <button type="button" id="lookBtn" aria-pressed="false">Look around</button>
+      <button type="button" id="fromEarthBtn">From Earth</button>
     </div>
   </div>
 
@@ -289,6 +309,18 @@ ul.x li{margin:.25em 0}
     <div class="shBody" id="shBody"></div>
   </section>
 
+  <div id="elabels"></div>
+  <div class="earthUi" id="earthUi" hidden>
+    <div class="eTop"><button type="button" id="eBack">&lsaquo; Space</button><div class="eWhere"><b id="eSpot">Your spot</b><span id="eTime"></span></div><button type="button" class="eI" id="eInfo" aria-label="About this view">i</button></div>
+    <div class="eBot">
+      <div class="eCover" id="eCover"></div>
+      <div class="eRow">
+        <button type="button" id="eMinus" aria-label="One hour earlier">&minus;1 h</button><button type="button" id="eNow">Now</button><button type="button" id="eDark">Darkest</button><button type="button" id="ePlus" aria-label="One hour later">+1 h</button>
+        <button type="button" id="eGround" aria-pressed="true">Ground</button><button type="button" id="ePhone" aria-pressed="false">Move phone</button>
+      </div>
+    </div>
+  </div>
+  <div class="fade" id="fade"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="busy" id="busy" hidden><span id="busyTxt"></span><div class="prog"><i id="busyBar" style="width:0"></i></div></div>
 </div>
@@ -298,7 +330,9 @@ ul.x li{margin:.25em 0}
 <script src="model3d.js?v=3"></script>
 <script src="sort.js?v=3"></script>
 <script src="depth-view.js?v=3"></script>
-<script src="app.js?v=15"></script>
+<script src="../night/sky.js"></script>
+<script src="earth.js?v=1"></script>
+<script src="app.js?v=16"></script>
 <script>try{typeFix(window)}catch(e){}</script>
 </body>
 </html>

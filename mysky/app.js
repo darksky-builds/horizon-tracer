@@ -69,6 +69,15 @@
     if (v >= 1e6) return +(v / 1e6).toPrecision(v >= 1e8 ? 3 : 2) + ' million ly';
     return Math.round(v).toLocaleString('en-US') + ' ly';
   }
+  /* small spans read in km or light minutes, so the Earth view makes sense */
+  function spanWords(ly) {
+    const km = ly * 9460730472580.8, lmin = ly * 525960;
+    if (km < 2e7) return Math.round(km).toLocaleString('en-US') + ' km';
+    if (lmin < 120) return Math.round(lmin) + ' light minutes';
+    if (lmin < 60 * 48) return Math.round(lmin / 60) + ' light hours';
+    if (ly < 0.5) return Math.round(ly * 365.25) + ' light days';
+    return lyShort(ly).replace(' ly', ' light years');
+  }
   function yearsWords(v) {
     if (v >= 1e9) return +(v / 1e9).toPrecision(2) + ' billion';
     if (v >= 1e6) return +(v / 1e6).toPrecision(v >= 1e8 ? 3 : 2) + ' million';
@@ -367,9 +376,8 @@
   }
 
   /* ---------- the 3D scene ---------- */
-  let R = null;
+  let R = null, EARTH = null;
   const cam = { F: new T.Vector3(), r: 120000, rT: 120000, yaw: 0.9, pitch: 0.75, fly: null, idle: 0, touched: false, roll: 0, vy: 0, vp: 0 };
-  const look = { on: false, got: false, base: null, tgt: new T.Quaternion(), cur: new T.Quaternion() };
   const sel = { id: null, path: store.get('path', null) };
 
   function softDot() {
@@ -398,6 +406,14 @@
     R = { renderer, scene, bg, camera, bgCam, dot: softDot(), ring: ringTex(), objs: {}, big: new Map(), loading: false, px: 1, fov: 55 };
     buildStars(); buildGalaxy(); buildRings(); buildHome(); buildDust();
     resize(); addEventListener('resize', resize);
+    EARTH = window.MySkyEarth && window.NSKY ? window.MySkyEarth : null;
+    if (EARTH) {
+      try {
+        EARTH.init({ T, renderer, scene, eqVec, dot: R.dot, lite: LITE, px: () => R.px, toast, label, fieldOf, urlOf: (p, w) => urlOf(p, w),
+          targets: () => Object.keys(MINE).map(id => ({ t: BY[norm(id)], p: MINE[id][0] })).filter(x => x.t && isFinite(x.t.ra)),
+          onPick: id => openTarget(id), onExit: () => leaveEarth() });
+      } catch (e) { EARTH = null; }
+    }
     return true;
   }
   function resize() {
@@ -593,7 +609,7 @@
       if (!R.objs[o.t.id]) { tx.dispose(); return; }
       o.big = tx; o.bigFor = o.p.id; o.plane.material.uniforms.map.value = tx; R.big.set(o.t.id, performance.now());
       const cap = LITE ? 4 : 10;
-      if (R.big.size > cap) { const old = [...R.big.entries()].sort((a, b) => a[1] - b[1]).slice(0, R.big.size - cap); old.forEach(x => unloadBig(x[0])); }
+      if (R.big.size > cap) { const old = [...R.big.entries()].filter(x => x[0] !== o.t.id && !(R.objs[x[0]] && R.objs[x[0]].hpx > 45)).sort((a, b) => a[1] - b[1]).slice(0, R.big.size - cap); old.forEach(x => unloadBig(x[0])); }
     } finally { R.loading = false; }
   }
 
@@ -652,7 +668,13 @@
     flyTo(t.pos, r, a.yaw, a.pitch, close ? 1500 : 0, () => { if (sel.id === t.id) showCap(t); });
     if (close && cam.fly) cam.fly.peak = r * 4; /* already there: pull back and swoop in so the tap always shows a flight */
   }
-  function zoomTo(z) {
+  function zoomTo(z, done) {
+    if (z === 'earth') {
+      if (!EARTH) return;
+      const v = EARTH.overSpot(), a = angOf(v);
+      if (!EARTH.spot) toast('Earth is about 8 light minutes from the Sun, too close to tell apart from far out.', 5000);
+      return flyTo(EARTH.pos.clone(), EARTH.RE * 3.4, a.yaw, a.pitch, 0, done);
+    }
     const ids = Object.keys(MINE).filter(id => BY[norm(id)].pos);
     if (z === 'mine') {
       if (!ids.length) return zoomTo('galaxy');
@@ -672,6 +694,12 @@
     if (!R) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (document.hidden) return;
+    if (EARTH && EARTH.on) { EARTH.frame(now, dt); return; }
+    /* while a panel is open and nothing moves, keep the last picture on screen instead of drawing it again.
+       This stops the twinkle behind panels and saves battery on older iPads */
+    const still = sheetOpen() && !cam.fly && !drag.on && Math.abs(cam.vy) + Math.abs(cam.vp) < 1e-3 && Math.abs(Math.log(cam.rT / cam.r)) < 1e-4;
+    if (still && R.frozen && !dirty) return;
+    R.frozen = false;
     stepFly(now);
     if (!cam.fly && !drag.on) {
       if (Math.abs(cam.vy) + Math.abs(cam.vp) > 1e-3) { /* a flick keeps turning and slows down, like a globe */
@@ -680,7 +708,7 @@
       }
       const lr = Math.log(cam.r), lt = Math.log(cam.rT);
       if (Math.abs(lt - lr) > 1e-4) { cam.r = Math.exp(lr + (lt - lr) * (1 - Math.exp(-dt * 9))); dirty = true; }
-      if (now - cam.idle > 9000 && !sheetOpen() && !look.on && !sel.id) cam.yaw += dt * 0.03; /* a slow drift keeps the space alive */
+      if (now - cam.idle > 9000 && !sheetOpen() && !sel.id) cam.yaw += dt * 0.03; /* a slow drift keeps the space alive */
     }
     const c = R.camera, dir = camDir(cam.yaw, cam.pitch);
     const fov = 55 + (cam.fly ? cam.fly.kick * Math.sin(Math.PI * clamp((now - cam.fly.t0) / cam.fly.dur, 0, 1)) : 0); /* the view widens as you speed up */
@@ -694,9 +722,7 @@
     if (so && so.hpx > 60) { c.updateMatrixWorld(); const e = c.matrixWorld.elements, N = so.t.north; rollT = -Math.atan2(N.x * e[0] + N.y * e[1] + N.z * e[2], N.x * e[4] + N.y * e[5] + N.z * e[6]); }
     let dr = rollT - cam.roll; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); cam.roll += dr * Math.min(1, dt * 3);
     if (Math.abs(cam.roll) > 1e-4) c.rotateZ(cam.roll);
-    look.cur.slerp(look.on ? look.tgt : QI, 1 - Math.exp(-dt * 10));
-    if (Math.abs(look.cur.w) < 0.99999) { c.quaternion.multiply(look.cur); dirty = true; }
-    c.near = Math.max(cam.r * 0.002, 0.01); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
+    c.near = Math.max(cam.r * 0.002, 1e-14); c.far = cam.r * 1e4 + 1e10; c.updateProjectionMatrix();
     R.bgCam.quaternion.copy(c.quaternion);
     const camD = c.position.length();
     /* how much one of your pictures fills the view. As it grows, the Milky Way sketch, the motion specks and the
@@ -711,7 +737,8 @@
     const pxScale = 2 * Math.tan(c.fov * D2R / 2) / R.h; /* sprite scale for one screen pixel */
     R.home.scale.setScalar((LITE ? 16 : 22) * pxScale);
     R.rings.forEach(g => { const vis = g.rad / Math.max(cam.r, camD * 0.5); g.l.material.opacity = 0.32 * smooth(0.05, 0.25, vis) * (1 - smooth(2.5, 6, vis)); g.l.visible = g.l.material.opacity > 0.01; });
-    let want = null;
+    let want = null, nb = 0;
+    const capB = LITE ? 4 : 10;
     Object.values(R.objs).forEach(o => {
       const d = c.position.distanceTo(o.t.pos), hpx = o.size.h / d * R.px, isSel = sel.id === o.t.id;
       const big = smooth(70, 150, hpx), tA = 1 - smooth(110, 190, hpx);
@@ -720,10 +747,10 @@
       o.glow.scale.setScalar((ts * 2.1 + Math.sin(now / 600 + o.t.mnum) * 4) * pxScale); o.glow.material.opacity = (0.55 * tA + 0.1) * (1 - big);
       o.plane.visible = big > 0.01 && !!o.big; o.plane.material.uniforms.op.value = big;
       if (hpx > 45 && !o.big && (!want || hpx > want.h)) want = { o, h: hpx };
-      if (o.big) R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id));
+      if (o.big) { R.big.set(o.t.id, hpx > 45 ? now : R.big.get(o.t.id)); if (hpx > 45) nb++; }
       o.hpx = hpx; o.tA = tA;
     });
-    if (want && !R.loading) loadBig(want.o);
+    if (want && !R.loading && nb < capB) loadBig(want.o); /* never swap out a picture you can see for another one, which made pictures blink */
     (R.ghosts || []).forEach(g => g.s.scale.setScalar(30 * pxScale));
     /* the thin orange line from the Sun (you) to the picture you picked shows its distance from far out. It fades as you arrive */
     if (sel.id && R.objs[sel.id]) { const so2 = R.objs[sel.id], ta = 0.5 * (1 - smooth(30, 110, so2.hpx)); R.thread.geometry.setFromPoints([new T.Vector3(), so2.t.pos]); R.thread.material.opacity = ta; R.thread.visible = ta > 0.01; } else R.thread.visible = false;
@@ -731,15 +758,19 @@
       const a = smooth(6, 50, o.hpx) * (1 - smooth(260, 900, o.hpx)) * (sel.id === o.t.id ? 0.085 : 0.05);
       o.halo.forEach(sp => { sp.material.opacity = a; sp.visible = a > 0.004; });
     }
-    if (R.dust) { stepDust(c, dt); if (R.fk > 0.001) R.dust.uni.uW.value = R.dust.uni.uW.value.map(w => w * calm); }
+    if (EARTH) EARTH.spaceFrame(now, c, pxScale, cam.r);
+    if (R.dust) { stepDust(c, dt); const dk = calm * smooth(1e-4, 1e-2, cam.r); if (dk < 0.999) R.dust.uni.uW.value = R.dust.uni.uW.value.map(w => w * dk); }
     R.renderer.clear(); R.renderer.render(R.bg, R.bgCam); if (R.dust) R.renderer.render(R.dust.sc, R.dust.cam); R.renderer.render(R.scene, c);
     if (now - (R.lastLab || 0) > (LITE ? 60 : 30) || dirty) { R.lastLab = now; dirty = false; drawLabels(camD); }
+    if (still) R.frozen = true;
   }
   function drawLabels(camD) {
     const out = [], boxes = [];
     const fits = (x, y, w, h) => { for (const b of boxes) if (x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; boxes.push([x, y, x + w, y + h]); return true; };
     const h0 = screenOf(new T.Vector3());
-    if (h0) out.push({ x: h0.x + 12, y: h0.y - 8, html: 'Sun<small>you are here</small>', cls: 'home', pri: 1e9 });
+    const close = EARTH && cam.r <= 3e-4;
+    if (h0) out.push({ x: h0.x + 12, y: h0.y - 8, html: close ? 'Sun' : EARTH ? 'Sun and Earth<small>you are here</small>' : 'Sun<small>you are here</small>', cls: 'home', pri: 1e9 });
+    if (close) EARTH.spaceLabels(screenOf, cam.r).forEach(l => out.push(l));
     const items = Object.values(R.objs).map(o => ({ o, pri: (sel.id === o.t.id ? 1e8 : 0) + o.hpx }));
     items.sort((a, b) => b.pri - a.pri);
     items.forEach(({ o }) => {
@@ -762,7 +793,7 @@
     });
     for (let i = n; i < labPool.length; i++) labPool[i].hidden = true;
     const span = 2 * cam.r * Math.tan(R.camera.fov * D2R / 2) * (R.camera.aspect || 1);
-    $('scale').textContent = 'Screen is about ' + lyShort(span).replace(' ly', ' light years') + ' across';
+    $('scale').textContent = 'Screen is about ' + spanWords(span) + ' across';
   }
 
   /* ---------- touch, mouse ---------- */
@@ -771,12 +802,14 @@
   function bindInput() {
     const el = R.renderer.domElement;
     el.addEventListener('pointerdown', e => {
+      if (EARTH && EARTH.on) { try { el.setPointerCapture(e.pointerId); } catch (x) {} return; }
       try { el.setPointerCapture(e.pointerId); } catch (x) {}
       drag.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag.on = true; cam.idle = performance.now(); cam.fly = null; cam.vy = cam.vp = 0; cam.rT = cam.r; hideTip();
       if (drag.pts.size === 1) { drag.sx = e.clientX; drag.sy = e.clientY; drag.t0 = performance.now(); drag.moved = false; drag.hist = []; }
       if (drag.pts.size === 2) { const m = midOf(); drag.pinch = m.d; drag.mid = m; drag.moved = true; }
     });
     el.addEventListener('pointermove', e => {
+      if (EARTH && EARTH.on) return;
       const p = drag.pts.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (drag.pts.size === 1) {
@@ -811,10 +844,13 @@
       if (!drag.pts.size) drag.on = false; drag.pinch = 0; drag.mid = null; cam.idle = now;
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); cam.fly = null; cam.rT = clamp(cam.rT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0024), minR(), 2e9); cam.idle = performance.now(); dirty = true; }, { passive: false });
+    el.addEventListener('wheel', e => { if (EARTH && EARTH.on) return; e.preventDefault(); cam.fly = null; cam.rT = clamp(cam.rT * Math.exp(clamp(e.deltaY, -120, 120) * 0.0024), minR(), 2e9); cam.idle = performance.now(); dirty = true; }, { passive: false });
     el.addEventListener('gesturestart', e => e.preventDefault());
   }
-  function minR() { const o = sel.id && R.objs[sel.id]; return o ? Math.max(o.size.h * 0.25, 0.5) : 2; }
+  function minR() {
+    if (EARTH && cam.F.distanceTo(EARTH.pos) < EARTH.RE * 50) return EARTH.RE * 1.25;
+    const o = sel.id && R.objs[sel.id]; return o ? Math.max(o.size.h * 0.25, 0.5) : 2;
+  }
   function tap(cx, cy) {
     const rc = R.renderer.domElement.getBoundingClientRect(), x = cx - rc.left, y = cy - rc.top;
     let best = null, bd = 1e9;
@@ -826,6 +862,7 @@
       if (best && !best.ghost) { peek(best.t); viewTarget(best.t, 1.15); } else { cam.fly = null; cam.rT = clamp(cam.rT / 2.6, minR(), 2e9); }
       return;
     }
+    if (!best && EARTH && cam.r > 3e-4) { const h = screenOf(new T.Vector3()); if (h && Math.hypot(h.x - x, h.y - y) < 30 && !sheetOpen()) { if (sel.id) unpeek(); zoomTo('earth'); return; } }
     if (!best) { if (sheetOpen()) closeSheet(); else if (sel.id) unpeek(); return; }
     if (best.ghost) openGhost(best.t); else { peek(best.t); viewTarget(best.t); }
   }
@@ -871,35 +908,30 @@
   }
   function hideCap() { const c = $('cap'); if (c) c.classList.remove('on'); clearTimeout(capT); }
 
-  /* look around: move the phone and the view follows */
-  const EUL = new T.Euler(), Q1 = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), Q0 = new T.Quaternion(), ZEE = new T.Vector3(0, 0, 1);
-  function onOri(e) {
-    if (e.alpha == null && e.beta == null) return;
-    look.got = true;
-    const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D2R;
-    EUL.set((e.beta || 0) * D2R, (e.alpha || 0) * D2R, -(e.gamma || 0) * D2R, 'YXZ');
-    const q = new T.Quaternion().setFromEuler(EUL).multiply(Q1).multiply(Q0.setFromAxisAngle(ZEE, -orient));
-    if (!look.base) look.base = q.clone().invert();
-    look.tgt.copy(look.base).multiply(q);
+  /* From Earth: fly down to your spot, then stand there under the real sky */
+  let earthBusy = false;
+  const fadeTo = on => new Promise(ok => { $('fade').classList.toggle('on', on); setTimeout(ok, 380); });
+  async function goEarth() {
+    if (!EARTH || earthBusy) { if (!EARTH) toast("This browser can't draw the From Earth view.", 4000); return; }
+    if (!EARTH.spot) { toast('Save a spot in Sky Planner first, then you can stand there under your sky.', 5000); return; }
+    earthBusy = true;
+    const far = cam.F.distanceTo(EARTH.pos) > EARTH.RE * 40 || cam.r > EARTH.RE * 40;
+    await new Promise(ok => { if (far) zoomTo('earth', ok); else ok(); });
+    await fadeTo(true);
+    const ok = await EARTH.open();
+    if (ok) document.body.classList.add('earth');
+    await fadeTo(false);
+    earthBusy = false;
   }
-  function lookOff(msg) {
-    look.on = false; look.base = null; removeEventListener('deviceorientation', onOri);
-    $('lookBtn').classList.remove('on'); $('lookBtn').setAttribute('aria-pressed', 'false'); if (msg) toast(msg, 4500);
+  async function leaveEarth() {
+    if (earthBusy) return; earthBusy = true;
+    await fadeTo(true);
+    EARTH.close(); document.body.classList.remove('earth');
+    const a = angOf(EARTH.overSpot()); cam.fly = null; cam.F.copy(EARTH.pos); cam.r = cam.rT = EARTH.RE * 3.4; cam.yaw = a.yaw; cam.pitch = a.pitch; dirty = true;
+    await fadeTo(false);
+    earthBusy = false;
+    setTimeout(() => zoomTo('mine'), 500);
   }
-  async function toggleLook() {
-    if (look.on) { lookOff(); return; }
-    const DOE = window.DeviceOrientationEvent;
-    if (!DOE) { toast("This browser doesn't share the phone's motion, so Look around can't start here.", 4500); return; }
-    if (typeof DOE.requestPermission === 'function') {
-      let r = 'denied'; try { r = await DOE.requestPermission(); } catch (e) { r = 'denied'; }
-      if (r !== 'granted') { toast('Motion access is off, so Look around can\'t start. Safari asks again the next time you open this page.', 5500); return; }
-    }
-    look.on = true; look.got = false; look.base = null; addEventListener('deviceorientation', onOri);
-    $('lookBtn').classList.add('on'); $('lookBtn').setAttribute('aria-pressed', 'true');
-    toast('Move your phone to look around. Tap Look around again to stop.', 3500);
-    setTimeout(() => { if (look.on && !look.got) lookOff("No motion reading came in, so Look around can't work on this device."); }, 2500);
-  }
-
   function shotLine(p) {
     const bits = [];
     if (p.taken) { const d = new Date(p.taken + ':00Z'); bits.push(new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(d) + ' at ' + new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(d).replace(' AM', ' am').replace(' PM', ' pm')); }
@@ -1127,6 +1159,7 @@
       Object.keys(R.objs).forEach(id => { if (!MINE[id]) removeTarget(id); });
       for (const id of Object.keys(MINE)) { const t = BY[norm(id)]; if (t.pos) await placeTarget(t, MINE[id]); }
       setGhosts();
+      if (EARTH) EARTH.refresh();
     }
     const before = store.get('rank', 0), { out, ri } = refreshHud(), got = store.get('badges', {}), now = new Date().toISOString();
     let fresh = [];
@@ -1300,8 +1333,7 @@
     $('pkX').addEventListener('click', () => { closeSheet(); unpeek(); });
     $('pkPrev').addEventListener('click', () => hop(-1));
     $('pkNext').addEventListener('click', () => hop(1));
-    $('lookBtn').addEventListener('click', toggleLook);
-    if (!window.DeviceOrientationEvent || !matchMedia('(pointer:coarse)').matches) $('lookBtn').hidden = true;
+    $('fromEarthBtn').addEventListener('click', () => { closeSheet(); if (sel.id) unpeek(); hideTip(); goEarth(); });
     $('stage').addEventListener('click', e => { const b = e.target.closest('[data-flat]'); if (b) openTarget(b.dataset.flat); });
     $('shBody').addEventListener('click', async e => {
       const q = s => e.target.closest(s), body = $('shBody');
