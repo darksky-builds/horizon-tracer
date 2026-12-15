@@ -187,6 +187,7 @@
     let tg = findTarget(nm.guess) || findTarget(nm.target), by = tg ? 'name' : '', mark = '';
     const S = window.MySkySort;
     const sg = S ? S.sig(c, c.width, c.height) : null;
+    let pts = null; try { pts = window.Model3D ? Model3D.points(c, 40) : null; } catch (e) { pts = null; }
     if (!tg && opts.read && S) {
       try { mark = await S.readMark(c, c.width, c.height) || ''; } catch (e) { mark = ''; }
       const hit = S.targetsIn(mark, findTarget, CAT);
@@ -199,7 +200,7 @@
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), fname: file.name, size: file.size,
       tid: tg ? tg.id : null, by, guess: nm.guess || (opts.hits && opts.hits.length ? opts.hits.map(x => x.id).join(' or ') : ''), taken, how,
       frames: nm.frames || null, exp: nm.exp || null, filter: nm.filter || '',
-      w: Math.round(W * sc), h: Math.round(H * sc), rot: 0, added: new Date().toISOString(), sig: sg, sha: opts.sha || null,
+      w: Math.round(W * sc), h: Math.round(H * sc), rot: 0, added: new Date().toISOString(), sig: sg, pts, sha: opts.sha || null,
       full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer()
     };
   }
@@ -1019,7 +1020,7 @@
       const bits = [];
       if (lastSort.name) bits.push(lastSort.name + ' by the file name');
       if (lastSort.mark) bits.push(lastSort.mark + ' by the words printed on the picture');
-      if (lastSort.look.length) bits.push(lastSort.look.length + ' by looking like one already sorted');
+      if (lastSort.look.length) bits.push(lastSort.look.length + ' by stars that line up with a picture already sorted');
       if (bits.length) h += '<p class="muted">Sorted ' + bits.join(', ') + (lastSort.skipped ? '. Skipped ' + lastSort.skipped + ' exact repeats.' : '.') + '</p>';
     }
     groups = groupsOf(pending);
@@ -1034,7 +1035,7 @@
       });
     }
     if (look.length) {
-      h += '<span class="lbl">Matched by how they look, please check</span>';
+      h += '<span class="lbl">Matched by their stars, please check</span>';
       look.forEach(p => {
         const o = PICS.find(x => x.id === p.like), t = BY[norm(p.tid)];
         h += `<div class="mrow"><img class="thumb" src="${urlOf(p, 'thumb')}" alt="">${o ? `<img class="thumb" src="${urlOf(o, 'thumb')}" alt="">` : ''}<div><b>${esc(t ? label(t) : p.tid)}</b><span>${esc(p.fname)}</span></div><button type="button" data-lookok="${p.id}">Right</button><button type="button" data-match="${p.id}">Change</button></div>`;
@@ -1127,7 +1128,7 @@
 
   /* many pictures at once. Order of clues: the file name, the words the Seestar app prints on the picture,
      then how much it looks like a picture already sorted. Anything still unclear is asked about, alike ones together. */
-  const LIKE = 0.86, MAYBE = 0.7;
+  let MAYBE = 0.5;
   async function addFiles(files) {
     files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|tiff?|heic|webp)$/i.test(f.name));
     if (!files.length) return;
@@ -1146,15 +1147,23 @@
       PICS.push(p); added.push(p); known.add(f.name + '|' + f.size); if (h) shas.add(h);
     }
     if (S) S.done();
-    /* look-alikes of sorted pictures take the same target, round after round, so a chain of edits all lands together */
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (const p of added) {
-        if (p.tid || !p.sig) continue;
-        let best = null, sc = 0;
-        PICS.forEach(o => { if (o.tid && o.sig && o !== p) { const v = S.alike(p.sig, o.sig); if (v > sc) { sc = v; best = o; } } });
-        if (best && sc >= LIKE) { p.tid = best.tid; p.by = 'look'; p.like = best.id; p.score = +sc.toFixed(2); await DB.put(p); moved = true; }
+    /* a picture whose stars line up with a sorted picture's stars shows the same patch of sky, so it takes that target.
+       Round after round, so a chain of edits all lands together. Only the closest looking few are checked, to keep it quick. */
+    const M3 = window.Model3D, todo = added.filter(p => !p.tid && p.pts && p.pts.length >= 10);
+    let moved = true, round = 0;
+    while (moved && todo.some(p => !p.tid) && M3 && S) {
+      moved = false; round++;
+      const left = todo.filter(p => !p.tid);
+      for (let j = 0; j < left.length; j++) {
+        const p = left[j]; busy('Comparing stars, ' + (j + 1) + ' of ' + left.length, j / left.length);
+        await new Promise(r => setTimeout(r, 0));
+        const near = PICS.filter(o => o.tid && o.pts && o !== p).map(o => [o, S.alike(p.sig, o.sig)]).sort((a, b) => b[1] - a[1]);
+        const seenT = new Set(), cand = [];
+        for (const [o] of near) { if (cand.length >= 6) break; if (seenT.has(o.tid) && cand.length >= 3) continue; seenT.add(o.tid); cand.push(o); }
+        for (const o of cand) {
+          const r = M3.sameStars(p.pts, o.pts);
+          if (r) { p.tid = o.tid; p.by = 'look'; p.like = o.id; p.nStars = r.n; await DB.put(p); moved = true; break; }
+        }
       }
     }
     busy(null);

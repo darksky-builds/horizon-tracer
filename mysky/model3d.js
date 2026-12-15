@@ -201,21 +201,15 @@
     const cosk = (A[0] * A[1] + A[3] * A[4]) / (sx * sy); return Math.abs(cosk) < 0.08;
   }
 
-  function match(det, field, ra0, dec0, opt) {
+  /* find the turn, size and shift that lays the reference points (sky) onto the picture's stars (img).
+     Both lists are brightest first. Returns null when nothing lines up well enough. */
+  function fit(img, sky, smin, smax, tolF, opt) {
     opt = opt || {};
-    const W = det.w, H = det.h, img = det.stars.map(s => [s.x, s.y]);
-    if (img.length < 6) return { ok: false, why: 'Too few stars stood out in the picture to match.' };
-    const sky = [], skyS = [];
-    field.stars.forEach(s => { const t = tan(ra0, dec0, s.ra, s.dec); if (t) { sky.push(t); skyS.push(s); } });
-    if (sky.length < 6) return { ok: false, why: 'The catalog has too few stars here.' };
-    /* expected pixels per degree: Seestar S30 Pro, 160 mm lens, 2.9 micron pixels, full frame 3840 wide */
-    const nomFull = 3600 / 3.74, longSide = Math.max(W, H), nom = nomFull * longSide / 3840;
-    const smin = nom * (opt.smin || 0.3), smax = nom * (opt.smax || 3);
     const Q = 40, key = (a, b) => a * 1000 + b;
-    const tolF = Math.max(2.5, longSide / 600), Gtop = grid(img.slice(0, 45), tolF), Gall = grid(img, tolF), skyTop = sky.slice(0, Math.min(sky.length, 150));
+    const Gtop = grid(img.slice(0, 45), tolF), Gall = grid(img, tolF), skyTop = sky.slice(0, Math.min(sky.length, 150));
     let best = null;
     /* first the brightest few, then wider sets: picture brightness and catalog brightness never line up exactly */
-    for (const [ni, ns] of [[20, 36], [28, 60], [18, 90], [34, 120]]) {
+    for (const [ni, ns] of (opt.cfg || [[20, 36], [28, 60], [18, 90], [34, 120]])) {
       const NI = Math.min(ni, img.length), NS = Math.min(ns, sky.length);
       const ti = tris(img, NI), ts = tris(sky, NS), bucket = new Map();
       ts.forEach(t => { const k = key(Math.round(t.r1 * Q), Math.round(t.r2 * Q)); (bucket.get(k) || bucket.set(k, []).get(k)).push(t); });
@@ -228,7 +222,7 @@
             if (Math.abs(u.r1 - t.r1) > 0.02 || Math.abs(u.r2 - t.r2) > 0.02) continue;
             const sc = t.L / u.L; if (sc < smin || sc > smax) continue;
             const A = aff3(u.v.map(i => sky[i]), t.v.map(i => img[i])); if (!A || !sane(A, smin, smax)) continue;
-            if (++tries > 8000) break outer;
+            if (++tries > (opt.tries || 8000)) break outer;
             const s = score(A, Gtop, skyTop, tolF);
             if (s.n >= 6 && (!best || s.n > best.n || (s.n === best.n && s.rms < best.rms))) best = Object.assign(s, { A });
             if (best && best.n >= 14) break outer;
@@ -237,7 +231,7 @@
       }
       if (best && best.n >= 10) break;
     }
-    if (!best) return { ok: false, why: 'The stars in the picture did not line up with the catalog for this target. It may be a different target, or a very cropped or zoomed picture.' };
+    if (!best) return { ok: false, why: 'none' };
     /* refine with every star we can pair */
     let A = best.A, s = best;
     for (let it = 0; it < 3; it++) {
@@ -248,8 +242,37 @@
     /* a real match explains most of the brightest stars in the picture; a chance one explains very few */
     const top = Math.min(30, img.length), hit = new Set(s.pairs.map(p => p[0])); let nTop = 0;
     for (let i = 0; i < top; i++) if (hit.has(i)) nTop++;
-    if (s.n < 10 || nTop < Math.max(8, top * 0.35) || s.rms > tolF * 0.7) return { ok: false, why: 'The stars in the picture did not line up well enough with the catalog for this target, so nothing is shown rather than a wrong match.' };
-    return { ok: true, A, n: s.n, nTop, rms: s.rms, seen: new Set(s.pairs.map(p => skyS[p[1]].id)), W, H, ra0, dec0 };
+    const ok = s.n >= 10 && nTop >= Math.max(8, top * 0.35) && s.rms <= tolF * 0.7;
+    return { ok, why: ok ? '' : 'weak', A, n: s.n, nTop, rms: s.rms, pairs: s.pairs };
+  }
+
+  function match(det, field, ra0, dec0, opt) {
+    opt = opt || {};
+    const W = det.w, H = det.h, img = det.stars.map(s => [s.x, s.y]);
+    if (img.length < 6) return { ok: false, why: 'Too few stars stood out in the picture to match.' };
+    const sky = [], skyS = [];
+    field.stars.forEach(s => { const t = tan(ra0, dec0, s.ra, s.dec); if (t) { sky.push(t); skyS.push(s); } });
+    if (sky.length < 6) return { ok: false, why: 'The catalog has too few stars here.' };
+    /* expected pixels per degree: Seestar S30 Pro, 160 mm lens, 2.9 micron pixels, full frame 3840 wide */
+    const nomFull = 3600 / 3.74, longSide = Math.max(W, H), nom = nomFull * longSide / 3840;
+    const smin = nom * (opt.smin || 0.3), smax = nom * (opt.smax || 3);
+    const tolF = Math.max(2.5, longSide / 600);
+    const f = fit(img, sky, smin, smax, tolF);
+    if (f.why === 'none') return { ok: false, why: 'The stars in the picture did not line up with the catalog for this target. It may be a different target, or a very cropped or zoomed picture.' };
+    if (!f.ok) return { ok: false, why: 'The stars in the picture did not line up well enough with the catalog for this target, so nothing is shown rather than a wrong match.' };
+    return { ok: true, A: f.A, n: f.n, nTop: f.nTop, rms: f.rms, seen: new Set(f.pairs.map(p => skyS[p[1]].id)), W, H, ra0, dec0 };
+  }
+
+  /* the brightest stars of a picture, as points on a 1000 wide scale, small enough to keep with the picture */
+  function points(src, max) {
+    const d = detect(src, { maxDim: 1000, max: max || 40 }), k = 1000 / Math.max(d.w, d.h);
+    return d.stars.map(s => [Math.round(s.x * k * 10) / 10, Math.round(s.y * k * 10) / 10]);
+  }
+  /* do two pictures show the same stars, in any turn, flip, crop or edit. Same shot or same field, true or false */
+  function sameStars(a, b) {
+    if (!a || !b || a.length < 10 || b.length < 10) return null;
+    const f = fit(a, b, 0.35, 2.9, 3, { cfg: [[20, 26], [30, 40]], tries: 2500 });
+    return f.ok ? { n: f.n } : false;
   }
 
   function inv(A) {
@@ -317,5 +340,5 @@
     return m.field.stars.filter(s => s.d != null && (!maxLy || s.d * PC2LY <= maxLy)).map(s => star(s, m, m.seen && m.seen.has(s.id))).sort((a, b) => a.ly - b.ly);
   }
 
-  window.Model3D = { version: 1, build, detect, loadField, pathStars, toPixel, toSky, _tan: tan, _match: match };
+  window.Model3D = { version: 1, build, detect, loadField, pathStars, toPixel, toSky, points, sameStars, _tan: tan, _match: match };
 })();

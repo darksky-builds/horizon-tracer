@@ -1,28 +1,36 @@
 /* My Sky, sorting many pictures at once.
    Everything here runs on this device. Pictures are never sent anywhere.
-   sig()      a tiny fingerprint of how a picture looks, kept with the picture
+   sig()      a tiny fingerprint of how a picture looks, kept with the picture, used to suggest and to group
    alike()    how alike two fingerprints are, 0 to 1, trying turns and flips so other edits of the same shot still match
    sha()      an exact fingerprint of the file, to spot true repeats
    readMark() reads the words the Seestar app prints on a picture, using Tesseract (Apache 2.0) from ./ocr
    targetsIn() finds catalog names and numbers in a piece of text */
 (function () {
   'use strict';
-  const N = 16;
+  const N = 32;
   const BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '');
 
-  /* the square middle of the picture, without the bottom strip where the app prints its words, as 16 by 16 grey levels.
-     Each level is turned into its rank, so a darker or brighter edit of the same shot gives the same fingerprint. */
+  /* the square middle of the picture, without the bottom strip where the app prints its words, as 32 by 32 grey levels.
+     The broad glow is taken away so the shape of the detail counts, and each level becomes its rank,
+     so a darker or brighter edit of the same shot gives the same fingerprint. */
   function sig(src, w, h) {
-    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const M = 96, c = document.createElement('canvas'); c.width = c.height = M;
     const g = c.getContext('2d');
     const H = h * 0.88, s = Math.min(w, H), x0 = (w - s) / 2, y0 = (H - s) / 2;
-    g.drawImage(src, x0, y0, s, s, 0, 0, 48, 48);
-    const d = g.getImageData(0, 0, 48, 48).data; c.width = 0;
-    const v = new Float32Array(N * N);
-    for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) {
-      const i = (y * 48 + x) * 4; v[((y / 3) | 0) * N + ((x / 3) | 0)] += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    g.drawImage(src, x0, y0, s, s, 0, 0, M, M);
+    const d = g.getImageData(0, 0, M, M).data; c.width = 0;
+    const v = new Float32Array(N * N), f = M / N;
+    for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
+      const i = (y * M + x) * 4; v[((y / f) | 0) * N + ((x / f) | 0)] += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
     }
-    const idx = Array.from(v.keys()).sort((a, b) => v[a] - v[b]), out = new Uint8Array(N * N);
+    /* minus a 9 by 9 local average */
+    const hp = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let a = 0, n = 0;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N) { a += v[Y * N + X]; n++; } }
+      hp[y * N + x] = v[y * N + x] - a / n;
+    }
+    const idx = Array.from(hp.keys()).sort((a, b) => hp[a] - hp[b]), out = new Uint8Array(N * N);
     idx.forEach((k, r) => { out[k] = Math.round(r / (N * N - 1) * 255); });
     return Array.from(out);
   }
@@ -43,7 +51,7 @@
     return da && db ? num / Math.sqrt(da * db) : 0;
   }
   function alike(a, b) {
-    if (!a || !b) return 0; let best = 0;
+    if (!a || !b || a.length !== b.length) return 0; let best = 0;
     for (let k = 0; k < 8; k++) best = Math.max(best, corr(a, orient(b, k)));
     return best;
   }
