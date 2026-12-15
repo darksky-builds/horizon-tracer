@@ -88,7 +88,7 @@
       const inView = stars.filter(t => Math.abs(t.X) < thw && Math.abs(t.Y) < thh);
       const near = inView.length ? inView.reduce((a, t) => Math.min(a, t.ly), Infinity) : 50;
       const named = stars.filter(t => t.name).sort((a, b) => a.g - b.g).slice(0, 40);
-      return { key, ok: true, m, D, s, w, h, stars, cv: cl.cv, core, removed: cl.n, s0: clamp(0.4 * near, 0.5, 200), named, passed: inView.length, words: main && main.words };
+      return { key, ok: true, m, D, s, w, h, stars, cv: cl.cv, core, removed: cl.n, s0: clamp(1.2 * near, 1, 400), named, passed: inView.length, words: main && main.words };
     })();
     ph.deepP = { key, p };
     const r = await p; ph.deep = r; return r;
@@ -98,8 +98,10 @@
   function pose(dp, u, j0, j1, aEnd, asp) {
     const w = dp.w, h = dp.h, s = dp.s, D = dp.D;
     const thContain = Math.max(h / 2 * s, w / 2 * s / asp), thCover = Math.min(h / 2 * s, w / 2 * s / asp);
-    const th = thContain * 1.01, Zend = Math.max(1.6, thContain / thCover * 2.1);
-    const q = ease((u - j0) / (j1 - j0)), sEnd = D * (1 - 1 / Zend), a = dp.s0;
+    /* start a little wider than the picture's short side so it fills the phone with only thin dark edges, where the
+       real stars beyond the picture show */
+    const th = Math.min(thContain * 1.01, thCover * 1.25), Zend = Math.max(1.6, th / thCover * 2.1);
+    const k0 = clamp((u - j0) / (j1 - j0), 0, 1), q = 0.5 - 0.5 * Math.cos(Math.PI * k0), sEnd = D * (1 - 1 / Zend), a = dp.s0;
     let sz = a * (Math.exp(q * Math.log(1 + sEnd / a)) - 1), Z = D / (D - sz);
     if (u > j1) { Z *= (1 + 0.10 * easeOut((u - j1) / (aEnd - j1))) * (1 + 0.6 * ease((u - aEnd) / 0.5)); sz = D * (1 - 1 / Z); }
     const ox = Math.sin(u * 0.37) * w * 0.012 * q, oy = Math.cos(u * 0.29) * h * 0.012 * q;
@@ -240,6 +242,15 @@
     });
   }
 
+  /* soften the picture's own edges into the dark */
+  function edges(ctx, W, H, dp, p) {
+    const k = p.kpx * H / 2, x0 = W / 2 - p.pcx * k, y0 = H / 2 - p.pcy * k, x1 = x0 + dp.w * k, y1 = y0 + dp.h * k, f = Math.min(dp.w, dp.h) * k * 0.08;
+    const band = (ax, ay, bx, by, rx, ry, rw, rh) => { if (rw <= 0 || rh <= 0) return; const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh); };
+    if (y0 > -f) band(0, y0, 0, y0 + f, 0, y0, W, f);
+    if (y1 < H + f) band(0, y1, 0, y1 - f, 0, y1 - f, W, f);
+    if (x0 > -f) band(x0, 0, x0 + f, 0, x0, 0, f, H);
+    if (x1 < W + f) band(x1, 0, x1 - f, 0, x1 - f, 0, f, H);
+  }
   /* one full frame of the flight into its own canvas */
   const F = document.createElement('canvas');
   function frame(dp, W, H, u, dtu, j0, j1, aEnd, U, font) {
@@ -247,6 +258,7 @@
     const ctx = F.getContext('2d'), asp = W / H, p1 = pose(dp, u, j0, j1, aEnd, asp), p0 = pose(dp, u - dtu, j0, j1, aEnd, asp);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     drawPhoto(ctx, W, H, dp.cv, dp.core, dp.w, dp.h, p1.kpx * H / 2, p1.pcx, p1.pcy);
+    edges(ctx, W, H, dp, p1);
     const sl = starLayer(dp, p1, p0, W, H, U);
     ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(sl, 0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
     bloom(ctx, W, H);
