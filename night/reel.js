@@ -483,7 +483,7 @@
     if (ab.dist && !/light|ly|parsec/i.test(ab.what)) body.push(ab.dist);
     if (ab.found) body.push(ab.found);
     if (ab.fact) body.push(ab.fact);
-    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 9 ? `Magnitude ${tg.mag}, an easy find in binoculars.` : `Magnitude ${tg.mag}, faint, a camera target.`); }
+    if (!body.length) { const s = sizeLine(tg); if (s) body.push(s); if (tg.mag != null) body.push(tg.mag <= 5 ? `Magnitude ${tg.mag}, bright enough to see by eye from a dark site.` : tg.mag <= 7.5 ? `Magnitude ${tg.mag}, a binocular target.` : `Magnitude ${tg.mag}, too faint for the eye, a camera target.`); }
     const ph = x.ph, meta = [];
     if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; meta.push(`${ph.nm.frames} frames of ${fmtN(ph.nm.exp)} s`, sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min of light` : `${Math.max(1, Math.round(sec / 60))} min of light`); }
     meta.push(fmtTime(ph.t, P.spot.tz));
