@@ -1,0 +1,38 @@
+name: My Sky star fields
+# Builds mysky/fields/*.json from public star catalogs (Gaia DR3, SIMBAD, VizieR). No personal data is involved.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: Target ids to rebuild, space separated (empty builds any missing)
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    paths: [mysky/tools/fields.py]
+permissions:
+  contents: write
+concurrency:
+  group: mysky-fields
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build fields
+        env:
+          IDS: ${{ github.event.inputs.ids }}
+        run: python3 mysky/tools/fields.py $IDS
+      - name: Save
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add mysky/fields
+          git diff --cached --quiet || git commit -m "My Sky: star fields from Gaia DR3, SIMBAD and VizieR"
+          git pull --rebase -q && git push
