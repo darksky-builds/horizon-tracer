@@ -517,9 +517,9 @@
       segs.forEach((sg, i) => st.marks.push({ d: dirOf(f, sg.x.tg), a: win(B, 4 + i * 0.5, IB - 0.5, 0.6, 0.5), tg: sg.x.tg, big: false, small: true }));
       /* the ship: hovering in front of you and a little up, nose already on the first target. On beat 8 the engines
          light, on beat 9 it goes, and it rides the real line to the target until it is a spark in that spot */
-      const dh = horizDir(dEnd), hov = dh.clone().multiplyScalar(7).add(dh.clone().cross(UP).normalize().multiplyScalar(2.6)).add(new T3.Vector3(0, 5.6 + 0.25 * Math.sin(t * 1.7), 0));
+      const dh = horizDir(dEnd), hov = dh.clone().multiplyScalar(7).add(dh.clone().cross(UP).normalize().multiplyScalar(1.8)).add(new T3.Vector3(0, 5.6 + 0.25 * Math.sin(t * 1.7), 0));
       const go = clamp(B - 9, 0, 3), dist = 6 * go * go * go + 10 * go * go;
-      st.ship3 = { pos: hov.add(dEnd.clone().multiplyScalar(dist)), dir: dEnd.clone(), thrust: B < 8 ? 0.15 : B < 9 ? 0.15 + 0.6 * (B - 8) : 1, a: clamp((B - 3) / 1.2, 0, 1), sc: 1.35 };
+      st.ship3 = { pos: hov.add(dEnd.clone().multiplyScalar(dist)), dir: dEnd.clone(), thrust: B < 8 ? 0.15 : B < 9 ? 0.15 + 0.6 * (B - 8) : 1, a: clamp((B - 3) / 1.2, 0, 1), sc: 1.15 };
       if (B >= 9) st.shake = 0.5 * Math.exp(-3 * (B - 9));
       /* push after it, into the light, landing on the drop */
       const push = ease(clamp((B - (IB - 2.5)) / 2.5, 0, 1));
@@ -564,9 +564,9 @@
       shot = blend(base, s1, ease(u / 6));
       aim = altAzOf(ds[ds.length - 1]);
       ds.forEach((d, i) => st.marks.push({ d, a: win(u, 1 + i * 0.25, OB - 1, 0.5, 0.6), tg: segs[i].x.tg, big: false, small: true }));
-      const dl = ds[ds.length - 1], dh = horizDir(dl), hov = dh.clone().multiplyScalar(7).add(dh.clone().cross(UP).normalize().multiplyScalar(2.6)).add(new T3.Vector3(0, 5.6 + 0.25 * Math.sin(t * 1.7), 0));
+      const dl = ds[ds.length - 1], dh = horizDir(dl), hov = dh.clone().multiplyScalar(7).add(dh.clone().cross(UP).normalize().multiplyScalar(1.8)).add(new T3.Vector3(0, 5.6 + 0.25 * Math.sin(t * 1.7), 0));
       const back = Math.max(0, 3 - u), dist = 6 * back * back * back + 10 * back * back;
-      st.ship3 = { pos: hov.add(dl.clone().multiplyScalar(dist)), dir: dl.clone(), thrust: u < 3 ? 0.9 : 0.15, a: clamp(1 - (u - 3.2) / 0.8, 0, 1), back: true, sc: 1.35 };
+      st.ship3 = { pos: hov.add(dl.clone().multiplyScalar(dist)), dir: dl.clone(), thrust: u < 3 ? 0.9 : 0.15, a: clamp(1 - (u - 3.2) / 0.8, 0, 1), back: true, sc: 1.15 };
       st.outro = 1; st.ob = u; st.phase = 'outro';
       st.black = 1 - clamp((OB - u) / 1.2, 0, 1);
       st.flash = Math.pow(1 - clamp(u / 0.75, 0, 1), 2);
