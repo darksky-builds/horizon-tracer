@@ -430,17 +430,18 @@
 
   /* ---------- the film's timeline ----------
      Everything lands on the beat of the music. One beat is 60/116 of a second, or longer on the Slower pace. Each
-     target is one trip from Earth: the launch and course (6 beats), the cruise past real stars (8), arrival (4), up to
-     three facts (5 each) and a jump into the light toward the next one (2) */
+     target is one trip from Earth: the launch and course (10 beats, about 5 seconds), the cruise past real stars (10),
+     arrival (6), up to three facts (10 each, so every line has time to be read) and a jump into the light toward the
+     next one (2). With many targets each gets fewer facts, so the film stays watchable */
   let TL = null;
-  const J0 = 2.4, BPM = 116, BEAT = { intro: 12, A: 6, C: 8, S: 4, F: 5, X: 2, outro: 16 };
+  const J0 = 2.4, BPM = 116, BEAT = { intro: 16, A: 10, C: 10, S: 6, F: 10, X: 2, outro: 24 }, CD = BEAT.intro - 6; /* CD: the beat the 3 2 1 countdown starts */
   function sepDeg(a, b) { const v1 = S.vec(a.ra, a.dec), v2 = S.vec(b.ra, b.dec); return Math.acos(clamp(v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2], -1, 1)) * R2D; }
   function buildTimeline() {
     const items = P.photos.map((ph, i) => ({ ph, i, tg: BYKEY[ph.tid] })).filter(x => x.tg && typeof x.ph.t === 'number' && isFinite(x.ph.t));
     const k = P.pace, b = 60 / BPM * k, segs = [];
     let beat = BEAT.intro;
     items.forEach((x, i) => {
-      const facts = factsOf(x.tg, x.ph), nf = facts.length;
+      const facts = factsOf(x.tg, x.ph).slice(0, items.length <= 3 ? 3 : items.length <= 5 ? 2 : 1), nf = facts.length;
       const lenB = BEAT.A + BEAT.C + BEAT.S + BEAT.F * nf + BEAT.X, jEnd = J0 + 4, aEnd = jEnd + 3.8;
       const sg = { a: beat * b, b: (beat + lenB) * b, x, n: i + 1, facts, B0: beat, lenB, j0: J0, jEnd, aEnd, len: aEnd + 0.9 };
       sg.tArr = (beat + BEAT.A + BEAT.C) * b;
@@ -518,9 +519,9 @@
       /* the ship: hovering in front of you and a little up, nose already on the first target. On beat 8 the engines
          light, on beat 9 it goes, and it rides the real line to the target until it is a spark in that spot */
       const dh = horizDir(dEnd), hov = dh.clone().multiplyScalar(7).add(dh.clone().cross(UP).normalize().multiplyScalar(0.9)).add(new T3.Vector3(0, 6.3 + 0.25 * Math.sin(t * 1.7), 0));
-      const go = clamp(B - 9, 0, 3), dist = 6 * go * go * go + 10 * go * go;
-      st.ship3 = { pos: hov.add(dEnd.clone().multiplyScalar(dist)), dir: dEnd.clone(), thrust: B < 8 ? 0.15 : B < 9 ? 0.15 + 0.6 * (B - 8) : 1, a: clamp((B - 3) / 1.2, 0, 1), sc: 1.15 };
-      if (B >= 9) st.shake = 0.5 * Math.exp(-3 * (B - 9));
+      const go = clamp(B - (CD + 3), 0, 3), dist = 6 * go * go * go + 10 * go * go;
+      st.ship3 = { pos: hov.add(dEnd.clone().multiplyScalar(dist)), dir: dEnd.clone(), thrust: B < CD + 2 ? 0.15 : B < CD + 3 ? 0.15 + 0.6 * (B - CD - 2) : 1, a: clamp((B - 3) / 1.2, 0, 1), sc: 1.15 };
+      if (B >= CD + 3) st.shake = 0.5 * Math.exp(-3 * (B - CD - 3));
       /* push after it, into the light, landing on the drop */
       const push = ease(clamp((B - (IB - 2.5)) / 2.5, 0, 1));
       if (push > 0) { const pp = shot.pos.clone().lerp(HEAD.clone().add(new T3.Vector3(0, 0.55, 0)).add(d.clone().multiplyScalar(0.7)), 0.9 * push); shot = { pos: pp, q: shot.q.clone().slerp(lookQ(pp, d, UP), push), fov: shot.fov * (1 - 0.55 * push) }; st.arm = push; }
@@ -761,15 +762,18 @@
      its beat and snaps out. Steady words reuse a picture of themselves; the counter is drawn fresh */
   const YEL = '#FFD24A';
   function spring(ts) { if (ts <= 0) return 0; return 1 - Math.exp(-11 * ts) * Math.cos(19 * ts); }
+  let SQ = 0; /* squash and stretch of the words that just landed: wide and short on impact, then tall, then still */
   function life(st, tb, t0, t1) { /* tb, t0, t1 in beats. Returns [scale, alpha] */
     const b = TL.b, ts = (tb - t0) * b, te = (t1 - tb) * b;
+    SQ = 0;
     if (ts <= 0 || te <= 0) return [0, 0];
+    SQ = 0.16 * Math.exp(-8 * ts) * Math.cos(15 * ts);
     const out = clamp(te / 0.14, 0, 1);
     return [spring(ts) * (0.85 + 0.15 * out), clamp(ts / 0.07, 0, 1) * out];
   }
   function word(ctx, text, x, y, px, wt, col, al, sc, a, U) {
     if (a <= 0.01 || sc <= 0.01) return;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc * (1 + SQ), sc * (1 - SQ));
     ctx.font = `${wt} ${Math.round(px)}px ${FONT}`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'alphabetic';
     TXT(ctx, text, 0, 0, 16 * U, 'rgba(0,0,0,0.75)'); ctx.restore();
   }
@@ -792,11 +796,22 @@
       e = { c }; if (STK.size > 60) STK.delete(STK.keys().next().value); STK.set(key, e);
     }
     const cw = e.c.width, ch = e.c.height, ox = al === 'center' ? cw / 2 : al === 'right' ? cw : 0;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(sc, sc); ctx.drawImage(e.c, -ox, -ch / 2); ctx.restore();
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(sc * (1 + SQ), sc * (1 - SQ)); ctx.drawImage(e.c, -ox, -ch / 2); ctx.restore();
   }
   function speedWord(D, secs) { const f = D * 31557600 / secs; return f >= 1e6 ? big(round2(f)) : Math.round(f).toLocaleString('en-US'); }
+  /* one pill per target along the top. The lit one stretches long and glides to the next stop as you jump */
+  function pills(ctx, W, H, st, U) {
+    const N = TL.segs.length; if (N < 2) return;
+    const sg = TL.segs[st.seg], p = st.seg + Math.pow(clamp((st.bt - (sg.lenB - BEAT.X)) / BEAT.X, 0, 1), 2) * (st.seg < N - 1 ? 1 : 0);
+    const dot = 14 * U, long = 58 * U, gap = 12 * U, h = 12 * U, a = clamp(st.bt / 0.8, 0, 1) * (st.seg === 0 ? 1 : 1);
+    const ws = []; for (let i = 0; i < N; i++) ws.push(dot + (long - dot) * Math.max(0, 1 - Math.abs(i - p)));
+    let x = W / 2 - (ws.reduce((m, w) => m + w, 0) + gap * (N - 1)) / 2; const y = H * (W < H ? 0.065 : 0.06);
+    ctx.save(); ctx.globalAlpha = st.seg === 0 ? a : 1;
+    for (let i = 0; i < N; i++) { const lit = Math.max(0, 1 - Math.abs(i - p)); ctx.fillStyle = lit > 0.05 ? `rgba(255,210,74,${0.45 + 0.55 * lit})` : i < p ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.3)'; rr(ctx, x, y - h / 2, ws[i], h, h / 2); ctx.fill(); x += ws[i] + gap; }
+    ctx.restore();
+  }
   function caps(ctx, W, H, st) {
-    const U = Math.min(W, H) / 1080, port = W < H, cx = W / 2, mw = W * (port ? 0.86 : 0.7), TOT = TL.segs.length;
+    const U = Math.min(W, H) / 1080, port = W < H, cx = W / 2, mw = W * (port ? 0.86 : 0.7), TOT = TL.segs.length; SQ = 0;
     if (!TOT) { if (st.title > 0) { const [sc, a] = [1, st.title]; word(ctx, P.title || `A night at ${short(P.spot.name)}`, cx, H * 0.4, 70 * U, 800, '#fff', 'center', sc, a, U); } return; }
     if (st.phase === 'intro') {
       const B = st.B, t1 = BEAT.intro - 6.2;
@@ -806,17 +821,18 @@
       [sc, a] = life(st, B, 2.5, t1); sticker(ctx, fmtDay(P.date).replace(/, \d{4}$/, ''), cx, y0 + h + 22 * U, 34 * U, -0.05, 'center', sc, a, U);
       [sc, a] = life(st, B, 4, t1); word(ctx, `${TOT} target${TOT > 1 ? 's' : ''} tonight`, cx, y0 + h + 120 * U, 44 * U, 700, 'rgba(255,255,255,0.92)', 'center', sc, a, U);
       /* the countdown, one number a beat */
-      ['3', '2', '1', 'GO'].forEach((n, i) => { const [s2, a2] = life(st, B, 6 + i, 6.95 + i); word(ctx, n, cx, port ? H * 0.42 : H * 0.5, (n === 'GO' ? 230 : 260) * U, 900, n === 'GO' ? YEL : '#fff', 'center', s2, a2, U); });
-      if (B > 9.3) { const [s3, a3] = life(st, B, 9.3, 11.6); word(ctx, `Course set for ${nameOf(TL.segs[0].x.tg)}`, cx, port ? H * 0.52 : H * 0.62, 40 * U, 700, '#fff', 'center', s3, a3, U); }
+      ['3', '2', '1', 'GO'].forEach((n, i) => { const [s2, a2] = life(st, B, CD + i, CD + 0.95 + i); word(ctx, n, cx, port ? H * 0.42 : H * 0.5, (n === 'GO' ? 230 : 260) * U, 900, n === 'GO' ? YEL : '#fff', 'center', s2, a2, U); });
+      if (B > CD + 3.3) { const [s3, a3] = life(st, B, CD + 3.3, CD + 5.6); word(ctx, `Course set for ${nameOf(TL.segs[0].x.tg)}`, cx, port ? H * 0.52 : H * 0.62, 40 * U, 700, '#fff', 'center', s3, a3, U); }
       return;
     }
     if (st.phase === 'ride') {
       const sg = TL.segs[st.seg], x = sg.x, tb = st.bt, nm = nameOf(x.tg), A = BEAT.A, C = BEAT.C, arr = A + C, y0 = port ? H * 0.14 : H * 0.12;
+      pills(ctx, W, H, st, U); SQ = 0;
       if (tb < A) {
         let [sc, a] = life(st, tb, 0.25, A - 0.4); sticker(ctx, `STOP ${sg.n} OF ${TOT}`, cx, y0, 30 * U, -0.06, 'center', sc, a, U);
         [sc, a] = life(st, tb, 0.75, A - 0.4); const h = lines(ctx, nm, cx, y0 + 110 * U, 78 * U, 900, YEL, 'center', sc, a, U, mw, 84 * U, 2);
         [sc, a] = life(st, tb, 1.5, A - 0.4); if (sg.D) word(ctx, `${fmtLy(sg.D)} light years from Earth`, cx, y0 + 110 * U + h + 4 * U, 42 * U, 700, '#fff', 'center', sc, a, U);
-        if (sg.turn != null) { [sc, a] = life(st, tb, 2.5, A - 0.4); lines(ctx, `${Math.round(sg.turn)}° across your sky from ${nameOf(sg.prev.tg)}${sg.dPrev ? `, ${fmtLy(sg.dPrev)} light years from it` : ''}`, cx, y0 + 110 * U + h + 66 * U, 30 * U, 600, 'rgba(255,255,255,0.82)', 'center', sc, a, U, mw, 40 * U, 2); }
+        if (sg.turn != null) { [sc, a] = life(st, tb, 3, A - 0.4); lines(ctx, `${Math.round(sg.turn)}° across your sky from ${nameOf(sg.prev.tg)}${sg.dPrev ? `, ${fmtLy(sg.dPrev)} light years from it` : ''}`, cx, y0 + 110 * U + h + 66 * U, 30 * U, 600, 'rgba(255,255,255,0.82)', 'center', sc, a, U, mw, 40 * U, 2); }
         return;
       }
       if (tb < arr) {
@@ -825,7 +841,9 @@
         const D = st.ride.D || sg.D || 0, left = st.ride.pose && isFinite(st.ride.pose.left) ? st.ride.pose.left : D * (1 - clamp((tb - A) / C, 0, 1));
         const flown = Math.max(0, D - left);
         if (a > 0.01 && D) {
-          ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, y0 + 70 * U); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+          /* the number leans into the speed: a hard lean as you punch it, standing up as you brake */
+          const vq = Math.pow(1 - clamp((tb - A) / C, 0, 1), 1.2);
+          ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, y0 + 70 * U); ctx.rotate(-0.07 * vq); ctx.transform(1, 0, -0.32 * vq, 1, 0, 0); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
           ctx.font = `900 ${Math.round(120 * U)}px ${FONT}`; ctx.lineJoin = 'round'; ctx.lineWidth = 8 * U; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
           const n = Math.round(flown).toLocaleString('en-US'); ctx.strokeText(n, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(n, 0, 0); ctx.restore();
           word(ctx, 'light years flown', cx, y0 + 130 * U, 38 * U, 700, YEL, 'center', sc, a, U);
@@ -839,9 +857,9 @@
         let [sc, a] = life(st, tb, arr, arr + BEAT.S - 0.2);
         const h = lines(ctx, nm.toUpperCase(), cx, yA, 104 * U, 900, '#fff', 'center', sc, a, U, mw, 108 * U, 2);
         [sc, a] = life(st, tb, arr + 0.4, arr + BEAT.S - 0.2); sticker(ctx, `${typeOf(x.tg)} · ${x.tg.id}`.toUpperCase(), cx, yA - 120 * U, 28 * U, -0.05, 'center', sc, a, U);
-        const ph = x.ph; [sc, a] = life(st, tb, arr + 1, arr + BEAT.S - 0.2);
+        const ph = x.ph; [sc, a] = life(st, tb, arr + 1.5, arr + BEAT.S - 0.2);
         word(ctx, `Shot at ${fmtTime(ph.t, P.spot.tz)}`, cx, yA + h + 8 * U, 44 * U, 700, YEL, 'center', sc, a, U);
-        if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; [sc, a] = life(st, tb, arr + 1.6, arr + BEAT.S - 0.2); word(ctx, `${ph.nm.frames} shots of ${fmtN(ph.nm.exp)} s, ${hm(sec)} of light`, cx, yA + h + 64 * U, 34 * U, 600, '#fff', 'center', sc, a, U); }
+        if (ph.nm.frames && ph.nm.exp) { const sec = ph.nm.frames * ph.nm.exp; [sc, a] = life(st, tb, arr + 2.5, arr + BEAT.S - 0.2); word(ctx, `${ph.nm.frames} shots of ${fmtN(ph.nm.exp)} s, ${hm(sec)} of light`, cx, yA + h + 64 * U, 34 * U, 600, '#fff', 'center', sc, a, U); }
         return;
       }
       const fi = Math.floor((tb - arr - BEAT.S) / BEAT.F), f0 = arr + BEAT.S + fi * BEAT.F, fc = sg.facts[fi];
@@ -849,27 +867,27 @@
         const yF = port ? H * 0.6 : H * 0.62;
         let [sc, a] = life(st, tb, f0, f0 + BEAT.F - 0.3); sticker(ctx, fc.k.toUpperCase(), cx, yF - 70 * U, 32 * U, (fi % 2 ? 0.05 : -0.05), 'center', sc, a, U);
         [sc, a] = life(st, tb, f0 + 0.5, f0 + BEAT.F - 0.3); const h = lines(ctx, fc.h(), cx, yF + 10 * U, (fc.long ? 46 : 62) * U, 800, '#fff', 'center', sc, a, U, mw, (fc.long ? 56 : 70) * U, fc.long ? 5 : 3);
-        const sub = fc.s(); if (sub) { [sc, a] = life(st, tb, f0 + 1.5, f0 + BEAT.F - 0.3); lines(ctx, sub, cx, yF + h + 14 * U, 40 * U, 700, YEL, 'center', sc, a, U, mw, 48 * U, 2); }
+        const sub = fc.s(); if (sub) { [sc, a] = life(st, tb, f0 + 2, f0 + BEAT.F - 0.3); lines(ctx, sub, cx, yF + h + 14 * U, 40 * U, 700, YEL, 'center', sc, a, U, mw, 48 * U, 2); }
       }
       return;
     }
     if (st.phase === 'outro') {
       const u = st.ob, y0 = port ? H * 0.2 : H * 0.18, OB = BEAT.outro;
-      let [sc, a] = life(st, u, 0.5, 6);
+      let [sc, a] = life(st, u, 0.5, 8);
       word(ctx, "That's a wrap", cx, y0, 96 * U, 900, '#fff', 'center', sc, a, U);
       let shots = 0, light = 0, far = 0; TL.items.forEach(x => { if (x.ph.nm.frames) shots += x.ph.nm.frames; if (x.ph.nm.frames && x.ph.nm.exp) light += x.ph.nm.frames * x.ph.nm.exp; });
       TL.segs.forEach(sg2 => { far = Math.max(far, sg2.D || 0); });
       const stats = [`${TOT} target${TOT > 1 ? 's' : ''}`]; if (shots) stats.push(`${shots.toLocaleString('en-US')} shots`); if (light) stats.push(`${hm(light)} of light`); if (far) stats.push(`Oldest light ${fmtLy(far)} years`);
-      stats.forEach((tx, i) => { const [s2, a2] = life(st, u, 1.5 + i * 0.75, 6); word(ctx, tx, cx, y0 + (100 + i * 64) * U, 48 * U, 800, i === stats.length - 1 && far ? YEL : '#fff', 'center', s2, a2, U); });
+      stats.forEach((tx, i) => { const [s2, a2] = life(st, u, 1.5 + i * 0.9, 8); word(ctx, tx, cx, y0 + (100 + i * 64) * U, 48 * U, 800, i === stats.length - 1 && far ? YEL : '#fff', 'center', s2, a2, U); });
       /* every target side by side at its true size: each picture drawn as wide as it really is out in space */
       const list = TL.items.map(x => ({ x, w: frameLy(x) })).filter(o => o.w > 0).slice(0, 4);
       if (list.length) {
-        [sc, a] = life(st, u, 6.25, 11.6);
+        [sc, a] = life(st, u, 8.5, 16.6);
         const maxW = Math.max(...list.map(o => o.w)), gap = 24 * U, room = W * (port ? 0.9 : 0.7) - gap * (list.length - 1), each = room / list.length, yB = port ? H * 0.5 : H * 0.55;
         word(ctx, 'True size, side by side', cx, y0 + 40 * U, 60 * U, 900, '#fff', 'center', sc, a, U);
         let xx = cx - (each * list.length + gap * (list.length - 1)) / 2;
         list.forEach((o, i) => {
-          const [s2, a2] = life(st, u, 6.75 + i * 0.5, 11.6); const w = each * o.w / maxW, ph = o.x.ph, h = w * ph.h / ph.w, cxx = xx + each / 2;
+          const [s2, a2] = life(st, u, 9 + i * 0.6, 16.6); const w = each * o.w / maxW, ph = o.x.ph, h = w * ph.h / ph.w, cxx = xx + each / 2;
           if (a2 > 0.01) {
             ctx.save(); ctx.globalAlpha = a2; ctx.translate(cxx, yB); ctx.scale(s2, s2);
             ctx.drawImage(ph.cv, -w / 2, -h / 2, w, h); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * U; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.restore();
@@ -879,13 +897,13 @@
           xx += each + gap;
         });
       }
-      [sc, a] = life(st, u, 12, OB + 1);
+      [sc, a] = life(st, u, 17, OB + 1);
       word(ctx, short(P.spot.name), cx, port ? H * 0.4 : H * 0.42, 66 * U, 900, '#fff', 'center', sc, a, U);
       word(ctx, fmtDay(P.date), cx, (port ? H * 0.4 : H * 0.42) + 58 * U, 34 * U, 600, 'rgba(255,255,255,0.85)', 'center', sc, a, U);
       const srcs = [...new Set(TL.items.map(x => aboutOf(x.tg).src).filter(Boolean))].slice(0, 3);
-      [sc, a] = life(st, u, 12.75, OB + 1);
+      [sc, a] = life(st, u, 17.8, OB + 1);
       lines(ctx, `Distances from ${srcs.length ? srcs.join('; ') : 'published catalogs'}. Star distances from Gaia DR3. Trip speed and ship size not to scale.`, cx, (port ? H * 0.4 : H * 0.42) + 130 * U, 24 * U, 500, 'rgba(255,255,255,0.6)', 'center', sc, a, U, mw, 32 * U, 4);
-      [sc, a] = life(st, u, 13.5, OB + 1); word(ctx, 'Made with Sky Planner', cx, H - (port ? 160 : 60) * U, 28 * U, 700, YEL, 'center', sc, a, U);
+      [sc, a] = life(st, u, 18.6, OB + 1); word(ctx, 'Made with Sky Planner', cx, H - (port ? 160 : 60) * U, 28 * U, 700, YEL, 'center', sc, a, U);
     }
   }
   function hm(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); if (m === 60) return `${h + 1} h`; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
@@ -959,7 +977,7 @@
     const I = TL.intro, end = TL.dur - TL.outro;
     /* intro: the tune fades in behind a closed filter, light drums from beat 4, a roll into launch, the drop at the
        start of the first trip */
-    set(gG, 1 * b, 0); set(gG, 3 * b, 0.75, true); lp.frequency.setValueAtTime(320, 0); lp.frequency.exponentialRampToValueAtTime(1400, 9 * b); lp.frequency.exponentialRampToValueAtTime(5200, I - 0.05); lp.frequency.setValueAtTime(18000, I);
+    set(gG, 1 * b, 0); set(gG, 3 * b, 0.75, true); lp.frequency.setValueAtTime(320, 0); lp.frequency.exponentialRampToValueAtTime(1400, (CD + 3) * b); lp.frequency.exponentialRampToValueAtTime(5200, I - 0.05); lp.frequency.setValueAtTime(18000, I);
     set(gL, 4 * b - 0.01, 0); set(gL, 4 * b, 0.85);
     const impact = (t, big) => {
       const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.1); g.gain.setValueAtTime(big ? 0.9 : 0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.35);
@@ -968,8 +986,8 @@
     const riser = (t0, t1) => { const s2 = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s2.buffer = NZ; s2.loop = true; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(7000, t1); g.gain.setValueAtTime(0.001, t0); g.gain.exponentialRampToValueAtTime(0.28, t1 - 0.02); g.gain.linearRampToValueAtTime(0, t1); s2.connect(f); f.connect(g); g.connect(out); g.connect(rv); s2.start(t0); s2.stop(t1 + 0.02); };
     const roll = (t0, t1) => { const n = Math.round((t1 - t0) / (b / 4)); for (let i = 0; i < n; i++) { const t = t0 + i * b / 4; if (i < n / 2 && i % 2) continue; clap(ac, t, 0.18 + 0.32 * i / n, out); } };
     /* countdown ticks on 3, 2, 1, then the engines */
-    [6, 7, 8].forEach(B2 => { const t = B2 * b, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(root + 36); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(out); g.connect(rv); o.start(t); o.stop(t + 0.32); });
-    nz(ac, 9 * b, 3 * b, 'lowpass', 260, 0.7, 0.55, out, 3 * b); riser(9 * b, I); roll(10 * b, I);
+    [CD, CD + 1, CD + 2].forEach(B2 => { const t = B2 * b, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(root + 36); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(out); g.connect(rv); o.start(t); o.stop(t + 0.32); });
+    nz(ac, (CD + 3) * b, 3 * b, 'lowpass', 260, 0.7, 0.55, out, 3 * b); riser((CD + 3) * b, I); roll((CD + 4) * b, I);
     impact(I, true); set(gL, I - 0.01, 0.85); set(gL, I, 0); set(gF, I, 1);
     TL.segs.forEach((sg, i) => {
       const a = sg.a, arr = sg.tArr, endS = sg.b;
@@ -981,7 +999,7 @@
     });
     /* home: one more drop, then a last hit and the room rings out */
     impact(end, true); set(gF, end, 1); set(gL, end, 0);
-    const last = end + 12 * b; set(gF, last, 0); set(gL, last, 0); gG.gain.setValueAtTime(0.75, last); gG.gain.linearRampToValueAtTime(0, last + 0.08);
+    const last = end + (BEAT.outro - 4) * b; set(gF, last, 0); set(gL, last, 0); gG.gain.setValueAtTime(0.75, last); gG.gain.linearRampToValueAtTime(0, last + 0.08);
     impact(last, true);
     prog[0].concat([12]).forEach(iv => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(root + 12 + iv); g.gain.setValueAtTime(0.03, last); g.gain.exponentialRampToValueAtTime(0.001, last + 3 * b); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2000; o.connect(f); f.connect(g); g.connect(out); g.connect(rv); o.start(last); o.stop(last + 3 * b); });
     out.gain.setValueAtTime(1, dur - 0.6); out.gain.linearRampToValueAtTime(0.0001, dur - 0.05);
@@ -993,6 +1011,37 @@
     const k = musicKey(); if (MUS.key === k && (MUS.buf || MUS.job)) return MUS.buf ? Promise.resolve(MUS.buf) : MUS.job;
     MUS.key = k; MUS.buf = null; MUS.job = makeMusic().then(b => { if (MUS.key === k) { MUS.buf = b; MUS.job = null; } return b; }).catch(() => { MUS.job = null; return null; });
     return MUS.job;
+  }
+  /* iPhone mutes Web Audio when the side switch is on silent, but a normal audio element still plays, the same way
+     a video does. So the preview's music plays from a plain audio element holding a WAV made on the device. It is
+     unlocked inside the tap with a moment of silence, because iPhone only lets sound start from a tap */
+  function wavFrom(pcm, ch, sr) {
+    const n = pcm.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    new Int16Array(buf, 44).set(pcm); return new Blob([buf], { type: 'audio/wav' });
+  }
+  function wavOf(ab) {
+    const ch = Math.min(2, ab.numberOfChannels), n = ab.length, pcm = new Int16Array(n * ch), d = [];
+    for (let c = 0; c < ch; c++) d.push(ab.getChannelData(c));
+    for (let i = 0, k = 0; i < n; i++) for (let c = 0; c < ch; c++, k++) { const x = Math.max(-1, Math.min(1, d[c][i])); pcm[k] = x < 0 ? x * 32768 : x * 32767; }
+    return wavFrom(pcm, ch, ab.sampleRate);
+  }
+  let AEL = null, HUSH_URL = '';
+  function audioEl() { if (!AEL) { AEL = new Audio(); AEL.preload = 'auto'; AEL.setAttribute('playsinline', ''); } return AEL; }
+  function unlockAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    const el = audioEl();
+    if (!el.dataset.ok) {
+      if (!HUSH_URL) HUSH_URL = URL.createObjectURL(wavFrom(new Int16Array(4800), 1, 48000));
+      try { el.src = HUSH_URL; const p = el.play(); if (p && p.then) p.then(() => { el.dataset.ok = '1'; }, () => {}); } catch (e) {}
+    }
+    return el;
+  }
+  const MURL = { key: '', url: '' };
+  function musicUrl(buf) {
+    if (MURL.key !== MUS.key || !MURL.url) { if (MURL.url) URL.revokeObjectURL(MURL.url); MURL.key = MUS.key; MURL.url = URL.createObjectURL(wavOf(buf)); }
+    return MURL.url;
   }
   let LIVE = null;
   function liveCtx() { /* made and woken inside a tap, so iPhone lets it play */
@@ -1031,6 +1080,7 @@
   function stopPreview() {
     if (!playing) return;
     cancelAnimationFrame(playing.raf); if (playing.src) { try { playing.src.stop(); } catch (e) {} }
+    if (playing.el) { try { playing.el.pause(); } catch (e) {} }
     playing = null; const pb = $('play'); pb.classList.remove('on'); pb.setAttribute('aria-label', 'Watch a preview');
   }
   /* silence everything: the preview, its music and the finished film. Runs when you leave the screen, switch tabs,
@@ -1058,12 +1108,23 @@
     const pb = $('play');
     if (playing) { stopPreview(); watchOff(false); poster(); return; }
     const v = $('vid'); if (v && !v.paused) { try { v.pause(); } catch (e) {} }
-    buildTimeline(); if (!TL.segs.length) return; fitScreen(); const ac = P.music ? liveCtx() : null; const t0 = performance.now(); pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
-    const me = playing = { raf: 0, src: null }, meter = perfMeter(); watchOff(true);
-    if (ac) musicFor().then(buf => {
-      if (!buf || playing !== me) return;
+    buildTimeline(); if (!TL.segs.length) return; fitScreen(); const ready = P.music && MUS.buf && MUS.key === musicKey(), el = P.music ? (ready ? audioEl() : unlockAudio()) : null; const t0 = performance.now();
+    if (ready) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} el.src = musicUrl(MUS.buf); try { const p0 = el.play(); if (p0 && p0.catch) p0.catch(() => {}); } catch (e) {} } /* music already made, so it starts right inside the tap */ pb.classList.add('on'); pb.setAttribute('aria-label', 'Stop the preview');
+    const me = playing = { raf: 0, src: null, el: null }, meter = perfMeter(); watchOff(true);
+    const viaCtx = buf => { /* the backup if the audio element is refused */
+      const ac = liveCtx(); if (!ac || playing !== me) return;
       const off = (performance.now() - t0) / 1000; if (off >= buf.duration) return;
       const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(0, off); me.src = src;
+    };
+    if (el) musicFor().then(buf => {
+      if (!buf || playing !== me) return;
+      const off = (performance.now() - t0) / 1000; if (off >= buf.duration) return;
+      try {
+        const u = musicUrl(buf); if (el.src !== u) el.src = u; me.el = el;
+        const go = () => { if (playing !== me) return; try { el.currentTime = (performance.now() - t0) / 1000; } catch (e) {} };
+        el.onloadedmetadata = go; const p = el.play(); go();
+        if (p && p.catch) p.catch(() => { me.el = null; viaCtx(buf); });
+      } catch (e) { me.el = null; viaCtx(buf); }
     });
     const step = now => {
       if (playing !== me) return;
@@ -1122,14 +1183,16 @@
     await enc.flush(); muxer.finalize(); enc.close();
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
   }
+  let REC_A = false; /* true once the recording really carries a music track */
   async function makeRec(W, H, mus, ac) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     if (!cv.captureStream || !window.MediaRecorder) return null;
     const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'], mime = types.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
     renderFrame(0, cv);
-    const stream = cv.captureStream(30); let src = null;
-    if (mus && ac && ac.createMediaStreamDestination) {
-      try { const dst = ac.createMediaStreamDestination(); src = ac.createBufferSource(); src.buffer = mus; src.connect(dst); dst.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) { src = null; }
+    const stream = cv.captureStream(30); let src = null; REC_A = false;
+    if (mus && ac && ac.state !== 'running') { try { await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} }
+    if (mus && ac && ac.state === 'running' && ac.createMediaStreamDestination) {
+      try { const dst = ac.createMediaStreamDestination(); src = ac.createBufferSource(); src.buffer = mus; src.connect(dst); const tr = dst.stream.getAudioTracks(); tr.forEach(t => stream.addTrack(t)); REC_A = tr.length > 0; } catch (e) { src = null; REC_A = false; }
     }
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 160000 } : { videoBitsPerSecond: 8e6 }), chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -1179,6 +1242,7 @@
     if (playing) play();
     buildTimeline(); if (!TL.segs.length) return;
     const ac = P.music ? liveCtx() : null; /* woken inside the tap, in case the recorder needs it */
+    if (P.music) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
     stopFlag = false; t0Make = performance.now(); go(3); $('busy').hidden = false; $('done').hidden = true; progress(0, 'Placing your stars in 3D');
     let blob = null, W = 0, H = 0, withMusic = false;
     try {
@@ -1187,7 +1251,7 @@
       const mus = P.music ? await musicFor() : null;
       [W, H] = sizes('full'); const codec = await pickCodec(W, H), aud = mus ? await pickAudio() : null;
       if (codec && (aud || !mus)) { blob = await makeWC(codec, W, H, mus, aud); withMusic = !!(mus && aud); }
-      else if (window.MediaRecorder && out.captureStream) { progress(0, 'Checking how fast this device draws'); [W, H] = await recSize(); blob = await makeRec(W, H, mus, ac); withMusic = !!mus; }
+      else if (window.MediaRecorder && out.captureStream) { progress(0, 'Checking how fast this device draws'); [W, H] = await recSize(); blob = await makeRec(W, H, mus, ac); withMusic = !!mus && REC_A; }
       else if (codec) { blob = await makeWC(codec, W, H, null, null); }
       if (!blob && !stopFlag) throw new Error('This browser can\'t make video files.');
     } catch (e) {
@@ -1257,6 +1321,7 @@
   function changed() {
     const run = ++deepRun; setTimeout(() => prepDeep().then(() => { if (run === deepRun && R && !playing) poster(); }), 400);
     sortPhotos(); renderList(); if (R) { R.me.coat.color.set(P.coat); if (R.ship3) R.ship3.trim.color.set(P.coat); buildPlanes(); poster(); }
+    clearTimeout(MUS.warm); MUS.warm = setTimeout(() => { if (!playing && P.music && TL && TL.segs.length) { buildTimeline(); musicFor(); } }, 1500); /* have the music ready before Play is tapped */
   }
   /* target picker: a sheet with a tap list, so no keyboard is needed. Search only filters it. */
   const PIX = (typeof devicePixelRatio === 'number' && devicePixelRatio > 1.4) ? 2 : 1;

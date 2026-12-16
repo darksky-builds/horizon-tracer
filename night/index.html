@@ -137,6 +137,51 @@ button.tg b{display:block;font-weight:650}
 button.tg span span{color:var(--dim);font-size:14px}
 button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
 .sheet .credit{padding:0 max(16px,env(safe-area-inset-left)) 8px;margin:0}
+/* motion touches, run by fx.js */
+.sw{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sw input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.sw .tog{position:relative;width:52px;height:30px;border-radius:15px;background:var(--line2);transition:background .25s;flex:none}
+.sw .tog::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .32s cubic-bezier(.3,1.5,.5,1),width .2s}
+.sw input:checked+.tog{background:var(--acc)}
+.sw input:checked+.tog::after{transform:translateX(22px)}
+.sw input:focus-visible+.tog{outline:2px solid var(--acc);outline-offset:3px}
+.sw .tog.sq::after{animation:sq .34s ease-out}
+@keyframes sq{0%{width:24px}35%{width:32px;height:20px;top:5px}70%{width:22px;height:26px;top:2px}100%{width:24px;height:24px;top:3px}}
+.sw input:checked+.tog.sq::after{animation-name:sqR}
+@keyframes sqR{0%{width:24px}35%{width:32px;height:20px;top:5px;transform:translateX(14px)}70%{width:22px;height:26px;top:2px}100%{width:24px;height:24px;top:3px;transform:translateX(22px)}}
+.holdbtn{overflow:hidden;border-radius:10px;padding:0 14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.holdbtn .hold{position:absolute;inset:0;background:var(--accSoft,rgba(242,169,59,.22));transform:scaleX(0);transform-origin:left;pointer-events:none}
+.holdbtn span{position:relative;display:inline-block}
+.holdbtn.holding span{transform:scale(.96);transition:transform .15s}
+.nudge{animation:nudge .32s}
+@keyframes nudge{20%{transform:translateX(-4px)}50%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+.mag{transition:transform .25s cubic-bezier(.3,1.4,.5,1),filter .15s}
+.big:active{transform:scale(.98)}
+.seg.glide{position:relative}
+.seg.glide .pill{position:absolute;top:0;left:0;height:100%;background:var(--text);transition:transform .34s cubic-bezier(.3,1.3,.5,1),width .34s;pointer-events:none}
+.seg.glide button{position:relative;background:transparent;transition:color .2s}
+.seg.glide button[aria-pressed=true]{background:transparent;color:var(--bg);border-color:transparent}
+.ph.skel{pointer-events:none}
+.ph.skel b{display:block;border-radius:8px;background:linear-gradient(90deg,var(--panel) 0%,var(--panel2) 50%,var(--panel) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite}
+.ph.skel>b{width:96px;height:96px}
+.ph.skel div{display:grid;gap:10px;align-content:center}
+.ph.skel div b{height:16px;width:70%}.ph.skel div b+b{width:45%;height:12px}
+@keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+.screen.shim::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%);background-size:250% 100%;animation:shim 1.4s linear infinite;pointer-events:none}
+#list.handoff .ph{animation:hand .5s both}
+#list.handoff .ph:nth-child(2){animation-delay:.07s}#list.handoff .ph:nth-child(3){animation-delay:.14s}#list.handoff .ph:nth-child(4){animation-delay:.21s}#list.handoff .ph:nth-child(n+5){animation-delay:.28s}
+@keyframes hand{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#busy .prog{position:relative;margin-left:auto;margin-right:auto;transition:height .6s cubic-bezier(.5,0,.2,1),border-radius .6s,background .6s}
+#busy .prog::after{content:"Make my video";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:var(--accInk);opacity:0;transition:opacity .3s}
+#busy .prog.morph{height:64px;border-radius:14px;background:var(--acc);transition:none}
+#busy .prog.morph::after{opacity:1;transition:none}
+.pop{animation:pop .3s cubic-bezier(.2,1.2,.4,1)}
+details.more .card.pop{transform-origin:12px 0}
+@keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.shQrow input{transition:box-shadow .25s,border-color .25s,padding .25s}
+.shQrow input:focus{box-shadow:0 0 0 4px var(--accSoft,rgba(242,169,59,.25));border-color:var(--acc);padding-left:16px}
+.ph canvas,#shList img,#shList canvas{transform:perspective(500px) rotateX(var(--vt,0deg));will-change:auto}
+@media (prefers-reduced-motion:reduce){.sw .tog::after,.seg.glide .pill,#busy .prog,.mag{transition:none}.ph.skel b,.screen.shim::after{animation:none}}
 </style>
 </head>
 <body>
@@ -154,7 +199,7 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
   <section id="s2" hidden>
     <div class="screen" id="screen"><canvas class="out" id="out"></canvas><button class="playov" id="play" aria-label="Watch a preview"><span>&#9654;</span></button><div class="ov" id="ov" hidden>Loading the sky</div></div>
     <p class="fine center" id="how"></p>
-    <label class="check"><input type="checkbox" id="musicOn" checked> Space music</label>
+    <label class="check sw"><input type="checkbox" id="musicOn" checked><span class="tog" aria-hidden="true"></span> Space music</label>
     <button class="big" id="make" disabled>Make my video</button>
 
     <div class="head2" style="margin-top:24px"><h2 id="countH">Your pictures</h2><label class="linkbtn">Add more<input type="file" id="files2" accept="image/*" multiple></label></div>
@@ -202,6 +247,7 @@ button.tsel{width:100%;text-align:left;background:var(--bg2);font-weight:600}
 <script src="sky.js?v=19"></script>
 <script src="deep.js?v=29"></script>
 <script src="ship.js?v=1"></script>
-<script src="reel.js?v=29"></script>
+<script src="reel.js?v=30"></script>
+<script src="fx.js?v=1"></script>
 </body>
 </html>
