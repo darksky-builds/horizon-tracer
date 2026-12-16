@@ -767,7 +767,7 @@
     const b = TL.b, ts = (tb - t0) * b, te = (t1 - tb) * b;
     SQ = 0;
     if (ts <= 0 || te <= 0) return [0, 0];
-    SQ = 0.16 * Math.exp(-8 * ts) * Math.cos(15 * ts);
+    SQ = 0.15 * Math.exp(-6 * ts) * Math.cos(10 * ts);
     const out = clamp(te / 0.14, 0, 1);
     return [spring(ts) * (0.85 + 0.15 * out), clamp(ts / 0.07, 0, 1) * out];
   }
